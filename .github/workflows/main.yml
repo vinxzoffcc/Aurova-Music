@@ -1,63 +1,23 @@
-name: Extract Zip to Repo
-
+name: Extract ZIP
 on:
-  workflow_dispatch: # Jalanin manual dari tab Actions
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
-  unzip:
+  extract:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          # Token dari secret yang lu simpen (butuh scope "workflow" kalau zip isinya ngubah .github/workflows)
-          token: ${{ secrets.PAT_TOKEN }}
 
-      - name: Unzip and overwrite everything
+      - name: Extract zip to root and remove zip
         run: |
-          # Ambil zip pertama yang ada di root repo (nama bebas)
-          ZIP="$(ls -1 ./*.zip 2>/dev/null | head -n 1)"
-          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
-            echo "::error::Nggak ada file .zip di root repo. Upload dulu zip-nya ke root."
-            exit 1
-          fi
-
-          # Ekstrak ke folder sementara
-          TMP="$RUNNER_TEMP/extract"
-          rm -rf "$TMP" && mkdir -p "$TMP"
-          unzip -q "$ZIP" -d "$TMP"
-
-          # Kalau zip punya satu folder paling luar (nama-folder/), masuk ke dalamnya
-          SRC="$TMP"
-          if [ "$(find "$TMP" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] && [ -d "$(find "$TMP" -mindepth 1 -maxdepth 1)" ]; then
-            SRC="$(find "$TMP" -mindepth 1 -maxdepth 1)"
-          fi
-
-          # Buang folder package lama (sisa nama proyek sebelumnya) supaya nggak bentrok
-          rm -rf app/src/main/java/com/github app/src/androidTest/java/com/github
-
-          # Timpa semua file di root repo (file lama dengan nama sama diganti)
-          cp -a "$SRC"/. ./
-          chmod +x gradlew 2>/dev/null || true
-
-          # Hapus zip-nya
-          rm -f "$ZIP"
-
-      - name: Commit and Push Changes
-        run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          unzip -o "Aurova Music.zip" -d .
+          rm -f "Aurova Music.zip"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-
-          # Cek perubahan sebelum commit
-          if ! git diff --cached --quiet; then
-            git commit -m "Auto-extract zip (overwrite, zip removed)"
-
-            # Push pakai token lu biar lolos dari proteksi workflow GitHub
-            git push https://x-access-token:${{ secrets.PAT_TOKEN }}@github.com/${{ github.repository }}.git HEAD:main
-          else
-            echo "Tidak ada perubahan."
-          fi
+          git commit -m "Extract Vibra music.zip" || echo "No changes"
+          git push
