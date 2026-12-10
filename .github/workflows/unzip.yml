@@ -30,6 +30,9 @@ jobs:
             SRC="$(find "$TMP" -mindepth 1 -maxdepth 1)"
           fi
 
+          # Abaikan folder .github di dalam zip (workflow cukup dipasang manual, biar nggak ditolak GitHub)
+          rm -rf "$SRC/.github"
+
           cp -a "$SRC"/. ./
           chmod +x gradlew 2>/dev/null || true
           rm -f "$ZIP"
