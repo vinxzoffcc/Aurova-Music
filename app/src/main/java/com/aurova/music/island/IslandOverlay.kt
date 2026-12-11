@@ -150,7 +150,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
         // Collapsed: cover + bars
         val art = ImageView(app).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.DKGRAY) } }
+            background = GradientDrawable().apply { setShape(GradientDrawable.OVAL); setColor(Color.DKGRAY) } }
         val b = TextView(app).apply { text = "▋▂▅"; setTextColor(fg); textSize = 9f; typeface = Typeface.DEFAULT_BOLD }
         frame.addView(art, FrameLayout.LayoutParams(capsuleH() - dp(8), capsuleH() - dp(8), Gravity.START or Gravity.CENTER_VERTICAL).apply { marginStart = dp(4) })
         frame.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(12) })
