@@ -745,9 +745,11 @@ private fun TouchPage(ctx: Context) {
             IslandPrefs.autoClose(ctx).toFloat(),
             2f..15f,
         ) { IslandPrefs.putInt(ctx, "autoClose", it.toInt()) }
-        SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) {
-            IslandPrefs.putBool(ctx, "haptic", it)
-        }
+        SwitchRow(
+            Icons.Rounded.Vibration,
+            tr("Vibrate on touch", "Getar saat disentuh"),
+            checked = IslandPrefs.haptic(ctx),
+        ) { IslandPrefs.putBool(ctx, "haptic", it) }
     }
     Text(
         tr(
