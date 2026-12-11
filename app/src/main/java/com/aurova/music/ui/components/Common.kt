@@ -107,9 +107,14 @@ fun formatMs(ms: Long): String {
 fun Modifier.bounceClick(pressedScale: Float = 0.96f, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, label = "press")
+    // Liquid feel: squish on touch, then a soft springy overshoot back to rest.
+    val scale by animateFloatAsState(
+        if (pressed) pressedScale else 1f,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 420f),
+        label = "press",
+    )
     this
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.88f else 1f }
         .clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 

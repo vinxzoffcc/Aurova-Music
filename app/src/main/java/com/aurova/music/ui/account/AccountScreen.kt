@@ -64,7 +64,7 @@ import com.aurova.music.ui.theme.AppTheme
 
 @Composable
 /** [part]: 0 = everything, 1 = profile only (the You tab), 2 = settings only. */
-fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Unit = {}, onChat: () -> Unit = {}, part: Int = 0) {
+fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Unit = {}, onChat: () -> Unit = {}, onIsland: () -> Unit = {}, part: Int = 0) {
     val connection = LocalPlayerConnection.current ?: return
     val auth = connection.auth
     val loggedIn by auth.isLoggedIn.collectAsStateWithLifecycle()
@@ -131,6 +131,14 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
+        if (part == 2) {
+            Row(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(c.elevated).clickable(onClick = onIsland).padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { Text("Dynamic Island", style = AppTheme.type.body, color = c.label) }
+            Spacer(Modifier.height(8.dp))
+        }
         if (part == 1) {
             Spacer(Modifier.height(28.dp))
             Row(

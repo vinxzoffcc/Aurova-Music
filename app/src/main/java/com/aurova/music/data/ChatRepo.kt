@@ -1,14 +1,19 @@
 package com.aurova.music.data
 
+import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.UUID
 
-/** One chat message. */
-data class ChatMessage(val key: String, val name: String, val text: String, val ts: Long)
+/** One chat message; [songId] is set when it is a shared song card. */
+data class ChatMessage(
+    val key: String, val uid: String, val name: String, val photo: String?, val text: String, val ts: Long,
+    val songId: String? = null, val songTitle: String? = null, val songArtist: String? = null, val songCover: String? = null,
+)
 
 /**
  * Online chat over a Firebase Realtime Database (plain REST, no SDK).
@@ -19,6 +24,12 @@ object ChatRepo {
 
     private fun room(r: String) = r.filter { it.isLetterOrDigit() || it == '_' }.take(24)
 
+    /** Random id per install; tells "my" messages apart from others'. */
+    fun installId(c: Context): String {
+        val p = c.applicationContext.getSharedPreferences("chat", Context.MODE_PRIVATE)
+        return p.getString("uid", null) ?: UUID.randomUUID().toString().take(12).also { p.edit().putString("uid", it).apply() }
+    }
+
     suspend fun fetch(roomId: String): Result<List<ChatMessage>> = withContext(Dispatchers.IO) {
         runCatching {
             val q = URLEncoder.encode("\"\$key\"", "UTF-8")
@@ -27,18 +38,40 @@ object ChatRepo {
                 val o = JSONObject(body)
                 o.keys().asSequence().map { k ->
                     val m = o.getJSONObject(k)
-                    ChatMessage(k, m.optString("n", "?"), m.optString("t"), m.optLong("ts"))
+                    ChatMessage(
+                        k, m.optString("u"), m.optString("n", "?"), m.optString("p").ifBlank { null }, m.optString("t"), m.optLong("ts"),
+                        m.optString("sid").ifBlank { null }, m.optString("st").ifBlank { null },
+                        m.optString("sa").ifBlank { null }, m.optString("sc").ifBlank { null },
+                    )
                 }.sortedBy { it.key }.toList()
             }
         }
     }
 
-    suspend fun send(roomId: String, name: String, text: String): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun send(
+        roomId: String, uid: String, name: String, photo: String?, text: String,
+        song: com.enes.innertube.models.SongItem? = null,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val j = JSONObject().put("n", name.take(32)).put("t", text.take(500))
+            val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", text.take(500))
                 .put("ts", JSONObject().put(".sv", "timestamp"))
+            if (!photo.isNullOrBlank()) j.put("p", photo)
+            if (song != null) j.put("sid", song.id).put("st", song.title.take(80)).put("sa", song.artists.take(80))
+                .put("sc", song.thumbnailUrl ?: "")
             request("$DB/chat/${room(roomId)}.json", "POST", j.toString())
             Unit
+        }
+    }
+
+    /** "I'm here" ping, then count everyone who pinged in the last minute. */
+    suspend fun online(uid: String): Result<Int> = withContext(Dispatchers.IO) {
+        runCatching {
+            request("$DB/presence/$uid.json", "PUT", JSONObject().put("ts", System.currentTimeMillis()).toString())
+            val body = request("$DB/presence.json", "GET", null)
+            if (body == "null" || body.isBlank()) 1 else {
+                val o = JSONObject(body); val now = System.currentTimeMillis()
+                o.keys().asSequence().count { now - o.getJSONObject(it).optLong("ts") < 60_000 }.coerceAtLeast(1)
+            }
         }
     }
 

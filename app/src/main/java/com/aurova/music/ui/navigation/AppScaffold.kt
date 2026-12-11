@@ -536,10 +536,13 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
             Page { CollectionScreen(onBack = { controller.popBackStack() }) }
         }
         composable("account") {
-            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, part = 2) }
+            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onIsland = { controller.navigate("island") { launchSingleTop = true } }, part = 2) }
+        }
+        composable("island") {
+            Page { com.aurova.music.ui.island.IslandSettingsScreen(onBack = { controller.popBackStack() }) }
         }
         composable("chat") {
-            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }) }
+            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }) }
         }
         composable("login") {
             Page { LoginScreen(onDone = { controller.popBackStack() }) }

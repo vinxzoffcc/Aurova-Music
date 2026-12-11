@@ -117,6 +117,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         val sessionPlayer = LyricsMetadataPlayer(player)
         localPlayer = player
         localSessionPlayer = sessionPlayer
+        island = com.aurova.music.island.IslandOverlay(application, player).also { it.start() }
         LockScreenLyrics.player = sessionPlayer
         mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, SessionCallback())
             .setSessionActivity(openApp)
@@ -139,6 +140,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
 
     // ------------------------------------------------------------- cast (beta)
 
+    private var island: com.aurova.music.island.IslandOverlay? = null
     private lateinit var localPlayer: ExoPlayer
     private lateinit var localSessionPlayer: LyricsMetadataPlayer
     private var castPlayer: androidx.media3.cast.CastPlayer? = null
@@ -547,6 +549,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         releaseTail()
         fx.release()
         LockScreenLyrics.player = null
+        island?.stop(); island = null
         serviceScope.cancel()
         castPlayer?.setSessionAvailabilityListener(null)
         castPlayer?.release()
