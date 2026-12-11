@@ -86,7 +86,9 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().imePadding().statusBarsPadding()) {
+    val bottomInset = com.aurova.music.ui.components.LocalBottomInset.current
+    val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = if (imeOpen) 0.dp else bottomInset).imePadding()) {
         // Header: glass back button, title, glass "more" button.
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
             GlassCircle(Modifier.align(Alignment.CenterStart), onClick = { if (room != null) room = null else onBack() }) {

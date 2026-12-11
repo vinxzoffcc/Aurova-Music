@@ -277,6 +277,8 @@ fun AppScaffold(connection: PlayerConnection) {
             }
         }
     }
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.aurova.music.data.Streak.touch(appCtx) }
     val overlay = remember { OverlayController() }
     val menus = remember(navActions, overlay) { MenuFactory(connection, navActions, overlay) }
 
@@ -503,7 +505,7 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
                     onOpenList = { kind -> controller.navigate(if (kind == "replay") "replay" else "library/songs/$kind") },
                     onOpenLibrary = { kind -> controller.navigate("library/grid/$kind") },
                 )
-                Tab.You -> AccountScreen(onBack = {}, onSignIn = { controller.navigate("login") }, onSettings = { controller.navigate("account") { launchSingleTop = true } }, onChat = { controller.navigate("chat") { launchSingleTop = true } }, part = 1)
+                Tab.You -> AccountScreen(onBack = {}, onSignIn = { controller.navigate("login") }, onSettings = { controller.navigate("account") { launchSingleTop = true } }, onChat = { controller.navigate("chat") { launchSingleTop = true } }, onOpen = { r -> controller.navigate(r) { launchSingleTop = true } }, part = 1)
                 Tab.Search -> SearchScreen()
             }
           }

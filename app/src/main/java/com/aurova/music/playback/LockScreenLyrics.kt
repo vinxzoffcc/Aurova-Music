@@ -19,11 +19,14 @@ object LockScreenLyrics {
     @Volatile internal var player: LyricsMetadataPlayer? = null
     private val main = Handler(Looper.getMainLooper())
     private var last: String? = null
+    /** The line being sung right now (read by the Dynamic Island). */
+    @Volatile var latest: String? = null
 
     /** [line] = the lyric being sung, or null to show the artist as usual. */
     fun publish(line: String?) {
         if (line == last) return
         last = line
+        latest = line
         main.post { player?.setLyric(line) }
     }
 }

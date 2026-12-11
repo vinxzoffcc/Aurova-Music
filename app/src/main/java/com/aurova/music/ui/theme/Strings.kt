@@ -22,7 +22,7 @@ object AppLanguage {
 
     /** The language actually in use right now. */
     val effective: String
-        get() = code.ifBlank { Locale.getDefault().language.ifBlank { "en" } }
+        get() = code.ifBlank { Locale.getDefault().language.ifBlank { "en" } }.let { if (it == "in") "id" else it }
 
     val isTurkish: Boolean get() = effective.equals("tr", ignoreCase = true)
     val isEnglish: Boolean get() = effective.equals("en", ignoreCase = true)

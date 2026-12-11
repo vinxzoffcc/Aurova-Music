@@ -63,6 +63,8 @@ import com.aurova.music.ui.home.AccountButton
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.components.ScreenScaffold
 import com.aurova.music.ui.components.appear
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import com.aurova.music.ui.components.LocalOverlay
 import com.aurova.music.ui.components.MenuAction
 import com.aurova.music.ui.components.PromptSpec
@@ -166,7 +168,54 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
     }
 
     val across = if (isLandscape()) 6 else 2 // landscape: all the pins in one row
-    ScreenScaffold(tr("Library", "Kitaplık"), trailing = { AccountButton() }) {
+    val overlay = LocalOverlay.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var plusMenu by remember { mutableStateOf(false) }
+    fun startPlaylist() = overlay.prompt(
+        PromptSpec(
+            title = tr("New Playlist", "Mulai playlist"),
+            message = tr("It\u2019s created in your YouTube Music library.", "Dibuat di pustaka YouTube Music kamu."),
+            placeholder = tr("Playlist Name", "Nama playlist"),
+            confirm = tr("Create", "Buat"),
+            onConfirm = { name -> connection.createPlaylist(name, emptyList()) { id -> nav.openCollection("VL$id") } },
+        )
+    )
+    fun importPlaylist() = overlay.prompt(
+        PromptSpec(
+            title = tr("Import a playlist", "Bawa playlist"),
+            message = tr("Paste a YouTube or YouTube Music playlist link. It is saved to your library.", "Tempel link playlist YouTube atau YouTube Music. Playlist-nya disimpan ke pustaka kamu."),
+            placeholder = "https://music.youtube.com/playlist?list=\u2026",
+            confirm = tr("Import", "Bawa"),
+            onConfirm = { link ->
+                val id = Regex("list=([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1) ?: link.trim().takeIf { it.length > 12 && !it.contains(' ') }
+                if (id == null) android.widget.Toast.makeText(context, tr("That doesn\u2019t look like a playlist link", "Itu bukan link playlist"), android.widget.Toast.LENGTH_SHORT).show()
+                else {
+                    connection.savePlaylist(id.removePrefix("VL"), save = true)
+                    android.widget.Toast.makeText(context, tr("Playlist saved to your library", "Playlist disimpan ke pustaka"), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    )
+    ScreenScaffold(tr("Library", "Pustaka"), trailing = {
+        Box {
+            Box(
+                Modifier.size(44.dp).bounceClick(0.88f) { plusMenu = true }.glassChip(Color.White.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Add, tr("New", "Baru"), tint = c.label, modifier = Modifier.size(24.dp)) }
+            androidx.compose.material3.DropdownMenu(expanded = plusMenu, onDismissRequest = { plusMenu = false }) {
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(tr("Start a playlist", "Mulai playlist"), style = AppTheme.type.body, color = c.label) },
+                    trailingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.label) },
+                    onClick = { plusMenu = false; startPlaylist() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(tr("Import a playlist", "Bawa playlist"), style = AppTheme.type.body, color = c.label) },
+                    trailingIcon = { Icon(Icons.Rounded.FileDownload, null, tint = c.label) },
+                    onClick = { plusMenu = false; importPlaylist() },
+                )
+            }
+        }
+    }) {
         itemsIndexed(pins.chunked(across), key = { i, _ -> "pins-$i" }) { row, pair ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = if (row == 0) 6.dp else 0.dp, bottom = 14.dp).appear(row),

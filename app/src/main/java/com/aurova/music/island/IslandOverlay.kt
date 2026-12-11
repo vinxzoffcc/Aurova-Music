@@ -29,6 +29,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.media3.common.Player
+import com.aurova.music.R
+import com.aurova.music.playback.LockScreenLyrics
 import java.net.URL
 import kotlin.concurrent.thread
 import kotlin.math.abs
@@ -55,6 +57,10 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var smallTitle: TextView? = null
     private var cardTitle: TextView? = null
     private var cardArtist: TextView? = null
+    private var cardLyric: TextView? = null
+    private var timeNow: TextView? = null
+    private var timeLeft: TextView? = null
+    private var cardEq: EqView? = null
     private var progress: ProgressBar? = null
     private var playBtn: ImageView? = null
     private var eq: EqView? = null
@@ -64,13 +70,19 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun dpf(v: Float) = v * app.resources.displayMetrics.density
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { refresh(rebuild = true) } }
+    private fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
     private val ticker = object : Runnable {
         override fun run() {
-            if (expanded) progress?.let {
+            if (expanded) {
                 val d = player.duration
-                if (d > 0) it.progress = (player.currentPosition * 1000 / d).toInt()
+                if (d > 0) {
+                    progress?.progress = (player.currentPosition * 1000 / d).toInt()
+                    timeNow?.text = fmt(player.currentPosition); timeLeft?.text = "-" + fmt(d - player.currentPosition)
+                }
+                val line = LockScreenLyrics.latest
+                cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank()) View.GONE else View.VISIBLE }
             }
-            main.postDelayed(this, 500)
+            main.postDelayed(this, 400)
         }
     }
     private val collapse = Runnable { setExpanded(false) }
@@ -132,7 +144,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun capsuleW() = dp(IslandPrefs.width(app))
     private fun capsuleH() = dp(IslandPrefs.height(app))
     private fun radiusFor(h: Int) = (h / 2f * IslandPrefs.corner(app) / 100f).coerceAtLeast(dpf(6f))
-    private fun cardW() = app.resources.displayMetrics.widthPixels - dp(24)
+    private fun cardW() = app.resources.displayMetrics.widthPixels - dp(28)
 
     private fun statusBarH(): Int {
         val id = app.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -167,34 +179,67 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         f.addView(row, FrameLayout.LayoutParams(-1, -1))
         smallArt = sArt; smallTitle = sTitle; eq = e; capsuleRow = row
 
-        // ---- expanded card
+        // ---- expanded card (like the Auvalys card: cover, texts, equalizer, progress, controls)
+        val soft = Color.argb(150, Color.red(fg), Color.green(fg), Color.blue(fg))
         val bArt = ImageView(app).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = artBg() }
-        val cTitle = TextView(app).apply { setTextColor(fg); textSize = 15f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val cArtist = TextView(app).apply { setTextColor(fg); alpha = 0.65f; textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val bar = ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(fg) }
-        fun btn(res: Int, onClick: () -> Unit) = ImageView(app).apply {
-            setImageResource(res); setColorFilter(fg); setPadding(dp(16), dp(6), dp(16), dp(6))
-            setOnClickListener { onClick(); buzz(this); armCollapse() }
+        val cTitle = TextView(app).apply { setTextColor(fg); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val cArtist = TextView(app).apply { setTextColor(soft); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val cLyric = TextView(app).apply { setTextColor(fg); textSize = 15f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE }
+        val cEq = EqView(app).apply { shape = 0; color = soft }
+        val tNow = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "0:00" }
+        val tLeft = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "-0:00"; gravity = Gravity.END }
+        val bar = ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(fg)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(60, Color.red(fg), Color.green(fg), Color.blue(fg)))
         }
-        val prev = btn(android.R.drawable.ic_media_previous) { player.seekToPreviousMediaItem() }
-        val play = btn(android.R.drawable.ic_media_pause) { if (player.isPlaying) player.pause() else player.play() }
-        val next = btn(android.R.drawable.ic_media_next) { player.seekToNextMediaItem() }
-        val controls = LinearLayout(app).apply { gravity = Gravity.CENTER; addView(prev); addView(play); addView(next) }
-        val text = LinearLayout(app).apply {
+        fun btn(res: Int, size: Int, onClick: () -> Unit) = ImageView(app).apply {
+            setImageResource(res); setColorFilter(fg); scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setOnClickListener { onClick(); buzz(this); armCollapse() }
+        } to size
+        val (prev, ps) = btn(R.drawable.ic_isl_prev, 44) { player.seekToPreviousMediaItem() }
+        val (play, pls) = btn(R.drawable.ic_isl_pause, 52) { if (player.isPlaying) player.pause() else player.play() }
+        val (next, ns) = btn(R.drawable.ic_isl_next, 44) { player.seekToNextMediaItem() }
+        val lyr = ImageView(app).apply {
+            setImageResource(R.drawable.ic_isl_lyrics); setColorFilter(soft); setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { buzz(this); runCatching { app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i -> i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); app.startActivity(i) } } }
+        }
+        playBtn = play
+        val texts = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
-            addView(cTitle); if (IslandPrefs.cardArtist(app)) addView(cArtist)
-            if (IslandPrefs.cardProgress(app)) addView(bar, LinearLayout.LayoutParams(-1, dp(14)).apply { topMargin = dp(8) })
+            addView(cTitle)
+            if (IslandPrefs.cardArtist(app)) addView(cArtist)
+            addView(cLyric)
+        }
+        val top = LinearLayout(app).apply {
+            gravity = Gravity.TOP
+            addView(bArt, LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(14) })
+            addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(cEq, LinearLayout.LayoutParams(dp(24), dp(22)).apply { marginStart = dp(8); topMargin = dp(4) })
+        }
+        val times = LinearLayout(app).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(tNow, LinearLayout.LayoutParams(dp(38), -2))
+            addView(bar, LinearLayout.LayoutParams(0, dp(14), 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+            addView(tLeft, LinearLayout.LayoutParams(dp(44), -2))
+        }
+        val controls = FrameLayout(app).apply {
+            val mid = LinearLayout(app).apply { gravity = Gravity.CENTER
+                addView(prev, LinearLayout.LayoutParams(dp(ps), dp(ps)).apply { marginEnd = dp(28) })
+                addView(play, LinearLayout.LayoutParams(dp(pls), dp(pls)))
+                addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(28) }) }
+            addView(mid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+            addView(lyr, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
         }
         val c = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(16), dp(8)); visibility = View.GONE; alpha = 0f
-            val top = LinearLayout(app).apply { gravity = Gravity.CENTER_VERTICAL
-                addView(bArt, LinearLayout.LayoutParams(dp(58), dp(58)).apply { marginEnd = dp(12) })
-                addView(text, LinearLayout.LayoutParams(0, -2, 1f)) }
+            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(14)); visibility = View.GONE; alpha = 0f
             addView(top)
+            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
         }
         f.addView(c, FrameLayout.LayoutParams(-1, -1))
-        bigArt = bArt; cardTitle = cTitle; cardArtist = cArtist; progress = bar; playBtn = play; card = c
+        bigArt = bArt; cardTitle = cTitle; cardArtist = cArtist; cardLyric = cLyric; progress = bar
+        timeNow = tNow; timeLeft = tLeft; cardEq = cEq; card = c
 
         f.layoutParams = FrameLayout.LayoutParams(w, h)
         val wrap = FrameLayout(app).apply { addView(f) }
@@ -283,7 +328,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         smallTitle?.text = md.title ?: ""
         cardTitle?.text = md.title ?: ""
         cardArtist?.text = md.artist ?: ""
-        playBtn?.setImageResource(if (player.isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        playBtn?.setImageResource(if (player.isPlaying) R.drawable.ic_isl_pause else R.drawable.ic_isl_play)
+        cardEq?.setActive(player.isPlaying)
         eq?.setActive(player.isPlaying)
         val url = md.artworkUri?.toString()
         if (url != null && url != coverUrl) {
@@ -310,18 +356,20 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         expanded = v
         val fromW = f.layoutParams.width; val fromH = f.layoutParams.height
         val toW = if (v) cardW() else capsuleW()
-        val toH = if (v) dp(if (IslandPrefs.cardControls(app)) 150 else 100) else capsuleH()
-        val toR = if (v) dpf(30f) else radiusFor(capsuleH())
+        val toH = if (v) dp(60 + 36 + (if (IslandPrefs.cardProgress(app)) 34 else 0) + (if (IslandPrefs.cardControls(app)) 70 else 0)) else capsuleH()
+        val toR = if (v) dpf(34f) else radiusFor(capsuleH())
         (f.background as? GradientDrawable)?.cornerRadius = toR
         capsuleRow?.animate()?.alpha(if (v) 0f else 1f)?.setDuration(if (v) 100 else 220)?.setStartDelay(if (v) 0 else 120)?.start()
         card?.let { cd ->
             if (v) { cd.visibility = View.VISIBLE; cd.animate().alpha(1f).setStartDelay(140).setDuration(220).start() }
             else cd.animate().alpha(0f).setStartDelay(0).setDuration(90).withEndAction { cd.visibility = View.GONE }.start()
         }
+        val y0 = lp?.y ?: 0; val y1 = if (v) dp(10) else baseY() + dp(IslandPrefs.offsetY(app))
         ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 460; interpolator = OvershootInterpolator(if (v) 1.1f else 0.8f)
             addUpdateListener {
                 val t = it.animatedValue as Float
+                lp?.let { p -> p.y = (y0 + (y1 - y0) * t).toInt(); root?.let { r -> runCatching { wm.updateViewLayout(r, p) } } }
                 f.layoutParams = FrameLayout.LayoutParams((fromW + (toW - fromW) * t).toInt().coerceAtLeast(dp(40)), (fromH + (toH - fromH) * t).toInt().coerceAtLeast(dp(20)))
             }
             start()

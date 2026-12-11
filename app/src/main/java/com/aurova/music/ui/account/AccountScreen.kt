@@ -29,6 +29,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.AutoMode
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -64,7 +79,7 @@ import com.aurova.music.ui.theme.AppTheme
 
 @Composable
 /** [part]: 0 = everything, 1 = profile only (the You tab), 2 = settings only. */
-fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Unit = {}, onChat: () -> Unit = {}, onIsland: () -> Unit = {}, part: Int = 0) {
+fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Unit = {}, onChat: () -> Unit = {}, onIsland: () -> Unit = {}, onOpen: (String) -> Unit = {}, part: Int = 0) {
     val connection = LocalPlayerConnection.current ?: return
     val auth = connection.auth
     val loggedIn by auth.isLoggedIn.collectAsStateWithLifecycle()
@@ -72,6 +87,9 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
     val c = AppTheme.colors
 
     val dataSaver by connection.settings.dataSaver.collectAsStateWithLifecycle()
+    var section by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    androidx.activity.compose.BackHandler(enabled = part == 2 && section.isNotEmpty()) { section = "" }
+    fun show(k: String) = part != 2 || section == k
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (part == 1) {
@@ -82,8 +100,15 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 ) { Icon(Icons.Rounded.Settings, tr("Settings", "Ayarlar"), tint = c.label, modifier = Modifier.size(22.dp)) }
             })
         } else if (part == 2) {
-            BackRow(tr("Back", "Geri"), onBack)
-            LargeTitle(tr("Settings", "Ayarlar"), withStatusBar = false)
+            BackRow(tr("Back", "Geri"), { if (section.isNotEmpty()) section = "" else onBack() })
+            LargeTitle(
+                when (section) {
+                    "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
+                    "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
+                    "help" -> tr("Help", "Bantuan"); "backup" -> tr("Backup", "Cadangan"); else -> tr("Settings", "Pengaturan")
+                },
+                withStatusBar = false,
+            )
         } else {
             BackRow(tr("Back", "Geri"), onBack)
             LargeTitle(tr("Account", "Hesap"), withStatusBar = false)
@@ -131,33 +156,73 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        if (part == 2) {
-            Row(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(c.elevated).clickable(onClick = onIsland).padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { Text("Dynamic Island", style = AppTheme.type.body, color = c.label) }
-            Spacer(Modifier.height(8.dp))
-        }
-        if (part == 1) {
-            Spacer(Modifier.height(28.dp))
-            Row(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                    .background(c.elevated).clickable(onClick = onChat).padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(tr("Listen Together & Chat", "Dengar Bersama & Obrolan"), style = AppTheme.type.body, color = c.label)
+        if (part == 2 && section.isEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            @Composable fun Group(content: @Composable () -> Unit) = Column(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp),
+            ) { content() }
+            Group {
+                SettingsNavRow(Icons.Rounded.PlayCircle, tr("Playback and offline", "Putar dan offline"), tr("Data saver, offline mix, cache, stations, crossfade", "Hemat data, mix offline, cache, stasiun, crossfade")) { section = "play" }
+                SettingsNavRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Lock screen lyrics and translation", "Lirik di layar kunci dan terjemahan")) { section = "lyrics" }
+                SettingsNavRow(Icons.Rounded.GraphicEq, tr("Sound and quality", "Suara dan kualitas"), tr("Equalizer, sound check, premium audio", "Equalizer, sound check, audio premium")) { section = "sound" }
+            }
+            Spacer(Modifier.height(16.dp))
+            Group {
+                SettingsNavRow(Icons.Rounded.Palette, tr("Appearance and language", "Tampilan dan bahasa"), tr("Accent color, glass, language", "Warna aksen, kaca, bahasa")) { section = "look" }
+                SettingsNavRow(Icons.Rounded.PhoneAndroid, tr("Dynamic Island and widget", "Dynamic Island dan widget"), tr("Capsule on top of other apps", "Kapsul di atas aplikasi lain"), onClick = onIsland)
+                SettingsNavRow(Icons.Rounded.AutoMode, tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { section = "auto" }
+            }
+            Spacer(Modifier.height(16.dp))
+            Group {
+                SettingsNavRow(Icons.Rounded.SystemUpdate, tr("Updates", "Pembaruan"), tr("Check for a new version", "Cek versi baru")) { section = "update" }
+                SettingsNavRow(Icons.Rounded.HelpOutline, tr("Help", "Bantuan"), tr("Report a problem", "Laporkan masalah")) { section = "help" }
+                SettingsNavRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data kamu")) { section = "backup" }
             }
             Spacer(Modifier.height(140.dp)); return@Column
         }
-        Spacer(Modifier.height(36.dp))
-        Text(
+        if (part == 1) {
+            Spacer(Modifier.height(24.dp))
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val streak = remember { com.aurova.music.data.Streak.count(ctx) }
+            val week = remember { com.aurova.music.data.Streak.week(ctx) }
+            Column(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color(0xFFFF9F0A), modifier = Modifier.size(34.dp))
+                    Spacer(Modifier.size(10.dp))
+                    Column {
+                        Text("$streak " + tr("day streak", "hari berturut-turut"), style = AppTheme.type.headline, color = c.label)
+                        Text(tr("Open Aurova every day to keep it going.", "Buka Aurova tiap hari biar terus nyala."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    week.forEach { on ->
+                        Box(
+                            Modifier.size(32.dp).clip(CircleShape).background(if (on) Color(0xFFFF9F0A) else Color.White.copy(alpha = 0.1f)),
+                            contentAlignment = Alignment.Center,
+                        ) { if (on) Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(18.dp)) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp)) {
+                SettingsNavRow(Icons.Rounded.Forum, tr("Listen Together", "Dengar Bersama"), tr("Chat and share songs with other users", "Ngobrol dan bagikan lagu ke pengguna lain"), onChat)
+                SettingsNavRow(Icons.Rounded.Insights, "Replay", tr("Your month in music", "Rekap musik bulanan kamu")) { onOpen("replay") }
+                SettingsNavRow(Icons.Rounded.DownloadDone, tr("Downloaded", "Unduhan"), tr("Songs you can play offline", "Lagu yang bisa diputar tanpa internet")) { onOpen("library/songs/downloads") }
+                SettingsNavRow(Icons.Rounded.PhoneAndroid, tr("Dynamic Island and widget", "Dynamic Island dan widget"), tr("Capsule on top of other apps", "Kapsul di atas aplikasi lain")) { onOpen("island") }
+            }
+            Spacer(Modifier.height(140.dp)); return@Column
+        }
+        Spacer(Modifier.height(if (part == 2) 8.dp else 36.dp))
+        if (show("play")) Text(
             tr("PLAYBACK", "OYNATMA"),
             style = AppTheme.type.footnote,
             color = c.secondaryLabel,
             modifier = Modifier.padding(horizontal = Gutter + 16.dp, vertical = 6.dp),
         )
-        Column(
+        if (show("play")) Column(
             Modifier
                 .padding(horizontal = Gutter)
                 .fillMaxWidth()
@@ -182,7 +247,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
             }
         }
-        SettingsGroup(tr("OFFLINE MIX", "ÇEVRİMDIŞI MİKS")) {
+        if (show("play")) SettingsGroup(tr("OFFLINE MIX", "ÇEVRİMDIŞI MİKS")) {
             val smart by connection.settings.smartDownloads.collectAsStateWithLifecycle()
             val size by connection.settings.smartSize.collectAsStateWithLifecycle()
             val cellular by connection.settings.smartOnCellular.collectAsStateWithLifecycle()
@@ -235,7 +300,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("LISTENING CACHE", "DİNLEME ÖNBELLEĞİ")) {
+        if (show("play")) SettingsGroup(tr("LISTENING CACHE", "DİNLEME ÖNBELLEĞİ")) {
             val cacheMb by connection.settings.cacheSizeMb.collectAsStateWithLifecycle()
             val used by connection.playCache.bytesUsed.collectAsStateWithLifecycle()
             val cachedCount = connection.playCache.cached.collectAsStateWithLifecycle().value.size
@@ -265,7 +330,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("LYRICS", "ŞARKI SÖZLERİ")) {
+        if (show("lyrics")) SettingsGroup(tr("LYRICS", "ŞARKI SÖZLERİ")) {
             val lockLyrics by connection.settings.lockScreenLyrics.collectAsStateWithLifecycle()
             val translateTo by connection.settings.translateTo.collectAsStateWithLifecycle()
             Row(
@@ -320,7 +385,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("SOUND", "SES")) {
+        if (show("sound")) SettingsGroup(tr("SOUND", "SES")) {
             val eq by connection.settings.eqPreset.collectAsStateWithLifecycle()
             val soundCheck by connection.settings.soundCheck.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -350,7 +415,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
+        if (show("auto")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
             val autoResume by connection.settings.autoResume.collectAsStateWithLifecycle()
             val context = androidx.compose.ui.platform.LocalContext.current
             // Android 12+: the Nearby devices permission lets it resume even when Aurova is closed.
@@ -412,7 +477,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("UPDATES", "GÜNCELLEMELER")) {
+        if (show("update")) SettingsGroup(tr("UPDATES", "GÜNCELLEMELER")) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val updScope = androidx.compose.runtime.rememberCoroutineScope()
             val autoUpdate by connection.settings.autoUpdateCheck.collectAsStateWithLifecycle()
@@ -471,7 +536,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("HELP", "YARDIM")) {
+        if (show("help")) SettingsGroup(tr("HELP", "YARDIM")) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val helpScope = androidx.compose.runtime.rememberCoroutineScope()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -487,7 +552,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("STATIONS", "İSTASYONLAR")) {
+        if (show("play")) SettingsGroup(tr("STATIONS", "İSTASYONLAR")) {
             val style by connection.settings.stationStyle.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
@@ -517,7 +582,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("CROSSFADE", "GEÇİŞ EFEKTİ")) {
+        if (show("play")) SettingsGroup(tr("CROSSFADE", "GEÇİŞ EFEKTİ")) {
             val crossfade by connection.settings.crossfadeSeconds.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(
@@ -539,7 +604,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("APPEARANCE", "GÖRÜNÜM")) {
+        if (show("look")) SettingsGroup(tr("APPEARANCE", "GÖRÜNÜM")) {
             val accent by connection.settings.accent.collectAsStateWithLifecycle()
             val refraction by connection.settings.glassRefraction.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -601,7 +666,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("LANGUAGE", "DİL")) {
+        if (show("look")) SettingsGroup(tr("LANGUAGE", "DİL")) {
             val appLanguage by connection.settings.appLanguage.collectAsStateWithLifecycle()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(tr("App Language", "Uygulama Dili"), style = AppTheme.type.body, color = c.label)
@@ -622,7 +687,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        SettingsGroup(tr("AUDIO QUALITY", "SES KALİTESİ")) {
+        if (show("sound")) SettingsGroup(tr("AUDIO QUALITY", "SES KALİTESİ")) {
             val premiumOn by connection.settings.premiumAudio.collectAsStateWithLifecycle()
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -718,7 +783,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     .onFailure { toast(tr("Couldn’t write to that file", "Bu dosyaya yazılamadı")) }
             }
         }
-        SettingsGroup(tr("BACKUP", "YEDEKLEME")) {
+        if (show("backup")) SettingsGroup(tr("BACKUP", "YEDEKLEME")) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(tr("Online Backup", "Çevrimiçi Yedekleme"), style = AppTheme.type.body, color = c.label)
                 val t = autoTarget
@@ -791,6 +856,25 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
         Spacer(Modifier.height(140.dp))
+    }
+}
+
+@Composable
+private fun SettingsNavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White.copy(alpha = 0.92f), modifier = Modifier.size(21.dp))
+        }
+        Spacer(Modifier.size(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppTheme.type.body, color = c.label)
+            Text(subtitle, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 }
 
