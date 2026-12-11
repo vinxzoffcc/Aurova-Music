@@ -33,6 +33,15 @@ android {
     }
 
     signingConfigs {
+        // Fixed key shipped in the repo so every build (local or GitHub Actions) has the SAME
+        // signature. Android only installs an update over the old app (keeping login, playlists
+        // and settings) when the signature matches.
+        create("aurova") {
+            storeFile = file("signing/aurova-sign.p12")
+            storePassword = "aurova-open-2026"
+            keyAlias = "aurova"
+            keyPassword = "aurova-open-2026"
+        }
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = file(keystoreProps.getProperty("storeFile"))
@@ -47,12 +56,13 @@ android {
         // Debug builds install next to the real app instead of over it.
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("aurova")
         }
         release {
             // Optimized (R8); Compose is far smoother in release than debug.
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("aurova")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

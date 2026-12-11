@@ -65,7 +65,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
@@ -120,7 +120,6 @@ import com.aurova.music.playback.LocalPlayerConnection
 import com.aurova.music.playback.PlayerConnection
 import com.aurova.music.ui.account.AccountScreen
 import com.aurova.music.ui.account.LoginScreen
-import com.aurova.music.ui.browse.BrowseScreen
 import com.aurova.music.ui.collection.CollectionScreen
 import com.aurova.music.ui.components.LocalBottomInset
 import com.aurova.music.ui.components.LocalMenus
@@ -153,16 +152,14 @@ import kotlin.math.roundToInt
 
 private enum class Tab(val icon: ImageVector) {
     Home(Icons.Rounded.Home),
-    New(Icons.Rounded.GridView),
-    Radio(Icons.Rounded.Sensors),
     Library(Icons.Rounded.LibraryMusic),
+    You(Icons.Rounded.Person),
     Search(Icons.Rounded.Search);
 
         fun label(): String = when (this) {
         Home -> tr("Home", "Ana Sayfa")
-        New -> tr("New", "Yeni")
-        Radio -> tr("Radio", "Radyo")
         Library -> tr("Library", "Kitaplık")
+        You -> tr("You", "Sen")
         Search -> tr("Search", "Ara")
     }
 }
@@ -249,7 +246,7 @@ fun AppScaffold(connection: PlayerConnection) {
     val navActions = remember(controllers) {
         NavActions(
             openCollection = { id -> controllers[pagerState.currentPage].navigate("collection/$id") },
-            openAccount = { controllers[pagerState.currentPage].navigate("account") { launchSingleTop = true } },
+            openAccount = { scope.launch { pagerState.animateScrollToPage(Tab.You.ordinal, animationSpec = TabSpring) } },
             openSection = { ref, title ->
                 val e = { v: String -> android.net.Uri.encode(v) }
                 controllers[pagerState.currentPage].navigate("section/${e(ref.browseId)}?params=${e(ref.params.orEmpty())}&title=${e(title)}")
@@ -502,12 +499,11 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
           Page {
             when (tab) {
                 Tab.Home -> HomeScreen()
-                Tab.New -> BrowseScreen()
-                Tab.Radio -> RadioScreen()
                 Tab.Library -> LibraryScreen(
                     onOpenList = { kind -> controller.navigate(if (kind == "replay") "replay" else "library/songs/$kind") },
                     onOpenLibrary = { kind -> controller.navigate("library/grid/$kind") },
                 )
+                Tab.You -> AccountScreen(onBack = {}, onSignIn = { controller.navigate("login") }, onSettings = { controller.navigate("account") { launchSingleTop = true } }, onChat = { controller.navigate("chat") { launchSingleTop = true } }, part = 1)
                 Tab.Search -> SearchScreen()
             }
           }
@@ -540,7 +536,10 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
             Page { CollectionScreen(onBack = { controller.popBackStack() }) }
         }
         composable("account") {
-            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }) }
+            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, part = 2) }
+        }
+        composable("chat") {
+            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }) }
         }
         composable("login") {
             Page { LoginScreen(onDone = { controller.popBackStack() }) }

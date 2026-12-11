@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -62,7 +63,8 @@ import com.aurova.music.ui.library.BackRow
 import com.aurova.music.ui.theme.AppTheme
 
 @Composable
-fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
+/** [part]: 0 = everything, 1 = profile only (the You tab), 2 = settings only. */
+fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Unit = {}, onChat: () -> Unit = {}, part: Int = 0) {
     val connection = LocalPlayerConnection.current ?: return
     val auth = connection.auth
     val loggedIn by auth.isLoggedIn.collectAsStateWithLifecycle()
@@ -72,11 +74,23 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     val dataSaver by connection.settings.dataSaver.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        BackRow(tr("Back", "Geri"), onBack)
-        LargeTitle(tr("Account", "Hesap"), withStatusBar = false)
+        if (part == 1) {
+            LargeTitle(tr("You", "Sen"), trailing = {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable(onClick = onSettings),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Rounded.Settings, tr("Settings", "Ayarlar"), tint = c.label, modifier = Modifier.size(22.dp)) }
+            })
+        } else if (part == 2) {
+            BackRow(tr("Back", "Geri"), onBack)
+            LargeTitle(tr("Settings", "Ayarlar"), withStatusBar = false)
+        } else {
+            BackRow(tr("Back", "Geri"), onBack)
+            LargeTitle(tr("Account", "Hesap"), withStatusBar = false)
+        }
         Spacer(Modifier.height(24.dp))
 
-        Column(
+        if (part != 2) Column(
             Modifier.fillMaxWidth().padding(horizontal = Gutter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -117,6 +131,17 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
             }
         }
 
+        if (part == 1) {
+            Spacer(Modifier.height(28.dp))
+            Row(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .background(c.elevated).clickable(onClick = onChat).padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(tr("Listen Together & Chat", "Dengar Bersama & Obrolan"), style = AppTheme.type.body, color = c.label)
+            }
+            Spacer(Modifier.height(140.dp)); return@Column
+        }
         Spacer(Modifier.height(36.dp))
         Text(
             tr("PLAYBACK", "OYNATMA"),
