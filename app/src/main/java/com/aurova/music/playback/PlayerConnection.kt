@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -847,12 +848,16 @@ class PlayerConnection @Inject constructor(
             val data = com.aurova.music.data.SpotifyImport.load(link).getOrNull()
                 ?: return@launch toast(tr("Couldn\u2019t read that link. Is the playlist public?", "Link tidak bisa dibaca. Pastikan playlist-nya publik."))
             toast(tr("Matching ${data.tracks.size} songs\u2026", "Mencocokkan ${data.tracks.size} lagu\u2026"))
-            val songs = kotlinx.coroutines.coroutineScope {
-                data.tracks.chunked(6).flatMap { chunk ->
-                    chunk.map { (t, a) -> kotlinx.coroutines.async { repository.searchSongs("$t $a").getOrNull()?.firstOrNull() } }
-                        .let { jobs -> kotlinx.coroutines.awaitAll(*jobs.toTypedArray()) }
-                }.filterNotNull().distinctBy { it.id }
+            val found = ArrayList<SongItem>()
+            for (chunk in data.tracks.chunked(6)) {
+                val part: List<SongItem?> = kotlinx.coroutines.coroutineScope {
+                    chunk.map { pair ->
+                        async<SongItem?> { repository.searchSongs(pair.first + " " + pair.second).getOrNull()?.firstOrNull() }
+                    }.map { d -> d.await() }
+                }
+                part.forEach { if (it != null) found.add(it) }
             }
+            val songs: List<SongItem> = found.distinctBy { it.id }
             if (songs.isEmpty()) return@launch toast(tr("No songs matched", "Tidak ada lagu yang cocok"))
             toast(tr("${songs.size} of ${data.tracks.size} songs matched", "${songs.size} dari ${data.tracks.size} lagu cocok"))
             createPlaylist(data.name, songs, onCreated)
