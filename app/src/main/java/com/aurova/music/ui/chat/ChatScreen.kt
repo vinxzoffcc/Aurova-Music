@@ -522,22 +522,30 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
 @Composable
 private fun RoomCard(m: ChatMessage, onJoin: () -> Unit) {
     val c = AppTheme.colors
-    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp))) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Podcasts, null, tint = c.label, modifier = Modifier.size(24.dp))
+    val amber = Color(0xFFFFB020)
+    val shape = RoundedCornerShape(26.dp)
+    Column(
+        Modifier.clip(shape)
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(amber.copy(alpha = 0.22f), Color(0xFF7850FF).copy(alpha = 0.16f), c.elevated)))
+            .border(0.7.dp, Color.White.copy(alpha = 0.18f), shape)
+            .padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(amber.copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Podcasts, null, tint = amber, modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(tr("Listen Together", "Dengar Bersama"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+            Column(Modifier.weight(1f)) {
+                Text(tr("Listen Together", "Dengar Bersama").uppercase(), style = AppTheme.type.footnote, color = amber)
                 Text(m.roomName.orEmpty().ifBlank { tr("Room ", "Ruang ") + m.roomCode }, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("@" + m.name, style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1)
+                Text(tr("Invited by @", "Diundang @") + m.name, style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.separator.copy(alpha = 0.5f)))
-        Box(Modifier.fillMaxWidth().bounceClick(0.97f, onJoin).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
-            Text(tr("Join", "Gabung"), style = AppTheme.type.headline, color = c.label)
-        }
+        Spacer(Modifier.height(14.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(amber).bounceClick(0.95f, onJoin).padding(vertical = 13.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(tr("Join room", "Gabung ke ruang"), style = AppTheme.type.headline, color = Color(0xFF1A1100)) }
     }
 }
 
