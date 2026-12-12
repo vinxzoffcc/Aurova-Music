@@ -1,8 +1,12 @@
 package com.aurova.music.ui.chat
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.foundation.layout.width
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -32,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -45,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -57,9 +64,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +86,9 @@ import com.aurova.music.ui.theme.tr
 import com.enes.innertube.models.SongItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 
 /** "Dengar Bersama": public chat and private rooms. Requires a Google sign-in. */
 @Composable
@@ -440,34 +454,61 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
     if (error) Text(tr("No connection…", "Tidak ada koneksi…"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter))
 
+    // Messages that have been replied to (matched by name + text snippet).
+    val repliedFingerprints = remember(msgs.size) {
+        msgs.mapNotNull { msg ->
+            val rn = msg.replyName ?: return@mapNotNull null
+            val rt = msg.replyText.orEmpty()
+            rn to rt
+        }.toSet()
+    }
+
     LazyColumn(Modifier.weight(1f).padding(horizontal = Gutter), state = list, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items(msgs, key = { it.key }) { m ->
             val mine = m.uid == uid
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-                if (!mine) {
-                    Box(Modifier.bounceClick(0.9f) { onProfile(m.uid, m.name) }) { AvatarImage(photos[m.uid]?.ifBlank { null } ?: m.photo, m.name, 38.dp) }
-                    Spacer(Modifier.size(8.dp))
-                }
-                Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 290.dp)) {
-                    if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp).clickable { onProfile(m.uid, m.name) })
-                    if (m.songId != null) SongCard(m) {
-                        connection.playSong(SongItem(id = m.songId, title = m.songTitle ?: "", artists = m.songArtist ?: "", thumbnailUrl = m.songCover))
-                    } else if (m.roomCode != null) RoomCard(m) { onJoin(m.roomCode) }
-                    else Column(
-                        Modifier.clip(RoundedCornerShape(22.dp)).background(if (mine) Color.White.copy(alpha = 0.16f) else c.elevated)
-                            .clickable { replyTo = m }.padding(horizontal = 12.dp, vertical = 10.dp),
-                    ) {
-                        if (m.replyName != null) Row(
-                            Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(end = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+            val isReplied = (m.name to m.text.take(120)) in repliedFingerprints ||
+                (m.name to (m.songTitle.orEmpty()).take(120)) in repliedFingerprints
+            SwipeToReply(onReply = { replyTo = m }) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+                    if (!mine) {
+                        Box(Modifier.bounceClick(0.9f) { onProfile(m.uid, m.name) }) { AvatarImage(photos[m.uid]?.ifBlank { null } ?: m.photo, m.name, 38.dp) }
+                        Spacer(Modifier.size(8.dp))
+                    }
+                    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 290.dp)) {
+                        if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp).clickable { onProfile(m.uid, m.name) })
+                        if (m.songId != null) SongCard(m) {
+                            connection.playSong(SongItem(id = m.songId, title = m.songTitle ?: "", artists = m.songArtist ?: "", thumbnailUrl = m.songCover))
+                        } else if (m.roomCode != null) RoomCard(m) { onJoin(m.roomCode) }
+                        else Column(
+                            Modifier
+                                .clip(RoundedCornerShape(22.dp))
+                                .background(if (mine) Color.White.copy(alpha = 0.16f) else c.elevated)
+                                .then(if (isReplied) Modifier.border(1.dp, c.label.copy(alpha = 0.35f), RoundedCornerShape(22.dp)) else Modifier)
+                                .clickable { replyTo = m }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                         ) {
-                            Box(Modifier.width(3.dp).height(38.dp).background(c.label.copy(alpha = 0.7f)))
-                            Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
-                                Text(m.replyName, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
-                                Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (m.replyName != null) Row(
+                                Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(end = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.width(3.dp).height(38.dp).background(c.label.copy(alpha = 0.7f)))
+                                Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                                    Text(m.replyName, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
+                                    Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Text(m.text, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(horizontal = 4.dp))
+                            if (isReplied) {
+                                Row(
+                                    Modifier.padding(top = 6.dp, start = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Reply, null, tint = c.secondaryLabel, modifier = Modifier.size(12.dp))
+                                    Spacer(Modifier.size(4.dp))
+                                    Text(tr("Replied", "Sudah dibalas"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                                }
                             }
                         }
-                        Text(m.text, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(horizontal = 4.dp))
                     }
                 }
             }
@@ -476,9 +517,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
 
     replyTo?.let { r ->
         Row(
-            Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier
+                .padding(horizontal = Gutter)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.White.copy(alpha = 0.08f))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(Icons.AutoMirrored.Rounded.Reply, null, tint = c.label, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(8.dp))
             Box(Modifier.width(3.dp).height(34.dp).background(c.label.copy(alpha = 0.7f)))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(tr("Replying to ", "Membalas ") + r.name, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
@@ -489,6 +537,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }
         }
     }
+
     Row(
         Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth()
             .glassChip(Color.White.copy(alpha = 0.10f)).padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -569,5 +618,84 @@ private fun SongCard(m: ChatMessage, onPlay: () -> Unit) {
             Modifier.fillMaxWidth().bounceClick(0.97f, onPlay).padding(vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) { Text(tr("Play", "Putar"), style = AppTheme.type.headline, color = c.label) }
+    }
+}
+
+
+/** Swipe right (or left) to reply — shows a reply icon that grows as you drag. */
+@Composable
+private fun SwipeToReply(onReply: () -> Unit, content: @Composable () -> Unit) {
+    val c = AppTheme.colors
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val thresholdPx = with(density) { 56.dp.toPx() }
+    val maxPx = with(density) { 88.dp.toPx() }
+    // Drive recomposition while dragging so the reply icon scales live.
+    var dragPx by remember { mutableFloatStateOf(0f) }
+
+    Box(Modifier.fillMaxWidth()) {
+        val ox = if (dragPx != 0f) dragPx else offsetX.value
+        val progress = (abs(ox) / thresholdPx).coerceIn(0f, 1.2f)
+        if (progress > 0.05f) {
+            Box(
+                Modifier
+                    .align(if (ox >= 0f) Alignment.CenterStart else Alignment.CenterEnd)
+                    .padding(horizontal = 6.dp)
+                    .size((22 + 10 * progress.coerceAtMost(1f)).dp)
+                    .graphicsLayer {
+                        alpha = progress.coerceAtMost(1f)
+                        scaleX = 0.6f + 0.4f * progress.coerceAtMost(1f)
+                        scaleY = scaleX
+                    }
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f + 0.20f * progress.coerceAtMost(1f))),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.Reply,
+                    contentDescription = tr("Reply", "Balas"),
+                    tint = c.label,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        Box(
+            Modifier
+                .offset { IntOffset((if (dragPx != 0f) dragPx else offsetX.value).roundToInt(), 0) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { },
+                        onDragEnd = {
+                            val triggered = abs(dragPx) >= thresholdPx
+                            val start = dragPx
+                            dragPx = 0f
+                            scope.launch {
+                                offsetX.snapTo(start)
+                                offsetX.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                )
+                            }
+                            if (triggered) onReply()
+                        },
+                        onDragCancel = {
+                            val start = dragPx
+                            dragPx = 0f
+                            scope.launch {
+                                offsetX.snapTo(start)
+                                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            dragPx = (dragPx + dragAmount).coerceIn(-maxPx, maxPx)
+                        },
+                    )
+                },
+        ) {
+            content()
+        }
     }
 }
