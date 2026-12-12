@@ -1,7 +1,7 @@
 name: Build check
 
 # Build the app on every push and PR, so a change that breaks the build is caught right
-# away – not at 20:00 when the scheduled release tries to build it. No signing secrets
+# away — not at 20:00 when the scheduled release tries to build it. No signing secrets
 # here: it falls back to the debug key (build.gradle.kts), which still catches compile
 # and R8/shrinker breaks, the ones that actually fail releases.
 
@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # needed to publish the release
 
 concurrency:
   group: build-${{ github.ref }}
@@ -44,8 +44,24 @@ jobs:
           chmod +x gradlew
           ./gradlew :app:assembleRelease --no-daemon
 
+      # Simpan APK supaya bisa didownload dari halaman run di tab Actions (bagian Artifacts).
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Aurova-APK
           path: app/build/outputs/apk/release/*.apk
+          if-no-match-found: error
+          retention-days: 30
+
+      # Publish the APK as a GitHub Release. The app checks Releases, so every build shows
+      # up on phones as "Update available" with its size and the notes from UPDATE_NOTES.md.
+      - name: Publish release (auto update)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="0.4.${{ github.run_number }}"
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          cp "$APK" "Aurova-$VER.apk"
+          if [ -f UPDATE_NOTES.md ]; then cp UPDATE_NOTES.md notes.md; else echo "Perbaikan dan peningkatan." > notes.md; fi
+          gh release create "v$VER" "Aurova-$VER.apk" --title "Aurova $VER" --notes-file notes.md --target "${{ github.sha }}"
