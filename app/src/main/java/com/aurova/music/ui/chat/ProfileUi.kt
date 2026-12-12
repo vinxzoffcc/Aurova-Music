@@ -413,8 +413,18 @@ fun JoinDialog(onDismiss: () -> Unit, onJoin: (String) -> Unit) {
     }
     val code = RoomLink.parse(text)
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("Join with code", "Gabung dengan kode"), style = AppTheme.type.title3, color = c.label)
+        Column(
+            Modifier.clip(RoundedCornerShape(32.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFB020).copy(alpha = 0.18f), c.elevated, c.elevated)))
+                .padding(22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFFFFB020).copy(alpha = 0.22f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.QrCodeScanner, null, tint = Color(0xFFFFB020), modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(tr("Join a room", "Gabung ke ruang"), style = AppTheme.type.title3, color = c.label)
+            Text(tr("Paste the code or link, or scan the QR", "Tempel kode atau tautan, atau pindai QR"), style = AppTheme.type.footnote, color = c.secondaryLabel)
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.fill).padding(horizontal = 18.dp, vertical = 15.dp)) {
                 BasicTextField(
