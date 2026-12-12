@@ -182,8 +182,20 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         com.aurova.music.ui.components.ChromeControl.compactRequested = true
         onDispose { com.aurova.music.ui.components.ChromeControl.compactRequested = false }
     }
-    val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = if (imeOpen) 0.dp else bottomInset).imePadding()) {
+    // Don't stack chrome padding + IME padding — that lifts the input too high above the keyboard.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val imeOpen = imeBottomPx > 0
+    val chromePx = with(density) { bottomInset.toPx() }
+    // When keyboard is up, only lift by the part of chrome not already covered by the IME.
+    val extraBottom = with(density) { (chromePx - imeBottomPx).coerceAtLeast(0f).toDp() }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .padding(bottom = extraBottom)
+            .imePadding(),
+    ) {
         // Header: glass back button, title, glass "more" button.
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
             GlassCircle(Modifier.align(Alignment.CenterStart), onClick = { if (room != null) room = null else onBack() }) {
