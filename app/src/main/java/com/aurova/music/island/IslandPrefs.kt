@@ -43,6 +43,10 @@ object IslandPrefs {
     fun cardProgress(c: Context) = b(c, "cardProgress", true)
     fun cardControls(c: Context) = b(c, "cardControls", true)
     fun cardArtist(c: Context) = b(c, "cardArtist", true)
+    /** Progress bar in the accent colour (the equaliser colour) instead of plain white. */
+    fun accentBar(c: Context) = b(c, "accentBar", true)
+    /** Show "Artist · Album" instead of only the artist. */
+    fun showAlbum(c: Context) = b(c, "showAlbum", true)
 
     fun setEnabled(c: Context, v: Boolean) = putBool(c, "enabled", v)
     fun setSize(c: Context, idx: Int) { putInt(c, "width", SIZES[idx].first); putInt(c, "height", SIZES[idx].second) }

@@ -152,6 +152,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TimerOff
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -782,6 +783,7 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                 else -> tr("Sleep Timer", "Uyku Zamanlayıcısı") + ": ${((sleepAt!! - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)} " + tr("min", "dk")
             }
             val extra = listOf(
+                MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { onCollapse(); connection.ambientOpen.value = true },
                 MenuAction(sleepLabel, Icons.Rounded.Bedtime) {
                     overlay.showMenu(
                         com.aurova.music.ui.components.MenuSpec(

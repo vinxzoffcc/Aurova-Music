@@ -27,8 +27,12 @@ android {
         applicationId = "com.aurova.music"
         minSdk = 31          // Android 12 — required for RenderEffect blur.
         targetSdk = 35
-        versionCode = 8
-        versionName = "0.3.5"
+        // On GitHub Actions every build gets the next number automatically (run 12 -> 0.4.12), and the
+        // release workflow tags the APK with the same version, so the in-app updater sees each build
+        // as an update. On a normal local build the number is 0.
+        val buildNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toIntOrNull() ?: 0
+        versionCode = 100 + buildNo
+        versionName = "0.4.$buildNo"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -96,6 +100,9 @@ dependencies {
     implementation(project(":innertube"))
 
     implementation(libs.androidx.core.ktx)
+    // QR codes for chat rooms: draw (zxing core) and scan (zxing-android-embedded).
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

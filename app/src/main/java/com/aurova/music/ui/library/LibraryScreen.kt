@@ -196,6 +196,19 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
+    fun importFromSpotify() = overlay.prompt(
+        PromptSpec(
+            title = tr("Import from Spotify", "Impor dari Spotify"),
+            message = tr("Paste the link of a public Spotify playlist or album. The songs are matched on YouTube Music and saved as a new playlist.", "Tempel link playlist atau album Spotify yang publik. Lagunya dicocokkan di YouTube Music lalu disimpan jadi playlist baru."),
+            placeholder = "https://open.spotify.com/playlist/\u2026",
+            confirm = tr("Import", "Bawa"),
+            onConfirm = { link ->
+                if (!com.aurova.music.data.SpotifyImport.isSpotify(link))
+                    android.widget.Toast.makeText(context, tr("That isn\u2019t a Spotify playlist link", "Itu bukan link playlist Spotify"), android.widget.Toast.LENGTH_SHORT).show()
+                else connection.importSpotify(link) { id -> nav.openCollection("VL$id") }
+            },
+        )
+    )
     ScreenScaffold(tr("Library", "Pustaka"), trailing = {
         Box {
             Box(
@@ -212,6 +225,11 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
                     text = { Text(tr("Import a playlist", "Bawa playlist"), style = AppTheme.type.body, color = c.label) },
                     trailingIcon = { Icon(Icons.Rounded.FileDownload, null, tint = c.label) },
                     onClick = { plusMenu = false; importPlaylist() },
+                )
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(tr("Import from Spotify", "Impor dari Spotify"), style = AppTheme.type.body, color = c.label) },
+                    trailingIcon = { Icon(Icons.Rounded.LibraryMusic, null, tint = c.label) },
+                    onClick = { plusMenu = false; importFromSpotify() },
                 )
             }
         }
@@ -232,29 +250,23 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             item(key = "smart") {
                 Column(Modifier.appear(2)) {
                     SectionHeader(tr("Smart Playlists", "Akıllı Çalma Listeleri"))
-                    androidx.compose.foundation.lazy.LazyRow(
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = Gutter),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    Column(
+                        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.elevated).padding(vertical = 6.dp),
                     ) {
-                        items(smart.size, key = { smart[it].id }) { i ->
-                            val sp = smart[i]
-                            Column(Modifier.width(150.dp).bounceClick { onOpenList(sp.id) }) {
-                                val shape = RoundedCornerShape(14.dp)
-                                Box(Modifier.size(150.dp).clip(shape).background(Brush.linearGradient(smartGradient(sp.id)))) {
-                                    CollageArt(sp.songs.art(), Icons.Rounded.AutoAwesome, iconSize = 48.dp)
-                                    Box(
-                                        Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(8.dp)
-                                            .size(26.dp)
-                                            .clip(androidx.compose.foundation.shape.CircleShape)
-                                            .background(Brush.linearGradient(smartGradient(sp.id))),
-                                        contentAlignment = Alignment.Center,
-                                    ) { Icon(Icons.Rounded.AutoAwesome, null, tint = Color.White, modifier = Modifier.size(15.dp)) }
+                        smart.forEach { sp ->
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.fillMaxWidth().bounceClick { onOpenList(sp.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(58.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Brush.linearGradient(smartGradient(sp.id)))) {
+                                    CollageArt(sp.songs.art(), Icons.Rounded.AutoAwesome, iconSize = 28.dp)
                                 }
-                                Spacer(Modifier.height(6.dp))
-                                Text(sp.title, style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(songCount(sp.songs.size), style = AppTheme.type.caption, color = c.secondaryLabel, maxLines = 1)
+                                Spacer(Modifier.size(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(sp.title, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(songCount(sp.songs.size), style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1)
+                                }
+                                Icon(Icons.Rounded.AutoAwesome, null, tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
                             }
                         }
                     }

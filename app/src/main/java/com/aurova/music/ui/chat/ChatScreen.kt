@@ -1,7 +1,5 @@
 package com.aurova.music.ui.chat
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +30,10 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,18 +72,40 @@ import kotlinx.coroutines.launch
 
 /** "Dengar Bersama": public chat and private rooms. Requires a Google sign-in. */
 @Composable
-fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
+fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Unit = {}) {
     val c = AppTheme.colors
     val connection = LocalPlayerConnection.current ?: return
     val ctx = LocalContext.current
     val loggedIn by connection.auth.isLoggedIn.collectAsStateWithLifecycle()
     val account by connection.auth.account.collectAsStateWithLifecycle()
-    val uid = remember { ChatRepo.installId(ctx) }
+    val uid = remember(account) { ChatRepo.userId(ctx, account?.handle) }
     var tab by rememberSaveable { mutableIntStateOf(1) }          // 0 = rooms, 1 = public chat
     var room by rememberSaveable { mutableStateOf<String?>(null) }
     var online by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf(false) }
+    var showQr by remember { mutableStateOf(false) }
+    var viewUid by remember { mutableStateOf<String?>(null) }
+    var viewName by remember { mutableStateOf("") }
+    var viewProfile by remember { mutableStateOf<com.aurova.music.data.UserProfile?>(null) }
+    var viewLoading by remember { mutableStateOf(false) }
+
+    // My profile goes online (name, photo, stats) so others can open it from the chat.
+    LaunchedEffect(loggedIn, account) {
+        if (loggedIn) pushMyProfile(ctx, connection.library, account, uid)
+    }
+    // A room invite link or QR was opened: join that room.
+    LaunchedEffect(loggedIn) {
+        com.aurova.music.ui.navigation.PendingNav.room.collect { code ->
+            if (code != null && loggedIn) { room = "r_$code"; tab = 0; com.aurova.music.ui.navigation.PendingNav.room.value = null }
+        }
+    }
+    LaunchedEffect(viewUid) {
+        val u = viewUid ?: return@LaunchedEffect
+        viewLoading = true; viewProfile = null
+        viewProfile = ChatRepo.loadProfile(u).getOrNull()
+        viewLoading = false
+    }
 
     LaunchedEffect(loggedIn) {
         while (loggedIn) {
@@ -88,8 +114,12 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
         }
     }
 
-    val bottomInset = com.aurova.music.ui.components.LocalBottomInset.current
-    val imeOpen = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    val bottomInset = com.aurova.music.ui.components.LocalCompactInset.current
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.aurova.music.ui.components.ChromeControl.compactRequested = true
+        onDispose { com.aurova.music.ui.components.ChromeControl.compactRequested = false }
+    }
+    val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = if (imeOpen) 0.dp else bottomInset).imePadding()) {
         // Header: glass back button, title, glass "more" button.
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
@@ -130,8 +160,8 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                 ) { Text(tr("Continue with Google", "Lanjutkan dengan Google"), style = AppTheme.type.body, color = c.background) }
             }
         } else {
-            val myName = account?.name ?: tr("User", "Pengguna")
-            val myPhoto = account?.photoUrl
+            val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
+            val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl
             if (room == null) {
                 Segmented(listOf(tr("Rooms", "Ruang"), tr("Public chat", "Obrolan umum")), tab) { i ->
                     tab = i; if (i == 1) room = "umum"
@@ -149,7 +179,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
                     style = AppTheme.type.subhead, color = c.secondaryLabel,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
-                ChatRoom(room!!, uid, myName, myPhoto)
+                ChatRoom(room!!, uid, myName, myPhoto) { id, n -> viewName = n; viewUid = id }
             }
         }
     }
@@ -157,17 +187,29 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit) {
     // "More" dropdown
     if (menu) {
         Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { menu = false }) {
-            Row(
+            Column(
                 Modifier.statusBarsPadding().padding(top = 72.dp, end = Gutter, start = 90.dp).align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(24.dp)).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
-                    .clickable { menu = false; rules = true }.padding(horizontal = 22.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .clip(RoundedCornerShape(24.dp)).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp)),
             ) {
-                Text(tr("Chat rules", "Aturan obrolan"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-                Icon(Icons.Rounded.Info, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
+                @Composable fun Item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = Row(
+                    Modifier.fillMaxWidth().clickable { menu = false; onClick() }.padding(horizontal = 22.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+                    Icon(icon, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
+                }
+                val rc = room?.takeIf { it.startsWith("r_") }?.removePrefix("r_")
+                if (rc != null) {
+                    Item(tr("Share room link", "Bagikan tautan ruang"), Icons.Rounded.Share) { shareRoomLink(ctx, rc) }
+                    Item(tr("Room QR code", "Kode QR ruang"), Icons.Rounded.QrCode2) { showQr = true }
+                }
+                if (loggedIn) Item(tr("My profile", "Profil saya"), Icons.Rounded.Person) { onOpenProfile() }
+                Item(tr("Chat rules", "Aturan obrolan"), Icons.Rounded.Info) { rules = true }
             }
         }
     }
+    room?.takeIf { showQr && it.startsWith("r_") }?.let { RoomQrDialog(it.removePrefix("r_")) { showQr = false } }
+    if (viewUid != null) ProfileSheet(viewProfile, viewName, viewLoading) { viewUid = null; viewProfile = null }
     if (rules) Dialog(onDismissRequest = { rules = false }) {
         Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
             Text(tr("Chat rules", "Aturan obrolan"), style = AppTheme.type.title3, color = c.label)
@@ -215,44 +257,35 @@ private fun Segmented(items: List<String>, selected: Int, onSelect: (Int) -> Uni
 @Composable
 private fun RoomPicker(onEnter: (String) -> Unit) {
     val c = AppTheme.colors
-    var code by remember { mutableStateOf("") }
+    var join by remember { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(6.dp))
         Box(
             Modifier.fillMaxWidth().bounceClick(0.95f) {
                 val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-                onEnter("r_" + (1..5).map { chars.random() }.joinToString(""))
+                onEnter("r_" + (1..6).map { chars.random() }.joinToString(""))
             }.clip(RoundedCornerShape(1000.dp)).background(c.label).padding(vertical = 20.dp),
             contentAlignment = Alignment.Center,
         ) { Text("+  " + tr("Open a room", "Buka ruang"), style = AppTheme.type.body, color = c.background) }
         Row(
-            Modifier.fillMaxWidth().glassChip(Color.White.copy(alpha = 0.10f)).padding(start = 22.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.fillMaxWidth().bounceClick(0.95f) { join = true }.glassChip(Color.White.copy(alpha = 0.10f)).padding(vertical = 19.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicTextField(
-                value = code, onValueChange = { code = it.uppercase().filter { ch -> ch.isLetterOrDigit() }.take(8) },
-                singleLine = true, cursorBrush = SolidColor(c.label),
-                textStyle = AppTheme.type.body.copy(color = c.label), modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    if (code.isEmpty()) Text(tr("Join with code", "Gabung dengan kode"), style = AppTheme.type.body, color = c.secondaryLabel)
-                    inner()
-                },
-            )
-            Box(
-                Modifier.bounceClick(0.9f) { if (code.length >= 3) onEnter("r_$code") }.glassChip(Color.White.copy(alpha = 0.18f))
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-            ) { Text(tr("Join", "Gabung"), style = AppTheme.type.subhead, color = c.label) }
+            Icon(Icons.Rounded.QrCodeScanner, null, tint = c.label, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.size(10.dp))
+            Text(tr("Join with code", "Gabung dengan kode"), style = AppTheme.type.body, color = c.label)
         }
         Text(
-            tr("Open a room, then share its code with friends. Everyone with the code sees the same chat.",
-                "Buka ruang lalu bagikan kodenya ke teman. Semua yang punya kode melihat obrolan yang sama."),
+            tr("Open a room, then share its link or QR with friends. Anyone with it joins the same chat. You can also paste a link or scan a QR.",
+                "Buka ruang lalu bagikan tautan atau QR-nya ke teman. Yang punya akan masuk ke obrolan yang sama. Bisa juga tempel tautan atau pindai QR."),
             style = AppTheme.type.footnote, color = c.secondaryLabel,
         )
     }
+    if (join) JoinDialog(onDismiss = { join = false }) { code -> join = false; onEnter("r_$code") }
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String, uid: String, myName: String, myPhoto: String?) {
+private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String, uid: String, myName: String, myPhoto: String?, onProfile: (String, String) -> Unit) {
     val c = AppTheme.colors
     val connection = LocalPlayerConnection.current ?: return
     val scope = rememberCoroutineScope()
@@ -261,6 +294,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     var input by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
+    // Profile pictures people set in the app (looked up once per person).
+    val photos = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    LaunchedEffect(msgs.size) {
+        msgs.map { it.uid }.distinct().filter { it !in photos }.forEach { u ->
+            photos[u] = ChatRepo.loadProfile(u).getOrNull()?.photo.orEmpty()
+        }
+    }
 
     fun refreshNow() = scope.launch {
         ChatRepo.fetch(room).onSuccess { new -> if (new.map { it.key } != msgs.map { it.key }) { msgs.clear(); msgs.addAll(new) } }
@@ -282,11 +322,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             val mine = m.uid == uid
             Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
                 if (!mine) {
-                    Avatar(m.name, m.photo)
+                    Box(Modifier.bounceClick(0.9f) { onProfile(m.uid, m.name) }) { AvatarImage(photos[m.uid]?.ifBlank { null } ?: m.photo, m.name, 38.dp) }
                     Spacer(Modifier.size(8.dp))
                 }
                 Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 290.dp)) {
-                    if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp))
+                    if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp).clickable { onProfile(m.uid, m.name) })
                     if (m.songId != null) SongCard(m) {
                         connection.playSong(SongItem(id = m.songId, title = m.songTitle ?: "", artists = m.songArtist ?: "", thumbnailUrl = m.songCover))
                     } else Box(
@@ -325,15 +365,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.ArrowUpward, null, tint = c.label, modifier = Modifier.size(22.dp)) }
-    }
-}
-
-@Composable
-private fun Avatar(name: String, photo: String?) {
-    val c = AppTheme.colors
-    Box(Modifier.size(38.dp).clip(CircleShape).background(c.fill), contentAlignment = Alignment.Center) {
-        Text(name.firstOrNull()?.uppercase() ?: "?", style = AppTheme.type.subhead, color = c.label)
-        if (photo != null) AsyncImage(photo, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }
 }
 

@@ -837,6 +837,28 @@ class PlayerConnection @Inject constructor(
         }
     }
 
+    /** Full-screen ambient mode (opened from the player's menu). */
+    val ambientOpen = MutableStateFlow(false)
+
+    /** Reads a public Spotify playlist/album link, finds each song on YouTube Music and saves it as a playlist. */
+    fun importSpotify(link: String, onCreated: (String) -> Unit = {}) {
+        scope.launch {
+            toast(tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
+            val data = com.aurova.music.data.SpotifyImport.load(link).getOrNull()
+                ?: return@launch toast(tr("Couldn\u2019t read that link. Is the playlist public?", "Link tidak bisa dibaca. Pastikan playlist-nya publik."))
+            toast(tr("Matching ${data.tracks.size} songs\u2026", "Mencocokkan ${data.tracks.size} lagu\u2026"))
+            val songs = kotlinx.coroutines.coroutineScope {
+                data.tracks.chunked(6).flatMap { chunk ->
+                    chunk.map { (t, a) -> kotlinx.coroutines.async { repository.searchSongs("$t $a").getOrNull()?.firstOrNull() } }
+                        .let { jobs -> kotlinx.coroutines.awaitAll(*jobs.toTypedArray()) }
+                }.filterNotNull().distinctBy { it.id }
+            }
+            if (songs.isEmpty()) return@launch toast(tr("No songs matched", "Tidak ada lagu yang cocok"))
+            toast(tr("${songs.size} of ${data.tracks.size} songs matched", "${songs.size} dari ${data.tracks.size} lagu cocok"))
+            createPlaylist(data.name, songs, onCreated)
+        }
+    }
+
     fun createPlaylist(title: String, songs: List<SongItem>, onCreated: (String) -> Unit = {}) {
         scope.launch {
             val id = repository.createPlaylist(title, songs.map { it.id }).getOrNull()

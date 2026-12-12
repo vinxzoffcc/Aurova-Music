@@ -75,6 +75,14 @@ val Gutter = 20.dp
 /** Height of the floating chrome (tab bar + mini-player) that content must clear. */
 val LocalBottomInset = compositionLocalOf { 0.dp }
 
+/** Space the bottom bar needs once it is squeezed into its one-row form (used by the chat). */
+val LocalCompactInset = compositionLocalOf { 0.dp }
+
+/** A screen (the chat) can ask the bottom bar to stay in its compact one-row form. */
+object ChromeControl {
+    var compactRequested by androidx.compose.runtime.mutableStateOf(false)
+}
+
 /** True when the screen is wider than tall: the side rail and two-column layouts take over. */
 @Composable
 fun isLandscape(): Boolean {

@@ -413,6 +413,8 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (Stri
     Header(tr("Card content", "Isi kartu"))
     Card {
         SwitchRow(Icons.Rounded.ViewAgenda, tr("Artist", "Artis"), checked = IslandPrefs.cardArtist(ctx)) { IslandPrefs.putBool(ctx, "cardArtist", it) }
+        SwitchRow(Icons.Rounded.ViewAgenda, tr("Show album next to artist", "Tampilkan album di samping artis"), checked = IslandPrefs.showAlbum(ctx)) { IslandPrefs.putBool(ctx, "showAlbum", it) }
+        SwitchRow(Icons.Rounded.TouchApp, tr("Colored progress bar", "Bar progres berwarna"), checked = IslandPrefs.accentBar(ctx)) { IslandPrefs.putBool(ctx, "accentBar", it) }
         SwitchRow(Icons.Rounded.GraphicEq, tr("Progress bar", "Bilah progres"), checked = IslandPrefs.cardProgress(ctx)) { IslandPrefs.putBool(ctx, "cardProgress", it) }
         SwitchRow(Icons.Rounded.TouchApp, tr("Playback buttons", "Tombol putar"), checked = IslandPrefs.cardControls(ctx)) { IslandPrefs.putBool(ctx, "cardControls", it) }
     }

@@ -7,4 +7,11 @@ package com.aurova.music.data
  */
 object AppLinks {
     const val REPO = "vinxzoffcc/Aurova-Music"
+
+    /**
+     * Address of Aurova's website (no https://). Room invite links look like
+     * https://<WEB_HOST>/t/ABCDE; the page opens the app (aurova://room/ABCDE) or offers the download.
+     * Change this one line to your real website address.
+     */
+    const val WEB_HOST = "aurova-music.vercel.app"
 }

@@ -24,6 +24,12 @@ object ChatRepo {
 
     private fun room(r: String) = r.filter { it.isLetterOrDigit() || it == '_' }.take(24)
 
+    /** Same id on every install of the same Google account; falls back to the per-install id. */
+    fun userId(c: Context, handle: String?): String {
+        val h = handle?.lowercase()?.filter { it.isLetterOrDigit() }?.take(24)
+        return if (!h.isNullOrBlank()) "g_$h" else installId(c)
+    }
+
     /** Random id per install; tells "my" messages apart from others'. */
     fun installId(c: Context): String {
         val p = c.applicationContext.getSharedPreferences("chat", Context.MODE_PRIVATE)
@@ -91,5 +97,67 @@ object ChatRepo {
         } finally {
             c.disconnect()
         }
+    }
+
+    // ------------------------------------------------------------ profiles
+
+    private fun uidKey(uid: String) = uid.filter { it.isLetterOrDigit() || it == '_' }.take(40)
+
+    suspend fun saveProfile(p: UserProfile): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val j = JSONObject().put("n", p.name.take(32)).put("u", p.username.take(24)).put("j", p.joined).put("s", p.showStats)
+            if (!p.photo.isNullOrBlank()) j.put("p", p.photo)
+            if (p.showStats) {
+                j.put("sk", p.streak).put("mn", p.minutes).put("pl", p.plays)
+                val arr = org.json.JSONArray()
+                p.top.take(8).forEach { arr.put(JSONObject().put("t", it.title.take(80)).put("a", it.artist.take(80)).put("c", it.cover ?: "")) }
+                j.put("top", arr)
+            }
+            request("$DB/users/${uidKey(p.uid)}.json", "PUT", j.toString())
+            Unit
+        }
+    }
+
+    suspend fun loadProfile(uid: String): Result<UserProfile?> = withContext(Dispatchers.IO) {
+        runCatching {
+            val body = request("$DB/users/${uidKey(uid)}.json", "GET", null)
+            if (body == "null" || body.isBlank()) null else {
+                val o = JSONObject(body)
+                val top = o.optJSONArray("top")?.let { a ->
+                    (0 until a.length()).map { i -> a.getJSONObject(i).let { t -> TopSong(t.optString("t"), t.optString("a"), t.optString("c").ifBlank { null }) } }
+                }.orEmpty()
+                UserProfile(
+                    uid, o.optString("n", "?"), o.optString("u"), o.optString("p").ifBlank { null }, o.optLong("j"),
+                    o.optBoolean("s", true), o.optInt("sk"), o.optInt("mn"), o.optInt("pl"), top,
+                )
+            }
+        }
+    }
+
+    suspend fun deleteProfile(uid: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching { request("$DB/users/${uidKey(uid)}.json", "DELETE", null); Unit }
+    }
+}
+
+/** A song in somebody's "top songs". */
+data class TopSong(val title: String, val artist: String, val cover: String?)
+
+/** What other people see on a profile. [photo] is a web address or a small "data:image/jpeg;base64,..." picture. */
+data class UserProfile(
+    val uid: String, val name: String, val username: String, val photo: String?, val joined: Long,
+    val showStats: Boolean, val streak: Int, val minutes: Int, val plays: Int, val top: List<TopSong>,
+)
+
+/** Room invite links. A room code is 3-12 letters/digits. */
+object RoomLink {
+    fun link(code: String) = "https://${AppLinks.WEB_HOST}/t/$code"
+
+    /** Pulls the room code out of a link, a scanned QR, or a plainly typed code. Null if it isn't one. */
+    fun parse(text: String): String? {
+        val t = text.trim()
+        Regex("""(?:aurova://room/|/t/)([A-Za-z0-9]{3,12})""").find(t)?.let { return it.groupValues[1].uppercase() }
+        if (t.contains("://") || t.contains('/') || t.contains(' ')) return null
+        val plain = t.filter { it.isLetterOrDigit() }.uppercase()
+        return plain.takeIf { it.length in 3..12 }
     }
 }

@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.CircularProgressIndicator
@@ -105,7 +107,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 when (section) {
                     "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
                     "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
-                    "help" -> tr("Help", "Bantuan"); "backup" -> tr("Backup", "Cadangan"); else -> tr("Settings", "Pengaturan")
+                    "help" -> tr("Help", "Bantuan"); "backup" -> tr("Backup", "Cadangan"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
                 },
                 withStatusBar = false,
             )
@@ -170,6 +172,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Group {
                 SettingsNavRow(Icons.Rounded.Palette, tr("Appearance and language", "Tampilan dan bahasa"), tr("Accent color, glass, language", "Warna aksen, kaca, bahasa")) { section = "look" }
                 SettingsNavRow(Icons.Rounded.PhoneAndroid, tr("Dynamic Island and widget", "Dynamic Island dan widget"), tr("Capsule on top of other apps", "Kapsul di atas aplikasi lain"), onClick = onIsland)
+                SettingsNavRow(Icons.Rounded.Edit, tr("Profile and chat", "Profil dan obrolan"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
                 SettingsNavRow(Icons.Rounded.AutoMode, tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { section = "auto" }
             }
             Spacer(Modifier.height(16.dp))
@@ -177,6 +180,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 SettingsNavRow(Icons.Rounded.SystemUpdate, tr("Updates", "Pembaruan"), tr("Check for a new version", "Cek versi baru")) { section = "update" }
                 SettingsNavRow(Icons.Rounded.HelpOutline, tr("Help", "Bantuan"), tr("Report a problem", "Laporkan masalah")) { section = "help" }
                 SettingsNavRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data kamu")) { section = "backup" }
+                SettingsNavRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, source code, credits", "Versi, kode sumber, kredit")) { section = "about" }
             }
             Spacer(Modifier.height(140.dp)); return@Column
         }
@@ -208,10 +212,10 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
             Spacer(Modifier.height(16.dp))
             Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp)) {
+                if (loggedIn) SettingsNavRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo and stats", "Nama, username, foto dan statistik")) { onOpen("profile") }
                 SettingsNavRow(Icons.Rounded.Forum, tr("Listen Together", "Dengar Bersama"), tr("Chat and share songs with other users", "Ngobrol dan bagikan lagu ke pengguna lain"), onChat)
                 SettingsNavRow(Icons.Rounded.Insights, "Replay", tr("Your month in music", "Rekap musik bulanan kamu")) { onOpen("replay") }
                 SettingsNavRow(Icons.Rounded.DownloadDone, tr("Downloaded", "Unduhan"), tr("Songs you can play offline", "Lagu yang bisa diputar tanpa internet")) { onOpen("library/songs/downloads") }
-                SettingsNavRow(Icons.Rounded.PhoneAndroid, tr("Dynamic Island and widget", "Dynamic Island dan widget"), tr("Capsule on top of other apps", "Kapsul di atas aplikasi lain")) { onOpen("island") }
             }
             Spacer(Modifier.height(140.dp)); return@Column
         }
@@ -781,6 +785,27 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         } else toast(tr("Backing up to ${t?.where ?: "the cloud"} every day", "Her gün ${t?.where ?: "buluta"} yedekleniyor"))
                     }
                     .onFailure { toast(tr("Couldn’t write to that file", "Bu dosyaya yazılamadı")) }
+            }
+        }
+        if (part == 2 && section == "about") {
+            val aboutCtx = androidx.compose.ui.platform.LocalContext.current
+            Column(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Aurova " + com.aurova.music.data.AppUpdater.currentVersionName(aboutCtx), style = AppTheme.type.headline, color = c.label)
+                Text(
+                    tr("Updates come straight from GitHub: when a new version is out, Aurova tells you its size and what changed.",
+                        "Update langsung dari GitHub: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+                Text("github.com/" + com.aurova.music.data.AppLinks.REPO, style = AppTheme.type.subhead, color = c.label,
+                    modifier = Modifier.clickable { runCatching { aboutCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/" + com.aurova.music.data.AppLinks.REPO)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+                Text(
+                    tr("Based on Pear Music (dragonzords), which is based on LiquidTube (enes-github). Free software under the GPL-3.0 license.",
+                        "Berbasis Pear Music (dragonzords), yang berbasis LiquidTube (enes-github). Perangkat lunak bebas berlisensi GPL-3.0."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
             }
         }
         if (show("backup")) SettingsGroup(tr("BACKUP", "YEDEKLEME")) {

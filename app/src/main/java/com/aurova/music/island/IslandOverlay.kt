@@ -79,7 +79,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
                     progress?.progress = (player.currentPosition * 1000 / d).toInt()
                     timeNow?.text = fmt(player.currentPosition); timeLeft?.text = "-" + fmt(d - player.currentPosition)
                 }
-                val line = LockScreenLyrics.latest
+                val line = LockScreenLyrics.latest?.removePrefix("♪")?.trim()
                 cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank()) View.GONE else View.VISIBLE }
             }
             main.postDelayed(this, 400)
@@ -189,7 +189,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val tNow = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "0:00" }
         val tLeft = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "-0:00"; gravity = Gravity.END }
         val bar = ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(fg)
+            max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(if (IslandPrefs.accentBar(app)) eqColor(fg) else fg)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(60, Color.red(fg), Color.green(fg), Color.blue(fg)))
         }
         fun btn(res: Int, size: Int, onClick: () -> Unit) = ImageView(app).apply {
@@ -322,12 +322,24 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     }
 
     // ------------------------------------------------------------ data
+    /** "Artist · Album"; ignores placeholder artists like "Song"/"Lagu". */
+    private fun artistLine(md: androidx.media3.common.MediaMetadata): String {
+        val bad = setOf("lagu", "song", "songs", "single", "video")
+        val a = md.artist?.toString()?.takeIf { it.isNotBlank() && it.lowercase() !in bad }
+        val al = md.albumTitle?.toString()?.takeIf { it.isNotBlank() && it != md.title?.toString() }
+        return when {
+            a != null && al != null && IslandPrefs.showAlbum(app) -> "$a · $al"
+            a != null -> a
+            else -> al ?: ""
+        }
+    }
+
     private fun bind() {
         val item = player.currentMediaItem ?: return
         val md = item.mediaMetadata
         smallTitle?.text = md.title ?: ""
         cardTitle?.text = md.title ?: ""
-        cardArtist?.text = md.artist ?: ""
+        cardArtist?.text = artistLine(md)
         playBtn?.setImageResource(if (player.isPlaying) R.drawable.ic_isl_pause else R.drawable.ic_isl_play)
         cardEq?.setActive(player.isPlaying)
         eq?.setActive(player.isPlaying)

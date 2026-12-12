@@ -267,6 +267,16 @@ fun AppScaffold(connection: PlayerConnection) {
             }
         }
     }
+    // Room invite link: open the chat (it joins the room itself).
+    LaunchedEffect(Unit) {
+        PendingNav.room.collect { code ->
+            if (code != null) {
+                nowPlayingOpen = false
+                pagerState.animateScrollToPage(Tab.You.ordinal, animationSpec = TabSpring)
+                controllers[Tab.You.ordinal].navigate("chat") { launchSingleTop = true }
+            }
+        }
+    }
     // App-icon shortcut: jump to the Search tab.
     LaunchedEffect(Unit) {
         PendingNav.openSearch.collect { go ->
@@ -297,6 +307,7 @@ fun AppScaffold(connection: PlayerConnection) {
     CompositionLocalProvider(
         LocalPlayerConnection provides connection,
         LocalBottomInset provides bottomInset,
+        com.aurova.music.ui.components.LocalCompactInset provides (navInset + 6.dp + (if (hasSong) CompactHeight else BarHeight) + 12.dp),
         LocalNavActions provides navActions,
         LocalOverlay provides overlay,
         LocalMenus provides menus,
@@ -441,7 +452,7 @@ fun AppScaffold(connection: PlayerConnection) {
                             backdrop = backdrop,
                             connection = connection,
                             hasSong = hasSong,
-                            minimized = minimized,
+                            minimized = minimized || (hasSong && com.aurova.music.ui.components.ChromeControl.compactRequested),
                             onSelect = ::selectTab,
                             onPreview = { index ->
                                 scope.launch { pagerState.animateScrollToPage(index, animationSpec = TabSpring) }
@@ -455,6 +466,10 @@ fun AppScaffold(connection: PlayerConnection) {
                 }
             }
 
+            val ambient by connection.ambientOpen.collectAsStateWithLifecycle()
+            androidx.compose.animation.AnimatedVisibility(ambient && hasSong, enter = fadeIn(tween(500)), exit = fadeOut(tween(300))) {
+                com.aurova.music.ui.player.AmbientScreen(onClose = { connection.ambientOpen.value = false })
+            }
             OverlayHost(overlay, connection, screenBackdrop)
           }
         }
@@ -538,13 +553,16 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
             Page { CollectionScreen(onBack = { controller.popBackStack() }) }
         }
         composable("account") {
-            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onIsland = { controller.navigate("island") { launchSingleTop = true } }, part = 2) }
+            Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onIsland = { controller.navigate("island") { launchSingleTop = true } }, onOpen = { r -> controller.navigate(r) { launchSingleTop = true } }, part = 2) }
         }
         composable("island") {
             Page { com.aurova.music.ui.island.IslandSettingsScreen(onBack = { controller.popBackStack() }) }
         }
+        composable("profile") {
+            Page { com.aurova.music.ui.chat.ProfileScreen(onBack = { controller.popBackStack() }) }
+        }
         composable("chat") {
-            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }) }
+            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onOpenProfile = { controller.navigate("profile") { launchSingleTop = true } }) }
         }
         composable("login") {
             Page { LoginScreen(onDone = { controller.popBackStack() }) }
@@ -1025,4 +1043,6 @@ object PendingNav {
     val collection = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** App-icon shortcut asked to open Search. */
     val openSearch = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** A room invite link was opened: the code to join (consumed by the chat screen). */
+    val room = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 }

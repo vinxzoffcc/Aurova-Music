@@ -49,6 +49,12 @@ class MainActivity : ComponentActivity() {
             }
             intent.removeExtra(com.aurova.music.data.Shortcuts.EXTRA_ACTION)
         }
+        intent?.data?.toString()?.let { link ->
+            com.aurova.music.data.RoomLink.parse(link)?.let { code ->
+                com.aurova.music.ui.navigation.PendingNav.room.value = code
+                intent.data = null
+            }
+        }
         intent?.getStringExtra(EXTRA_OPEN_COLLECTION)?.let {
             com.aurova.music.ui.navigation.PendingNav.collection.value = it
             intent.removeExtra(EXTRA_OPEN_COLLECTION)
