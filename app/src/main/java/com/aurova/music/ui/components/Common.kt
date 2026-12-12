@@ -80,7 +80,10 @@ val LocalCompactInset = compositionLocalOf { 0.dp }
 
 /** A screen (the chat) can ask the bottom bar to stay in its compact one-row form. */
 object ChromeControl {
-    var compactRequested by androidx.compose.runtime.mutableStateOf(false)
+    private val state = androidx.compose.runtime.mutableStateOf(false)
+    var compactRequested: Boolean
+        get() = state.value
+        set(v) { state.value = v }
 }
 
 /** True when the screen is wider than tall: the side rail and two-column layouts take over. */
