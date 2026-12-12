@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -57,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,7 +180,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
             Spacer(Modifier.height(16.dp))
             Group {
-                SettingsNavRow(Icons.Rounded.SystemUpdate, tr("Updates", "Pembaruan"), tr("Check for a new version", "Cek versi baru")) { section = "update" }
                 SettingsNavRow(Icons.Rounded.HelpOutline, tr("Help", "Bantuan"), tr("Report a problem", "Laporkan masalah")) { section = "help" }
                 SettingsNavRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data kamu")) { section = "backup" }
                 SettingsNavRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, source code, credits", "Versi, kode sumber, kredit")) { section = "about" }
@@ -481,7 +483,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        if (show("update")) SettingsGroup(tr("UPDATES", "GÜNCELLEMELER")) {
+        if (show("update") || (part == 2 && section == "about")) SettingsGroup(tr("UPDATES", "GÜNCELLEMELER")) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val updScope = androidx.compose.runtime.rememberCoroutineScope()
             val autoUpdate by connection.settings.autoUpdateCheck.collectAsStateWithLifecycle()
@@ -789,11 +791,57 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
         if (part == 2 && section == "about") {
             val aboutCtx = androidx.compose.ui.platform.LocalContext.current
+            var showSupport by remember { mutableStateOf(false) }
+            Row(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(64.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF2C2C2E), Color(0xFF000000)))), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                Spacer(Modifier.size(14.dp))
+                Column {
+                    Text("Aurova", style = AppTheme.type.title2, color = c.label)
+                    Text(tr("Version ", "Versi ") + com.aurova.music.data.AppUpdater.currentVersionName(aboutCtx), style = AppTheme.type.subhead, color = c.secondaryLabel)
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().bounceClick(0.96f) { showSupport = true }.clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFFFFB020), Color(0xFFFF6B35)))).padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Support the developer", "Dukung pengembang"), style = AppTheme.type.headline, color = Color.Black)
+                    Text(tr("Scan the QR to chip in", "Scan QR untuk traktir"), style = AppTheme.type.footnote, color = Color.Black.copy(alpha = 0.7f))
+                }
+                Icon(Icons.Rounded.Favorite, null, tint = Color.Black, modifier = Modifier.size(26.dp))
+            }
+            if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(tr("Support Aurova", "Dukung Aurova"), style = AppTheme.type.title3, color = c.label)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr("Any amount helps. Thank you!", "Berapa pun sangat membantu. Makasih!"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.support_qr), null,
+                        Modifier.size(250.dp).clip(RoundedCornerShape(18.dp)).background(Color.White),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.fillMaxWidth().bounceClick(0.95f) { showSupport = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(tr("Close", "Tutup"), style = AppTheme.type.body, color = c.label) }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             Column(
                 Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Aurova " + com.aurova.music.data.AppUpdater.currentVersionName(aboutCtx), style = AppTheme.type.headline, color = c.label)
                 Text(
                     tr("Updates come straight from GitHub: when a new version is out, Aurova tells you its size and what changed.",
                         "Update langsung dari GitHub: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
@@ -888,7 +936,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
 private fun SettingsNavRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     val c = AppTheme.colors
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().bounceClick(0.97f, onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {

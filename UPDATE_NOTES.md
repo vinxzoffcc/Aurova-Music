@@ -1,10 +1,9 @@
 Yang baru di versi ini:
-- Profil: ubah nama, username, foto, tampilkan/sembunyikan statistik, lihat profil publik, hapus akun
-- Ketuk avatar di chat untuk lihat profil orang lain (streak, menit, lagu andalan)
-- Ruang Dengar Bersama: gabung lewat kode, tautan, atau pindai QR; bagikan tautan & QR ruang
-- Impor playlist dari Spotify (menu + di Pustaka)
-- Mode ambient (menu titik tiga di pemutar)
-- Dynamic Island: artis + album, baris lirik, bar progres berwarna
-- Input chat sejajar tepat di atas mini player
-- Playlist Pintar tampil sebagai daftar bulat, bukan kotak
-- Update otomatis: tiap versi baru muncul notifikasi lengkap dengan ukuran dan daftar perubahan
+- Ruang Dengar Bersama lengkap: nama ruang, daftar Ruang aktif, anggota, lagu otomatis sinkron dengan pembuat ruang
+- Tambah lagu / minta lagu, daftar Permintaan, keluarkan anggota, akhiri ruang
+- Undang lewat tautan, kode, QR, atau kirim kartu ke Obrolan umum
+- Obrolan: balas pesan (reply) dan kartu undangan ruang
+- Dynamic Island: kartu lebih kecil, animasi muncul dan mengecil saat lagu berhenti
+- Pilihan gaya Dynamic Island langsung berubah saat diketuk
+- Menu Tentang Aurova: pembaruan dipindah ke sini + tombol Dukung dengan QR
+- Semua tombol di Pengaturan sekarang punya efek kaca yang memantul

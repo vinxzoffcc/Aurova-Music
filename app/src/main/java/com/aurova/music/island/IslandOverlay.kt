@@ -116,19 +116,56 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         remove()
     }
 
-    private fun shouldShow() =
+    private fun basicShow() =
         IslandPrefs.enabled(app) && IslandPrefs.hasPermission(app) && startedActivities == 0 &&
-            player.currentMediaItem != null && player.currentMediaItem?.mediaId != hiddenFor &&
-            (player.isPlaying || player.playbackState == Player.STATE_BUFFERING || expanded)
+            player.currentMediaItem != null && player.currentMediaItem?.mediaId != hiddenFor
+
+    private var leaving = false
+    private var exitPending = false
+    private val exitRun = Runnable {
+        exitPending = false
+        val active = player.isPlaying || player.playbackState == Player.STATE_BUFFERING
+        if (!active && !expanded) animateOut()
+    }
+
+    private fun cancelExit() {
+        main.removeCallbacks(exitRun); exitPending = false
+        if (leaving) {
+            leaving = false
+            frame?.let { it.animate().cancel(); it.alpha = 1f; it.scaleX = 1f; it.scaleY = 1f; it.translationY = 0f }
+        }
+    }
+
+    /** Paused: the island lingers a moment, then shrinks away and fades out. */
+    private fun animateOut() {
+        val f = frame ?: return remove()
+        leaving = true
+        f.animate().scaleX(0.35f).scaleY(0.35f).alpha(0f).translationY(-dpf(10f)).setDuration(340)
+            .setInterpolator(android.view.animation.AccelerateInterpolator(1.3f))
+            .withEndAction { if (leaving) { leaving = false; remove() } }.start()
+    }
+
+    private fun popIn() {
+        val f = frame ?: return
+        f.alpha = 0f; f.scaleX = 0.5f; f.scaleY = 0.5f
+        f.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(OvershootInterpolator(1.4f)).start()
+    }
 
     private fun refresh(rebuild: Boolean = false) {
-        if (!shouldShow()) { remove(); return }
-        if (root == null || rebuild) { remove(); add() }
+        if (!basicShow()) { cancelExit(); remove(); return }
+        val active = player.isPlaying || player.playbackState == Player.STATE_BUFFERING
+        if (!active && !expanded) {
+            if (root != null && !exitPending && !leaving) { exitPending = true; main.postDelayed(exitRun, 1400) }
+            return
+        }
+        cancelExit()
+        if (root == null || rebuild) { remove(); add(); popIn() }
         bind()
     }
 
     private fun remove() {
         main.removeCallbacks(collapse)
+        main.removeCallbacks(exitRun); exitPending = false; leaving = false
         root?.let { runCatching { wm.removeView(it) } }
         root = null; frame = null; expanded = false
     }
@@ -144,7 +181,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun capsuleW() = dp(IslandPrefs.width(app))
     private fun capsuleH() = dp(IslandPrefs.height(app))
     private fun radiusFor(h: Int) = (h / 2f * IslandPrefs.corner(app) / 100f).coerceAtLeast(dpf(6f))
-    private fun cardW() = app.resources.displayMetrics.widthPixels - dp(28)
+    private fun cardW() = minOf(app.resources.displayMetrics.widthPixels - dp(56), dp(340))
 
     private fun statusBarH(): Int {
         val id = app.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -197,9 +234,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             setOnClickListener { onClick(); buzz(this); armCollapse() }
         } to size
-        val (prev, ps) = btn(R.drawable.ic_isl_prev, 44) { player.seekToPreviousMediaItem() }
-        val (play, pls) = btn(R.drawable.ic_isl_pause, 52) { if (player.isPlaying) player.pause() else player.play() }
-        val (next, ns) = btn(R.drawable.ic_isl_next, 44) { player.seekToNextMediaItem() }
+        val (prev, ps) = btn(R.drawable.ic_isl_prev, 38) { player.seekToPreviousMediaItem() }
+        val (play, pls) = btn(R.drawable.ic_isl_pause, 44) { if (player.isPlaying) player.pause() else player.play() }
+        val (next, ns) = btn(R.drawable.ic_isl_next, 38) { player.seekToNextMediaItem() }
         val lyr = ImageView(app).apply {
             setImageResource(R.drawable.ic_isl_lyrics); setColorFilter(soft); setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { buzz(this); runCatching { app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i -> i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); app.startActivity(i) } } }
@@ -213,7 +250,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val top = LinearLayout(app).apply {
             gravity = Gravity.TOP
-            addView(bArt, LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(14) })
+            addView(bArt, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(12) })
             addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
             addView(cEq, LinearLayout.LayoutParams(dp(24), dp(22)).apply { marginStart = dp(8); topMargin = dp(4) })
         }
@@ -225,14 +262,14 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val controls = FrameLayout(app).apply {
             val mid = LinearLayout(app).apply { gravity = Gravity.CENTER
-                addView(prev, LinearLayout.LayoutParams(dp(ps), dp(ps)).apply { marginEnd = dp(28) })
+                addView(prev, LinearLayout.LayoutParams(dp(ps), dp(ps)).apply { marginEnd = dp(24) })
                 addView(play, LinearLayout.LayoutParams(dp(pls), dp(pls)))
-                addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(28) }) }
+                addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(24) }) }
             addView(mid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
             addView(lyr, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
         }
         val c = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(18), dp(22), dp(14)); visibility = View.GONE; alpha = 0f
+            orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(14), dp(18), dp(8)); visibility = View.GONE; alpha = 0f
             addView(top)
             if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
@@ -368,8 +405,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         expanded = v
         val fromW = f.layoutParams.width; val fromH = f.layoutParams.height
         val toW = if (v) cardW() else capsuleW()
-        val toH = if (v) dp(60 + 36 + (if (IslandPrefs.cardProgress(app)) 34 else 0) + (if (IslandPrefs.cardControls(app)) 70 else 0)) else capsuleH()
-        val toR = if (v) dpf(34f) else radiusFor(capsuleH())
+        val toH = if (v) dp(52 + 22 + (if (IslandPrefs.cardProgress(app)) 30 else 0) + (if (IslandPrefs.cardControls(app)) 50 else 0)) else capsuleH()
+        val toR = if (v) dpf(30f) else radiusFor(capsuleH())
         (f.background as? GradientDrawable)?.cornerRadius = toR
         capsuleRow?.animate()?.alpha(if (v) 0f else 1f)?.setDuration(if (v) 100 else 220)?.setStartDelay(if (v) 0 else 120)?.start()
         card?.let { cd ->

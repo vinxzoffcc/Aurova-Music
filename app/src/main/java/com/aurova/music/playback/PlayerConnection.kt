@@ -795,6 +795,9 @@ class PlayerConnection @Inject constructor(
         }
     }
 
+    /** Plain song search (used by the listen-together room). */
+    suspend fun searchSongList(query: String): List<SongItem> = repository.searchSongs(query).getOrNull().orEmpty()
+
     suspend fun lyrics(song: SongItem, durationMs: Long) = repository.lyrics(song, durationMs)
 
     // ------------------------------------------------------ collections & playlists

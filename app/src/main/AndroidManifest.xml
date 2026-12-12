@@ -52,7 +52,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="aurova-music.vercel.app" android:pathPrefix="/t/" />
+                <data android:scheme="https" android:host="aurova-web.vercel.app" android:pathPrefix="/t/" />
             </intent-filter>
             <!-- "Play <song> on Aurova" from Google Assistant / Android Auto. -->
             <intent-filter>

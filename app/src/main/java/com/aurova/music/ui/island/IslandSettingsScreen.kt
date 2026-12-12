@@ -118,15 +118,15 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Geri"), tint = c.label, modifier = Modifier.size(24.dp)) }
             Text(title, style = AppTheme.type.headline, color = c.label, modifier = Modifier.align(Alignment.Center).padding(horizontal = 60.dp), maxLines = 1)
         }
-        Preview(ctx)
+        Preview(ctx, tickRead)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
             when (sub) {
-                "color" -> ColorPage(ctx)
-                "capsule" -> CapsulePage(ctx)
-                "card" -> CardPage(ctx)
-                "place" -> PlacePage(ctx)
-                "touch" -> TouchPage(ctx)
-                else -> MainPage(ctx, granted) { sub = it }
+                "color" -> ColorPage(ctx, tickRead)
+                "capsule" -> CapsulePage(ctx, tickRead)
+                "card" -> CardPage(ctx, tickRead)
+                "place" -> PlacePage(ctx, tickRead)
+                "touch" -> TouchPage(ctx, tickRead)
+                else -> MainPage(ctx, granted, tickRead) { sub = it }
             }
             Spacer(Modifier.height(150.dp))
         }
@@ -135,7 +135,7 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
 
 // ============================================================== preview
 @Composable
-private fun Preview(ctx: android.content.Context) {
+private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     val c = AppTheme.colors
     val style = IslandPrefs.style(ctx)
     val (bg, _) = IslandPrefs.palette(style, true, 0xFF2A5C8A.toInt())
@@ -279,7 +279,7 @@ private fun Preview(ctx: android.content.Context) {
 
 // ============================================================== pages
 @Composable
-private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (String) -> Unit) {
+private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int, open: (String) -> Unit) {
     val c = AppTheme.colors
     val style = IslandPrefs.style(ctx); val preset = IslandPrefs.preset(ctx)
     fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -386,12 +386,12 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (Stri
     }
 }
 
-@Composable private fun ColorPage(ctx: android.content.Context) {
+@Composable private fun ColorPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     Header(tr("Equalizer color", "Warna equalizer"))
     Card { Segments(Icons.Rounded.Palette, tr("Color", "Warna"), listOf(tr("Orange", "Oranye"), tr("White", "Putih"), tr("Cover", "Sampul")), IslandPrefs.eqColor(ctx)) { IslandPrefs.putInt(ctx, "eqColor", it) } }
 }
 
-@Composable private fun CapsulePage(ctx: android.content.Context) {
+@Composable private fun CapsulePage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     Header(tr("Content", "Isi"))
     Card {
         SwitchRow(Icons.Rounded.Image, tr("Cover", "Sampul"), checked = IslandPrefs.showCover(ctx)) { IslandPrefs.putBool(ctx, "cover", it) }
@@ -409,7 +409,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (Stri
     Card { SwitchRow(Icons.Rounded.CropFree, tr("Hug the top edge", "Menyatu dengan tepi atas"), tr("Wraps around the front camera", "Melingkari kamera depan"), IslandPrefs.hugTop(ctx)) { IslandPrefs.putBool(ctx, "hug", it) } }
 }
 
-@Composable private fun CardPage(ctx: android.content.Context) {
+@Composable private fun CardPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     Header(tr("Card content", "Isi kartu"))
     Card {
         SwitchRow(Icons.Rounded.ViewAgenda, tr("Artist", "Artis"), checked = IslandPrefs.cardArtist(ctx)) { IslandPrefs.putBool(ctx, "cardArtist", it) }
@@ -420,7 +420,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (Stri
     }
 }
 
-@Composable private fun PlacePage(ctx: android.content.Context) {
+@Composable private fun PlacePage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     val c = AppTheme.colors
     fun nudge(k: String, d: Int) = IslandPrefs.putInt(ctx, k, (IslandPrefs.prefs(ctx).getInt(k, 0) + d).coerceIn(-160, 160))
     Text(tr("Move the capsule with the arrows, or hold it to drag it.", "Geser kapsul dengan panah, atau tahan lalu seret langsung."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))
@@ -441,7 +441,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, open: (Stri
     Text(tr("Horizontal position is saved by itself.", "Posisi mendatar disimpan sendiri."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
 }
 
-@Composable private fun TouchPage(ctx: android.content.Context) {
+@Composable private fun TouchPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     val c = AppTheme.colors
     Header(tr("Tap and hold", "Ketuk dan tahan"))
     Card {

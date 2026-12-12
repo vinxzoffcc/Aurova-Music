@@ -377,26 +377,27 @@ fun shareRoomLink(ctx: Context, code: String) {
 }
 
 @Composable
-fun RoomQrDialog(code: String, onDismiss: () -> Unit) {
+fun RoomQrDialog(code: String, onSendPublic: (() -> Unit)? = null, onDismiss: () -> Unit) {
     val c = AppTheme.colors
     val ctx = LocalContext.current
     val link = RoomLink.link(code)
     val bmp = remember(code) { qrBitmap(link, 720).asImageBitmap() }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("Room ", "Ruang ") + code, style = AppTheme.type.title3, color = c.label)
-            Spacer(Modifier.height(4.dp))
-            Text(tr("Scan this QR in Aurova to join", "Pindai QR ini di Aurova untuk gabung"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+            Text(tr("Invite to room", "Undang ke ruang"), style = AppTheme.type.title3, color = c.label)
+            Spacer(Modifier.height(8.dp))
+            Text(code.chunked(3).joinToString(" "), style = AppTheme.type.title1, color = c.label)
+            Spacer(Modifier.height(14.dp))
+            Image(bmp, null, modifier = Modifier.size(230.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(10.dp))
             Spacer(Modifier.height(16.dp))
-            Image(bmp, null, modifier = Modifier.size(240.dp).clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp))
-            Spacer(Modifier.height(12.dp))
-            Text(link, style = AppTheme.type.footnote, color = c.secondaryLabel, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DialogButton(tr("Copy link", "Salin tautan"), Modifier.weight(1f), c.fill, c.label) {
-                    (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("room", link))
-                }
-                DialogButton(tr("Share", "Bagikan"), Modifier.weight(1f), c.label, c.background) { shareRoomLink(ctx, code) }
+            DialogButton(tr("Share link", "Bagikan tautan"), Modifier.fillMaxWidth(), c.label, c.background) { shareRoomLink(ctx, code) }
+            Spacer(Modifier.height(8.dp))
+            DialogButton(tr("Copy code", "Salin kode"), Modifier.fillMaxWidth(), c.fill, c.label) {
+                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("room", code))
+            }
+            if (onSendPublic != null) {
+                Spacer(Modifier.height(8.dp))
+                DialogButton(tr("Send to Public chat", "Kirim ke Obrolan umum"), Modifier.fillMaxWidth(), c.fill, c.label, onSendPublic)
             }
         }
     }

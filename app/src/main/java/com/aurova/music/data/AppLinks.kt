@@ -13,5 +13,5 @@ object AppLinks {
      * https://<WEB_HOST>/t/ABCDE; the page opens the app (aurova://room/ABCDE) or offers the download.
      * Change this one line to your real website address.
      */
-    const val WEB_HOST = "aurova-music.vercel.app"
+    const val WEB_HOST = "aurova-web.vercel.app"
 }

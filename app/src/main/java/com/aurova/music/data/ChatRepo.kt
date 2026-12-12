@@ -13,6 +13,10 @@ import java.util.UUID
 data class ChatMessage(
     val key: String, val uid: String, val name: String, val photo: String?, val text: String, val ts: Long,
     val songId: String? = null, val songTitle: String? = null, val songArtist: String? = null, val songCover: String? = null,
+    /** Reply: who and what is being answered. */
+    val replyName: String? = null, val replyText: String? = null,
+    /** Room invite card: room code and its name. */
+    val roomCode: String? = null, val roomName: String? = null,
 )
 
 /**
@@ -48,6 +52,8 @@ object ChatRepo {
                         k, m.optString("u"), m.optString("n", "?"), m.optString("p").ifBlank { null }, m.optString("t"), m.optLong("ts"),
                         m.optString("sid").ifBlank { null }, m.optString("st").ifBlank { null },
                         m.optString("sa").ifBlank { null }, m.optString("sc").ifBlank { null },
+                        m.optString("rn").ifBlank { null }, m.optString("rt").ifBlank { null },
+                        m.optString("rc").ifBlank { null }, m.optString("rm").ifBlank { null },
                     )
                 }.sortedBy { it.key }.toList()
             }
@@ -57,6 +63,7 @@ object ChatRepo {
     suspend fun send(
         roomId: String, uid: String, name: String, photo: String?, text: String,
         song: com.enes.innertube.models.SongItem? = null,
+        replyName: String? = null, replyText: String? = null, roomCode: String? = null, roomName: String? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", text.take(500))
@@ -64,6 +71,8 @@ object ChatRepo {
             if (!photo.isNullOrBlank()) j.put("p", photo)
             if (song != null) j.put("sid", song.id).put("st", song.title.take(80)).put("sa", song.artists.take(80))
                 .put("sc", song.thumbnailUrl ?: "")
+            if (!replyName.isNullOrBlank()) j.put("rn", replyName.take(32)).put("rt", (replyText ?: "").take(120))
+            if (!roomCode.isNullOrBlank()) j.put("rc", roomCode).put("rm", (roomName ?: "").take(40))
             request("$DB/chat/${room(roomId)}.json", "POST", j.toString())
             Unit
         }
@@ -81,7 +90,7 @@ object ChatRepo {
         }
     }
 
-    private fun request(url: String, method: String, body: String?): String {
+    internal fun request(url: String, method: String, body: String?): String {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
