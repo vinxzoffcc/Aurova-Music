@@ -180,6 +180,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.InterDisplay
+import com.aurova.music.ui.lyrics.LyricCardSheet
 import com.enes.innertube.models.LyricLine
 import com.enes.innertube.models.Lyrics
 import com.enes.innertube.models.SongItem
@@ -233,16 +234,24 @@ fun NowPlayingScreen(
     val upNext by connection.upNext.collectAsStateWithLifecycle()
     val shuffle by connection.shuffle.collectAsStateWithLifecycle()
     val repeatMode by connection.repeatMode.collectAsStateWithLifecycle()
+
+    var showLyricCardSheet by remember { mutableStateOf(false) }
+    var cardLines by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(current.id) {
+        showLyricCardSheet = false
+        cardLines = emptyList()
+    }
+
     val favorites by connection.library.favorites.collectAsStateWithLifecycle()
     val isFavorite = favorites.any { it.id == current.id }
     val nav = LocalNavActions.current
 
     var mode by rememberSaveable { mutableStateOf(PanelMode.Artwork) }
     var lyricsFull by rememberSaveable { mutableStateOf(false) }
-    val shareScope = rememberCoroutineScope()
     val shareContext = androidx.compose.ui.platform.LocalContext.current
-    val shareLyrics: (List<String>, Long?) -> Unit = { lines, startMs ->
-        shareScope.launch { runCatching { LyricsShare.share(shareContext, current, lines, startMs) } }
+    val shareLyrics: (List<String>, Long?) -> Unit = { lines, _ ->
+        cardLines = lines.take(4)
+        showLyricCardSheet = true
     }
     val hostView = androidx.compose.ui.platform.LocalView.current
     val keepOn = remember { com.aurova.music.data.ExtraPrefs.keepScreenOn(shareContext) }
@@ -648,6 +657,19 @@ fun NowPlayingScreen(
                 Spacer(Modifier.height(8.dp))
             }
             }
+
+            if (showLyricCardSheet) {
+                LyricCardSheet(
+                    songTitle = current.title,
+                    artistName = current.artists,
+                    artworkUrl = current.thumbnailUrl,
+                    selectedLines = cardLines,
+                    onDismiss = {
+                        showLyricCardSheet = false
+                        cardLines = emptyList()
+                    },
+                )
+            }
         }
     }
 }
@@ -807,7 +829,7 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                         at,
                     )
                 },
-MenuAction(
+                MenuAction(
                     "Equalizer: " + (com.aurova.music.playback.AudioFx.PRESETS.firstOrNull { it.id == eq }?.label ?: tr("Off", "Kapalı")),
                     Icons.Rounded.GraphicEq,
                 ) {
