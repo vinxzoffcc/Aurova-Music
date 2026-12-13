@@ -288,7 +288,7 @@ fun AppScaffold(connection: PlayerConnection) {
         }
     }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { com.aurova.music.data.Streak.touch(appCtx) }
+    LaunchedEffect(Unit) { com.aurova.music.data.Streak.mark(appCtx) }
     val overlay = remember { OverlayController() }
     val menus = remember(navActions, overlay) { MenuFactory(connection, navActions, overlay) }
 
