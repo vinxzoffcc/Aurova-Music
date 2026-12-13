@@ -111,14 +111,11 @@ jobs:
               lines.insert(0, "Layar atau fitur baru: " + ", ".join(sorted(set(added))[:6]))
           if not lines:
               lines.append("Perbaikan dan peningkatan kecil")
-          def mb(n): return f"{n/1048576:.1f}".replace(".", ",") + " MB"
+          def mb(n): return f"{n/1000000:.1f}".replace(".", ",") + " MB"  # desimal, sama seperti notifikasi unduhan Android
           size = os.path.getsize(apk)
           out = ["Yang baru di versi ini:"] + ["- " + l for l in lines[:10]]
           out.append("")
           out.append("Ukuran unduhan: " + mb(size))
-          if prev > 0:
-              d = size - prev
-              out.append(("Berubah " + ("+" if d >= 0 else "-") + mb(abs(d)) + " dari versi sebelumnya"))
           open("notes.md", "w").write("\n".join(out) + "\n")
           print("\n".join(out))
           PY
