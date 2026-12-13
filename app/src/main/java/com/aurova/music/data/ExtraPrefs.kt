@@ -9,8 +9,26 @@ object ExtraPrefs {
 
     const val SKIP_SILENCE = "skipSilence"
     const val KEEP_AWAKE = "keepAwake"
+    const val STREAK_HOME = "streakHome"
+    const val STREAK_ANIM = "streakAnim"
 
     fun skipSilence(c: Context) = p(c).getBoolean(SKIP_SILENCE, false)
     fun keepScreenOn(c: Context) = p(c).getBoolean(KEEP_AWAKE, false)
-    fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()
+    fun set(c: Context, key: String, v: Boolean) { p(c).edit().putBoolean(key, v).apply(); Motion.load(c) }
+    fun setFloat(c: Context, key: String, v: Float) { p(c).edit().putFloat(key, v).apply(); Motion.load(c) }
+    fun bool(c: Context, key: String, def: Boolean) = p(c).getBoolean(key, def)
+    fun float(c: Context, key: String, def: Float) = p(c).getFloat(key, def)
+}
+
+/** Touch feel, read by every pressable in the app. */
+object Motion {
+    @Volatile var loaded = false
+    @Volatile var ios = true
+    @Volatile var haptic = false
+    @Volatile var speed = 1f
+    fun load(c: Context) {
+        val p = ExtraPrefs.prefs(c)
+        ios = p.getBoolean("iosMotion", true); haptic = p.getBoolean("haptics", false); speed = p.getFloat("motionSpeed", 1f)
+        loaded = true
+    }
 }

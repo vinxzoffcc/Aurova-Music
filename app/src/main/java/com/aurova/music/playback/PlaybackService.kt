@@ -120,6 +120,11 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             kotlinx.coroutines.flow.combine(settings.eqPreset, settings.soundCheck) { _, _ -> }.collect { applyFx(player) }
         }
         startCrossfade(player)
+        runCatching {
+            val e = com.aurova.music.data.ExtraPrefs.prefs(this)
+            AudioFx.custom.gains.indices.forEach { i -> AudioFx.custom.gains[i] = e.getFloat("eq$i", 0f) }
+        }
+        AudioFx.onChanged = { applyFx(player) }
 
         val openApp = PendingIntent.getActivity(
             this, 0,

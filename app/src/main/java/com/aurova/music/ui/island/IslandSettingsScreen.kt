@@ -34,6 +34,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.CropFree
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
@@ -134,44 +137,57 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
 }
 
 // ============================================================== preview
+/** The expanded island card, drawn live over a colourful backdrop so the glass is visible. */
 @Composable
 private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
-    val c = AppTheme.colors
     val style = IslandPrefs.style(ctx)
-    val (bg, _) = IslandPrefs.palette(style, true, 0xFF2A5C8A.toInt())
-    val w = IslandPrefs.width(ctx); val h = IslandPrefs.height(ctx)
-    val radius = (h / 2f * IslandPrefs.corner(ctx) / 100f).coerceAtLeast(6f)
+    val (bg, fg) = IslandPrefs.palette(style, true, 0xFF2A5C8A.toInt())
+    val fgc = Color(fg); val soft = fgc.copy(alpha = 0.62f)
     val infinite = rememberInfiniteTransition(label = "eq")
     val t by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "t")
+    val glass = style == IslandPrefs.BLUR || style == IslandPrefs.CLEAR
+    val shape = RoundedCornerShape(34.dp)
     Box(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(86.dp).clip(RoundedCornerShape(28.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF26364A), Color(0xFF111A26)))),
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1E5AA8), Color(0xFFFFB020), Color(0xFF0E6B5C)))).padding(14.dp),
     ) {
-        Row(Modifier.padding(start = 18.dp, top = 22.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(3) { Box(Modifier.size(width = 9.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.75f))) }
-        }
-        Box(Modifier.align(Alignment.TopEnd).padding(end = 18.dp, top = 20.dp).size(width = 24.dp, height = 11.dp).clip(CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.8f), CircleShape))
-        Box(
-            Modifier.align(Alignment.TopCenter).offset(x = IslandPrefs.offsetX(ctx).dp / 2, y = (14 + IslandPrefs.offsetY(ctx) / 2).dp)
-                .size(width = (w * 0.9f).dp, height = (h * 0.9f).dp)
-                .clip(RoundedCornerShape((radius * 0.9f).dp))
-                .background(if (style == IslandPrefs.GRADIENT) Brush.horizontalGradient(listOf(Color(bg), Color.Black)) else Brush.horizontalGradient(listOf(Color(bg), Color(bg)))),
-            contentAlignment = Alignment.CenterStart,
+        Column(
+            Modifier.fillMaxWidth().clip(shape)
+                .background(if (style == IslandPrefs.GRADIENT) Brush.horizontalGradient(listOf(Color(bg), Color.Black)) else Brush.horizontalGradient(listOf(Color(bg), Color(bg))))
+                .then(if (glass) Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent))).border(1.dp, Color.White.copy(alpha = 0.28f), shape) else Modifier)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            if (IslandPrefs.showCover(ctx)) Box(
-                Modifier.padding(start = 4.dp).size((h * 0.9f - 8).dp)
-                    .clip(if (IslandPrefs.coverRound(ctx)) CircleShape else RoundedCornerShape(7.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF2E6FB5), Color(0xFF0E6B5C)))),
-            )
-            if (IslandPrefs.eq(ctx)) Row(
-                Modifier.align(Alignment.CenterEnd).padding(end = 12.dp).height((h * 0.45f).dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                val col = if (IslandPrefs.eqColor(ctx) == 1) Color.White else Orange
-                repeat(if (IslandPrefs.eqShape(ctx) == 2) 3 else 5) { i ->
-                    val f = 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(2 * Math.PI * (t * (1 + i % 2) + i * 0.23))).toFloat()
-                    val s = IslandPrefs.eqShape(ctx)
-                    Box(Modifier.size(width = if (s == 2) 5.dp else 3.dp, height = if (s == 2) 5.dp else (h * 0.45f * f).dp).clip(CircleShape).background(col))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2E6FB5), Color(0xFF0E6B5C)))))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Sample song", "Lagu contoh"), style = AppTheme.type.headline, color = fgc, maxLines = 1)
+                    if (IslandPrefs.cardArtist(ctx)) Text(tr("Artist", "Penyanyi"), style = AppTheme.type.subhead, color = soft, maxLines = 1)
+                    Text(tr("A lyric line plays here", "Baris lirik berjalan di sini"), style = AppTheme.type.footnote, color = fgc, maxLines = 1)
+                }
+                Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(4) { i ->
+                        val f = 0.3f + 0.7f * kotlin.math.abs(kotlin.math.sin(2 * Math.PI * (t * (1 + i % 2) + i * 0.23))).toFloat()
+                        Box(Modifier.size(width = 3.dp, height = (18 * f).dp).clip(CircleShape).background(if (IslandPrefs.eqColor(ctx) == 1) fgc else Orange))
+                    }
+                }
+            }
+            if (IslandPrefs.cardProgress(ctx)) {
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("1:04", style = AppTheme.type.footnote, color = soft)
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp).height(4.dp).clip(CircleShape).background(soft.copy(alpha = 0.3f))) {
+                        Box(Modifier.fillMaxWidth(0.32f).height(4.dp).clip(CircleShape).background(fgc))
+                    }
+                    Text("-2:28", style = AppTheme.type.footnote, color = soft)
+                }
+            }
+            if (IslandPrefs.cardControls(ctx)) {
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.SkipPrevious, null, tint = fgc, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Rounded.Pause, null, tint = fgc, modifier = Modifier.size(44.dp))
+                    Icon(Icons.Rounded.SkipNext, null, tint = fgc, modifier = Modifier.size(34.dp))
                 }
             }
         }
@@ -283,7 +299,9 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
     val c = AppTheme.colors
     val style = IslandPrefs.style(ctx); val preset = IslandPrefs.preset(ctx)
     fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    fun pickStyle(s: Int) { IslandPrefs.putInt(ctx, "style", s); IslandPrefs.putInt(ctx, "preset", -1) }
+    fun pickStyle(s: Int) {
+        IslandPrefs.prefs(ctx).edit().putInt("style", s).putInt("preset", -1).apply()
+    }
 
     Text(tr("Tap the capsule to open the card.", "Ketuk kapsul untuk membuka kartu."), style = AppTheme.type.subhead, color = c.secondaryLabel,
         modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))

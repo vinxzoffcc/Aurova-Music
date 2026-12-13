@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -62,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -167,8 +170,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 1) {
             Spacer(Modifier.height(24.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            val streak = remember { com.aurova.music.data.Streak.current(ctx) }
-            val week = remember { com.aurova.music.data.Streak.week(ctx) }
+            val streak = remember { com.aurova.music.data.Streak.count(ctx) }
+            val week = remember { com.aurova.music.data.Streak.weekFlags(ctx) }
             Column(
                 Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
             ) {
@@ -182,7 +185,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    week.forEach { (_, on) ->
+                    week.forEach { on ->
                         Box(
                             Modifier.size(32.dp).clip(CircleShape).background(if (on) Color(0xFFFF9F0A) else Color.White.copy(alpha = 0.1f)),
                             contentAlignment = Alignment.Center,
@@ -400,6 +403,9 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
 
         if (part == 2 && section == "extra") SettingsGroup(tr("MORE", "LAINNYA")) { ExtraSettings() }
+        if (part == 2 && section == "look") LookExtras()
+        if (part == 2 && section == "lyrics") LyricsExtras()
+        if (part == 2 && section == "sound") SoundExtras()
 
         if (show("auto")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
             val autoResume by connection.settings.autoResume.collectAsStateWithLifecycle()
@@ -460,6 +466,61 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     onCheckedChange = connection.settings::setReleaseAlerts,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
                 )
+            }
+        }
+
+        if (part == 2 && section == "about") {
+            val aboutCtx = androidx.compose.ui.platform.LocalContext.current
+            var showSupport by remember { mutableStateOf(false) }
+            AboutHeader(onSupport = { showSupport = true })
+            if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
+                Column(
+                    Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(tr("Support Aurova", "Dukung Aurova"), style = AppTheme.type.title3, color = c.label)
+                    Spacer(Modifier.height(4.dp))
+                    Text(tr("Any amount helps. Thank you!", "Berapa pun sangat membantu. Makasih!"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    Spacer(Modifier.height(16.dp))
+                    androidx.compose.foundation.Image(
+                        androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.support_qr), null,
+                        Modifier.size(250.dp).clip(RoundedCornerShape(18.dp)).background(Color.White),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.fillMaxWidth().bounceClick(0.95f) { showSupport = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(tr("Close", "Tutup"), style = AppTheme.type.body, color = c.label) }
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            var showLicense by remember { mutableStateOf(false) }
+            Column(
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    tr("Updates install by themselves: when a new version is out, Aurova tells you its size and what changed.",
+                        "Pembaruan dipasang otomatis: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+                Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
+            }
+            if (showLicense) androidx.compose.ui.window.Dialog(onDismissRequest = { showLicense = false }) {
+                Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+                    Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Aurova is free software under the GPL-3.0 license, with no warranty of any kind. \u00A9 2026 Jaky. Other copyright holders are listed in the LICENSE and NOTICE files of the source code.",
+                            "Aurova adalah perangkat lunak bebas berlisensi GPL-3.0, tanpa jaminan apa pun. \u00A9 2026 Jaky. Hak cipta pihak lain tercantum di berkas LICENSE dan NOTICE pada kode sumber."),
+                        style = AppTheme.type.footnote, color = c.secondaryLabel,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.fillMaxWidth().bounceClick(0.95f) { showLicense = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("OK", style = AppTheme.type.body, color = c.label) }
+                }
             }
         }
 
@@ -755,157 +816,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     .onFailure { toast(tr("Couldn’t write to that file", "Bu dosyaya yazılamadı")) }
             }
         }
-        if (part == 2 && section == "about") {
-            val aboutCtx = androidx.compose.ui.platform.LocalContext.current
-            var showSupport by remember { mutableStateOf(false) }
-            Row(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(64.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF2C2C2E), Color(0xFF000000)))), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(34.dp))
-                }
-                Spacer(Modifier.size(14.dp))
-                Column {
-                    Text("Aurova", style = AppTheme.type.title2, color = c.label)
-                    Text(tr("Version ", "Versi ") + com.aurova.music.data.AppUpdater.currentVersionName(aboutCtx), style = AppTheme.type.subhead, color = c.secondaryLabel)
-                    Text(tr("Dev: Jaky", "Dev: Jaky"), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().bounceClick(0.96f) { showSupport = true }.clip(RoundedCornerShape(24.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFFB020), Color(0xFFFF6B35)))).padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Support the developer", "Dukung pengembang"), style = AppTheme.type.headline, color = Color.Black)
-                    Text(tr("Scan the QR to chip in", "Scan QR untuk traktir"), style = AppTheme.type.footnote, color = Color.Black.copy(alpha = 0.7f))
-                }
-                Icon(Icons.Rounded.Favorite, null, tint = Color.Black, modifier = Modifier.size(26.dp))
-            }
-            if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
-                Column(
-                    Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(tr("Support Aurova", "Dukung Aurova"), style = AppTheme.type.title3, color = c.label)
-                    Spacer(Modifier.height(4.dp))
-                    Text(tr("Any amount helps. Thank you!", "Berapa pun sangat membantu. Makasih!"), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                    Spacer(Modifier.height(16.dp))
-                    androidx.compose.foundation.Image(
-                        androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.support_qr), null,
-                        Modifier.size(250.dp).clip(RoundedCornerShape(18.dp)).background(Color.White),
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Box(
-                        Modifier.fillMaxWidth().bounceClick(0.95f) { showSupport = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(tr("Close", "Tutup"), style = AppTheme.type.body, color = c.label) }
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            var showLicense by remember { mutableStateOf(false) }
-            Column(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    tr("Updates install by themselves: when a new version is out, Aurova tells you its size and what changed.",
-                        "Pembaruan dipasang otomatis: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                )
-                Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
-            }
-            if (showLicense) androidx.compose.ui.window.Dialog(onDismissRequest = { showLicense = false }) {
-                Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
-                    Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        tr("Aurova is free software under the GPL-3.0 license, with no warranty of any kind. \u00A9 2026 Jaky. Other copyright holders are listed in the LICENSE and NOTICE files of the source code.",
-                            "Aurova adalah perangkat lunak bebas berlisensi GPL-3.0, tanpa jaminan apa pun. \u00A9 2026 Jaky. Hak cipta pihak lain tercantum di berkas LICENSE dan NOTICE pada kode sumber."),
-                        style = AppTheme.type.footnote, color = c.secondaryLabel,
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Box(
-                        Modifier.fillMaxWidth().bounceClick(0.95f) { showLicense = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("OK", style = AppTheme.type.body, color = c.label) }
-                }
-            }
-        }
-        if (show("backup")) SettingsGroup(tr("BACKUP", "YEDEKLEME")) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(tr("Online Backup", "Çevrimiçi Yedekleme"), style = AppTheme.type.body, color = c.label)
-                val t = autoTarget
-                Text(
-                    if (t == null) tr("Keep a backup in Google Drive, updated every day. On the next screen, tap \u2630 (top left), choose Drive, pick a folder and tap Save.", "Google Drive'da her gün güncellenen bir yedek tutun. Sonraki ekranda ☰'ye (sol üst) dokunun, Drive'ı ve bir klasör seçip Kaydet'e dokunun.")
-                    else buildString {
-                        appendLine("${t.where.ifBlank { tr("Saved", "Kaydedildi") }} · ${t.name}")
-                        append(
-                            when {
-                                t.lastFailed -> tr("The last backup didn’t go through. It’ll try again.", "Son yedekleme başarısız oldu. Tekrar denenecek.")
-                                t.lastAt > 0 -> tr("Last backed up ", "Son yedekleme: ") + android.text.format.DateUtils.getRelativeTimeSpanString(t.lastAt, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
-                                else -> tr("Not backed up yet", "Henüz yedeklenmedi")
-                            }
-                        )
-                    },
-                    style = AppTheme.type.footnote, color = if (t?.lastFailed == true) c.accent else c.secondaryLabel,
-                )
-                if (t != null && com.aurova.music.data.AutoBackup.isLocal(t)) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        tr("This file is only on this phone, so it isn\u2019t online. Tap Change\u2026 and choose Drive from the \u2630 menu.", "Bu dosya yalnızca bu telefonda, çevrimiçi değil. Değiştir…'e dokunup ☰ menüsünden Drive'ı seçin."),
-                        style = AppTheme.type.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                        color = c.accent,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                if (t == null) {
-                    WideButton(tr("Set Up Online Backup", "Çevrimiçi Yedeklemeyi Kur")) { chooser.launch("Aurova Backup.json") }
-                } else {
-                    WideButton(tr("Back Up Now", "Şimdi Yedekle")) {
-                        connection.library.saveStats()
-                        scope.launch {
-                            com.aurova.music.data.AutoBackup.runNow(context)
-                                .onSuccess { toast(tr("Backed up to ${t.where.ifBlank { "your backup file" }}", "${t.where.ifBlank { "Yedek dosyanıza" }} yedeklendi")) }
-                                .onFailure { toast(tr("Couldn’t back up. Check that the file still exists.", "Yedeklenemedi. Dosyanın hâlâ var olduğunu kontrol edin.")) }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f)) { WideButton(tr("Change…", "Değiştir…"), destructive = true) { chooser.launch("Aurova Backup.json") } }
-                        Box(Modifier.weight(1f)) { WideButton(tr("Turn Off", "Kapat"), destructive = true) { com.aurova.music.data.AutoBackup.clear(context) } }
-                    }
-                }
-            }
-            HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = c.separator)
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(tr("Backup File", "Yedek Dosyası"), style = AppTheme.type.body, color = c.label)
-                Text(
-                    tr("Save a one-off copy anywhere (Drive, Files, email it to yourself), or restore from one. Includes favorites, play counts, Replay stats, Recently Played and settings.", "Tek seferlik bir kopyayı herhangi bir yere kaydedin (Drive, Dosyalar, kendinize e-posta) veya ondan geri yükleyin. Favoriler, çalma sayıları, Replay istatistikleri, Son Çalınanlar ve ayarlar dahildir."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                )
-                Spacer(Modifier.height(12.dp))
-                WideButton(tr("Upload a Copy to Google Drive", "Google Drive'a Kopya Yükle"), destructive = true) {
-                    connection.library.saveStats()
-                    scope.launch {
-                        com.aurova.music.data.AutoBackup.sendToDrive(context)
-                            .onFailure { toast(tr("Couldn\u2019t prepare the backup", "Yedek hazırlanamadı")) }
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                WideButton(tr("Save a Copy\u2026", "Kopya Kaydet…"), destructive = true) {
-                    connection.library.saveStats()
-                    val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
-                    exporter.launch("Aurova Backup $day.json")
-                }
-                Spacer(Modifier.height(10.dp))
-                WideButton(tr("Restore from Backup\u2026", "Yedekten Geri Yükle…"), destructive = true) {
-                    importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
-                }
-            }
-        }
+        if (show("backup")) { Spacer(Modifier.height(4.dp)); CloudBackupSection(connection) }
         Spacer(Modifier.height(140.dp))
     }
 }
@@ -943,8 +854,9 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = Gutter)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.elevated),
+            .clip(RoundedCornerShape(24.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.07f), c.elevated)))
+            .border(0.7.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp)),
     ) { content() }
 }
 
@@ -956,7 +868,7 @@ private fun WideButton(label: String, destructive: Boolean = false, onClick: () 
             .fillMaxWidth()
             .height(50.dp)
             .bounceClick(onClick = onClick)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(if (destructive) c.elevated else c.accent),
         contentAlignment = Alignment.Center,
     ) {

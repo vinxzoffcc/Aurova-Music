@@ -86,6 +86,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     // Chat needs a username (claimed online), not a Google sign-in.
     var claimed by remember { mutableStateOf(com.aurova.music.data.ProfileStore.claimed(ctx) != null) }
     val loggedIn = claimed
+    var googled by remember { mutableStateOf(!com.aurova.music.data.GoogleLogin.available() || com.aurova.music.data.ProfileStore.googleEmail(ctx) != null) }
     val uid = remember(claimed) { ChatRepo.userId(ctx, null) }
     var tab by rememberSaveable { mutableIntStateOf(1) }          // 0 = rooms, 1 = public chat
     var room by rememberSaveable { mutableStateOf<String?>(null) }
@@ -113,7 +114,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     val isHost = snap?.meta?.host == uid
 
     LaunchedEffect(room) {
-        if (room != null) { connecting = true; delay(1900); connecting = false } else connecting = false
+        if (room != null) { connecting = true; delay(900); connecting = false } else connecting = false
     }
     // Room loop: sync playback, ping, read members and requests.
     LaunchedEffect(room, loggedIn) {
@@ -209,7 +210,8 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         }
 
         if (!loggedIn) {
-            UsernameGate(account?.handle ?: account?.name) { claimed = true }
+            if (!googled) GoogleGate { googled = true }
+            else UsernameGate(com.aurova.music.data.ProfileStore.googleName(ctx) ?: account?.handle ?: account?.name) { claimed = true }
         } else {
             val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
             val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl

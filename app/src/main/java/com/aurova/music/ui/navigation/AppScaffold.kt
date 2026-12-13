@@ -288,7 +288,10 @@ fun AppScaffold(connection: PlayerConnection) {
         }
     }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { com.aurova.music.data.Streak.mark(appCtx) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(8_000)
+        runCatching { connection.library.saveStats(); com.aurova.music.data.CloudBackup.maybeRun(appCtx) }
+    }
     val overlay = remember { OverlayController() }
     val menus = remember(navActions, overlay) { MenuFactory(connection, navActions, overlay) }
 

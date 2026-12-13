@@ -180,7 +180,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.InterDisplay
-import com.aurova.music.ui.lyrics.LyricCardSheet
 import com.enes.innertube.models.LyricLine
 import com.enes.innertube.models.Lyrics
 import com.enes.innertube.models.SongItem
@@ -234,24 +233,16 @@ fun NowPlayingScreen(
     val upNext by connection.upNext.collectAsStateWithLifecycle()
     val shuffle by connection.shuffle.collectAsStateWithLifecycle()
     val repeatMode by connection.repeatMode.collectAsStateWithLifecycle()
-
-    var showLyricCardSheet by remember { mutableStateOf(false) }
-    var cardLines by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(current.id) {
-        showLyricCardSheet = false
-        cardLines = emptyList()
-    }
-
     val favorites by connection.library.favorites.collectAsStateWithLifecycle()
     val isFavorite = favorites.any { it.id == current.id }
     val nav = LocalNavActions.current
 
     var mode by rememberSaveable { mutableStateOf(PanelMode.Artwork) }
     var lyricsFull by rememberSaveable { mutableStateOf(false) }
+    val shareScope = rememberCoroutineScope()
     val shareContext = androidx.compose.ui.platform.LocalContext.current
-    val shareLyrics: (List<String>, Long?) -> Unit = { lines, _ ->
-        cardLines = lines.take(4)
-        showLyricCardSheet = true
+    val shareLyrics: (List<String>, Long?) -> Unit = { lines, startMs ->
+        shareScope.launch { runCatching { LyricsShare.share(shareContext, current, lines, startMs) } }
     }
     val hostView = androidx.compose.ui.platform.LocalView.current
     val keepOn = remember { com.aurova.music.data.ExtraPrefs.keepScreenOn(shareContext) }
@@ -657,19 +648,6 @@ fun NowPlayingScreen(
                 Spacer(Modifier.height(8.dp))
             }
             }
-
-            if (showLyricCardSheet) {
-                LyricCardSheet(
-                    songTitle = current.title,
-                    artistName = current.artists,
-                    artworkUrl = current.thumbnailUrl,
-                    selectedLines = cardLines,
-                    onDismiss = {
-                        showLyricCardSheet = false
-                        cardLines = emptyList()
-                    },
-                )
-            }
         }
     }
 }
@@ -829,7 +807,7 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                         at,
                     )
                 },
-                MenuAction(
+MenuAction(
                     "Equalizer: " + (com.aurova.music.playback.AudioFx.PRESETS.firstOrNull { it.id == eq }?.label ?: tr("Off", "Kapalı")),
                     Icons.Rounded.GraphicEq,
                 ) {
@@ -1785,6 +1763,12 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
             smoothPos = anchor.first + elapsed
         }
     }
+    val lctx = androidx.compose.ui.platform.LocalContext.current
+    val lyScale = com.aurova.music.data.ExtraPrefs.float(lctx, "lyricScale", 1f)
+    val lyCenter = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricCenter", false)
+    val lyBlur = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricBlur", false)
+    val lyKaraoke = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricKaraoke", true)
+    val lyStyle = remember(lyScale) { LyricStyle.copy(fontSize = LyricStyle.fontSize * lyScale, lineHeight = LyricStyle.lineHeight * lyScale) }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
     var lastUserScroll by remember { mutableLongStateOf(0L) }
@@ -1824,8 +1808,9 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                     .graphicsLayer {
                         scaleX = scale
                         scaleY = scale
-                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        transformOrigin = TransformOrigin(if (lyCenter) 0.5f else 0f, 0.5f)
                     }
+                    .then(if (lyBlur && !isActive) Modifier.blur(2.5.dp) else Modifier)
                     .pointerInput(i) {
                         detectTapGestures(
                             onTap = { onSeek(line.timeMs) },
@@ -1838,9 +1823,10 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                     .padding(vertical = 10.dp),
             ) {
             Text(
-                if (isActive && line.text.isNotBlank()) karaoke(line.text, line.timeMs, end, smoothPos)
+                if (isActive && lyKaraoke && line.text.isNotBlank()) karaoke(line.text, line.timeMs, end, smoothPos)
                 else androidx.compose.ui.text.AnnotatedString(line.text.ifBlank { "• • •" }),
-                style = LyricStyle,
+                style = lyStyle,
+                textAlign = if (lyCenter) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
                 color = Color.White.copy(alpha = alpha),
                 modifier = Modifier.fillMaxWidth(),
             )

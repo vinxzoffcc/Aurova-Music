@@ -28,14 +28,13 @@ object Streak {
         return n
     }
 
-    fun count(c: Context): Int = current(c)
-
     fun best(c: Context): Int {
         val d = days(c).sorted(); var best = 0; var run = 0; var prev = Long.MIN_VALUE
         for (x in d) { run = if (x == prev + 1) run + 1 else 1; if (run > best) best = run; prev = x }
         return best
     }
 
+    /** Last 7 days (oldest first): true = listened. */
     fun week(c: Context): List<Pair<String, Boolean>> {
         val d = days(c); val today = LocalDate.now()
         return (6 downTo 0).map { i ->
@@ -43,6 +42,14 @@ object Streak {
             day.dayOfWeek.name.take(1) to (day.toEpochDay() in d)
         }
     }
+
+    /** Compatibility: older callers. */
+    fun count(c: Context) = current(c)
+    fun touch(@Suppress("UNUSED_PARAMETER") c: Context) {}
+    fun weekFlags(c: Context): List<Boolean> = week(c).map { it.second }
+
+    /** Total distinct days with music. */
+    fun totalDays(c: Context) = days(c).size
 
     fun listenedToday(c: Context) = LocalDate.now().toEpochDay() in days(c)
 }

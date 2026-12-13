@@ -118,14 +118,20 @@ fun formatMs(ms: Long): String {
 fun Modifier.bounceClick(pressedScale: Float = 0.96f, onClick: () -> Unit): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    // Liquid feel: squish on touch, then a soft springy overshoot back to rest.
-    val scale by animateFloatAsState(
-        if (pressed) pressedScale else 1f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 420f),
-        label = "press",
-    )
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    if (!com.aurova.music.data.Motion.loaded) com.aurova.music.data.Motion.load(ctx)
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    androidx.compose.runtime.LaunchedEffect(pressed) {
+        if (pressed && com.aurova.music.data.Motion.haptic) haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+    }
+    val k = com.aurova.music.data.Motion.speed
+    // Liquid feel: instant squish on touch, then a soft springy overshoot back to rest.
+    val spec: androidx.compose.animation.core.AnimationSpec<Float> =
+        if (com.aurova.music.data.Motion.ios) androidx.compose.animation.core.spring(dampingRatio = if (pressed) 0.9f else 0.55f, stiffness = (if (pressed) 2000f else 650f) * k)
+        else androidx.compose.animation.core.tween(120)
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, animationSpec = spec, label = "press")
     this
-        .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.88f else 1f }
+        .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.9f else 1f }
         .clickable(interactionSource = source, indication = null, onClick = onClick)
 }
 

@@ -154,8 +154,9 @@ private fun Buttons(confirmLabel: String, onConfirm: () -> Unit, onLater: () -> 
 }
 
 private fun formatSize(bytes: Long): String {
-    val mb = bytes / (1024.0 * 1024.0)
-    return if (mb >= 1) "%.1f MB".format(mb) else "%.0f KB".format(bytes / 1024.0)
+    // Same decimal MB that Android shows in the download notification and file manager.
+    val mb = bytes / 1_000_000.0
+    return if (mb >= 1) "%.1f MB".format(mb) else "%.0f KB".format(bytes / 1000.0)
 }
 
 /**

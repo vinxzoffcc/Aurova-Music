@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -244,53 +245,57 @@ fun SwipeToReply(onReply: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** Shown while a chat/room is being opened, so entering never feels like an abrupt jump. */
+/** Shown while a chat/room is being opened: just a thin progress bar. */
 @androidx.compose.runtime.Composable
 fun ConnectLoader(room: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val c = com.aurova.music.ui.theme.AppTheme.colors
-    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "conn")
-    val spin by inf.animateFloat(
-        0f, 360f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "spin",
-    )
-    val pulse by inf.animateFloat(
-        0.92f, 1.08f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
-        label = "pulse",
-    )
-    val steps = if (room) listOf(
-        com.aurova.music.ui.theme.tr("Connecting to room…", "Menyambung ke ruang…"),
-        com.aurova.music.ui.theme.tr("Syncing the song…", "Menyamakan lagu…"),
-        com.aurova.music.ui.theme.tr("Almost in…", "Hampir masuk…"),
-    ) else listOf(
-        com.aurova.music.ui.theme.tr("Connecting to chat…", "Menyambung ke obrolan…"),
-        com.aurova.music.ui.theme.tr("Loading messages…", "Memuat pesan…"),
-        com.aurova.music.ui.theme.tr("Almost in…", "Hampir masuk…"),
-    )
-    var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (step < steps.lastIndex) { kotlinx.coroutines.delay(650); step++ }
-    }
-    val amber = androidx.compose.ui.graphics.Color(0xFFFFB020)
     androidx.compose.foundation.layout.Column(
         modifier.fillMaxSize(),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(72.dp)) {
-            val sw = 5.dp.toPx()
-            val r = (size.minDimension - sw) / 2f * pulse
-            val tl = androidx.compose.ui.geometry.Offset(size.width / 2 - r, size.height / 2 - r)
-            drawCircle(c.fill, radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
-            drawArc(
-                amber, spin, 95f, false, tl, androidx.compose.ui.geometry.Size(r * 2, r * 2),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round),
-            )
-        }
-        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(18.dp))
-        androidx.compose.animation.AnimatedContent(steps[step], label = "stepTxt") { s ->
-            androidx.compose.material3.Text(s, style = com.aurova.music.ui.theme.AppTheme.type.subhead, color = c.secondaryLabel)
-        }
+        androidx.compose.material3.LinearProgressIndicator(
+            modifier = androidx.compose.ui.Modifier.width(160.dp).height(4.dp).clip(androidx.compose.foundation.shape.CircleShape),
+            color = androidx.compose.ui.graphics.Color(0xFFFFB020), trackColor = c.fill,
+        )
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(12.dp))
+        androidx.compose.material3.Text(
+            if (room) com.aurova.music.ui.theme.tr("Entering room…", "Masuk ke ruang…") else com.aurova.music.ui.theme.tr("Entering chat…", "Masuk ke obrolan…"),
+            style = com.aurova.music.ui.theme.AppTheme.type.footnote, color = c.secondaryLabel,
+        )
+    }
+}
+
+/** First step of chat sign-up when Google sign-in is configured: Google's own account chooser. */
+@androidx.compose.runtime.Composable
+fun GoogleGate(onDone: () -> Unit) {
+    val c = AppTheme.colors
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    fun activity(): android.app.Activity? {
+        var x: android.content.Context? = ctx
+        while (x is android.content.ContextWrapper) { if (x is android.app.Activity) return x; x = x.baseContext }
+        return null
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
+        Text(tr("Join the chat", "Gabung ke obrolan"), style = AppTheme.type.title2, color = c.label)
+        Spacer(Modifier.size(8.dp))
+        Text(tr("Pick your Google account, then choose a username.", "Pilih akun Google lu, lalu tentukan username."), style = AppTheme.type.subhead, color = c.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Spacer(Modifier.size(22.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.CircleShape).background(Color.White).bounceClick(0.96f) {
+                val a = activity() ?: return@bounceClick
+                if (!busy) { busy = true; scope.launch {
+                    com.aurova.music.data.GoogleLogin.signIn(a)
+                        .onSuccess { ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone() }
+                        .onFailure { android.widget.Toast.makeText(ctx, tr("Sign-in cancelled", "Masuk dibatalkan"), android.widget.Toast.LENGTH_SHORT).show() }
+                    busy = false
+                } }
+            }.padding(vertical = 15.dp),
+            contentAlignment = Alignment.Center,
+        ) { Text(if (busy) tr("Opening…", "Membuka…") else tr("Sign in with Google", "Masuk dengan Google"), style = AppTheme.type.headline, color = Color(0xFF1C1C1E)) }
+        Spacer(Modifier.size(14.dp))
+        Text(tr("Skip", "Lewati"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.bounceClick(0.95f) { onDone() }.padding(8.dp))
     }
 }

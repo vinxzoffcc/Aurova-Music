@@ -51,6 +51,11 @@ object ProfileStore {
         return System.currentTimeMillis().also { sp.edit().putLong("joined", it).apply() }
     }
 
+    fun setGoogle(c: Context, email: String, name: String, photo: String?) =
+        p(c).edit().putString("gEmail", email).putString("gName", name).putString("gPhoto", photo).apply()
+    fun googleEmail(c: Context): String? = p(c).getString("gEmail", null)?.takeIf { it.isNotBlank() }
+    fun googleName(c: Context): String? = p(c).getString("gName", null)?.takeIf { it.isNotBlank() }
+
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v.trim().take(32)).apply()
     fun setUsername(c: Context, v: String) =
         p(c).edit().putString("username", v.lowercase().filter { it.isLetterOrDigit() || it == '_' || it == '.' }.take(24)).apply()

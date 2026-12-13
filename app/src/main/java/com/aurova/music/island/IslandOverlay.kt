@@ -71,7 +71,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun dp(v: Int) = (v * app.resources.displayMetrics.density).toInt()
     private fun dpf(v: Float) = v * app.resources.displayMetrics.density
 
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { refresh(rebuild = true) } }
+    private val rebuildRun = Runnable { refresh(rebuild = true) }
+    // Debounced: the settings screen answers the tap first, the real island follows a beat later.
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.removeCallbacks(rebuildRun); main.postDelayed(rebuildRun, 350) }
     private fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
     private val ticker = object : Runnable {
         override fun run() {

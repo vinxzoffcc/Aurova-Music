@@ -65,8 +65,11 @@ class AudioFx {
 
 
     companion object {
-        internal val PRESET_TR = mapOf("off" to "Kapalı", "bass" to "Bas Güçlendirici", "vocal" to "Vokal", "treble" to "Tiz Güçlendirici", "acoustic" to "Akustik", "electronic" to "Elektronik", "late" to "Gece", "loud" to "Yüksek Ses")
+        internal val PRESET_TR = mapOf("off" to "Kapalı", "bass" to "Bas Güçlendirici", "vocal" to "Vokal", "treble" to "Tiz Güçlendirici", "acoustic" to "Akustik", "electronic" to "Elektronik", "late" to "Gece", "loud" to "Yüksek Ses", "clear" to "Berrak", "warm" to "Sıcak", "custom" to "Özel")
         private const val TAG = "Aurova"
+        /** Set by the service so the Studio sheet can re-apply the EQ after a slider moves. */
+        @Volatile var onChanged: (() -> Unit)? = null
+        val custom: Preset get() = PRESETS.first { it.id == "custom" }
         /** Upper cutoffs of the 5 bands (Hz): lows, low-mids, mids, presence, air. */
         val BANDS = floatArrayOf(150f, 600f, 2500f, 7000f, 20000f)
         val PRESETS = listOf(
@@ -78,6 +81,9 @@ class AudioFx {
             Preset("electronic", "Electronic", floatArrayOf(4f, 2f, -1f, 2f, 4f)),
             Preset("late", "Late Night", floatArrayOf(-3f, 0f, 2f, 1f, -3f)),
             Preset("loud", "Loudness", floatArrayOf(4f, 1f, 0f, 1f, 3f)),
+            Preset("clear", "Clear", floatArrayOf(-1f, 0f, 1.5f, 3f, 2.5f)),
+            Preset("warm", "Warm", floatArrayOf(3f, 2f, 0f, -1f, -2f)),
+            Preset("custom", "Custom", floatArrayOf(0f, 0f, 0f, 0f, 0f)),
         )
 
         /** Sound Check gain for a track: pull it toward YouTube's reference, boosting at most 6 dB. */
