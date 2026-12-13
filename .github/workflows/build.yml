@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # perlu riwayat + tag untuk catatan pembaruan otomatis
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -53,8 +55,8 @@ jobs:
           if-no-match-found: error
           retention-days: 30
 
-      # Publish the APK as a GitHub Release. The app checks Releases, so every build shows
-      # up on phones as "Update available" with its size and the notes from UPDATE_NOTES.md.
+      # Rilis otomatis. Catatan pembaruan dibuat sendiri dari file yang berubah sejak rilis
+      # sebelumnya, dan ukuran APK dihitung dari file hasil build. Tidak perlu mengetik apa pun.
       - name: Publish release (auto update)
         if: github.event_name != 'pull_request'
         env:
@@ -63,5 +65,61 @@ jobs:
           VER="0.4.${{ github.run_number }}"
           APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
           cp "$APK" "Aurova-$VER.apk"
-          if [ -f UPDATE_NOTES.md ]; then cp UPDATE_NOTES.md notes.md; else echo "Perbaikan dan peningkatan." > notes.md; fi
+          PREV="$(git tag --list 'v0.4.*' --sort=-version:refname | head -n 1 || true)"
+          PREV_SIZE=0
+          if [ -n "$PREV" ]; then
+            git diff --name-status "$PREV" HEAD > changes.txt || true
+            PREV_SIZE="$(gh release view "$PREV" --json assets --jq '[.assets[] | select(.name|endswith(".apk")) | .size] | first // 0' 2>/dev/null || echo 0)"
+          else
+            git ls-files | sed 's/^/A\t/' > changes.txt
+          fi
+          python3 - "Aurova-$VER.apk" "$PREV_SIZE" <<'PY'
+          import os, re, sys
+          apk, prev = sys.argv[1], int(sys.argv[2] or 0)
+          rules = [
+              (r"ui/chat/", "Obrolan dan Ruang Dengar Bersama diperbarui"),
+              (r"island/", "Dynamic Island diperbarui"),
+              (r"ui/player/", "Tampilan pemutar diperbarui"),
+              (r"ui/library/", "Pustaka diperbarui"),
+              (r"ui/account/", "Pengaturan, profil, dan Tentang diperbarui"),
+              (r"ui/(home|search|album|artist|playlist)", "Beranda dan pencarian diperbarui"),
+              (r"playback/", "Pemutaran musik diperbaiki"),
+              (r"data/SpotifyImport", "Impor Spotify diperbarui"),
+              (r"data/AppUpdater", "Pembaruan otomatis diperbaiki"),
+              (r"ui/(navigation|components|theme|glass)", "Animasi dan tampilan umum diperbaiki"),
+              (r"AndroidManifest|build\.gradle", "Pengaturan sistem aplikasi diperbarui"),
+              (r"assets/i18n", "Terjemahan Indonesia diperbarui"),
+              (r"/res/", "Gambar dan ikon diperbarui"),
+              (r"data/", "Data dan sinkronisasi diperbaiki"),
+          ]
+          lines, hit, added = [], set(), []
+          rows = [l.split("\t") for l in open("changes.txt").read().splitlines() if "\t" in l]
+          for row in rows:
+              path = row[-1]
+              if not re.search(r"\.(kt|xml|kts|json|png|jpg|webp)$", path) or "/test/" in path:
+                  continue
+              for pat, text in rules:
+                  if re.search(pat, path):
+                      if text not in hit:
+                          hit.add(text); lines.append(text)
+                      break
+              if row[0].startswith("A") and re.search(r"(Screen|Ui|Dialog|Sheet)\.kt$", path):
+                  name = re.sub(r"(Screen|Ui|Dialog|Sheet)$", "", os.path.basename(path)[:-3])
+                  name = re.sub(r"(?<!^)(?=[A-Z])", " ", name).strip()
+                  if name: added.append(name)
+          if added:
+              lines.insert(0, "Layar atau fitur baru: " + ", ".join(sorted(set(added))[:6]))
+          if not lines:
+              lines.append("Perbaikan dan peningkatan kecil")
+          def mb(n): return f"{n/1048576:.1f}".replace(".", ",") + " MB"
+          size = os.path.getsize(apk)
+          out = ["Yang baru di versi ini:"] + ["- " + l for l in lines[:10]]
+          out.append("")
+          out.append("Ukuran unduhan: " + mb(size))
+          if prev > 0:
+              d = size - prev
+              out.append(("Berubah " + ("+" if d >= 0 else "-") + mb(abs(d)) + " dari versi sebelumnya"))
+          open("notes.md", "w").write("\n".join(out) + "\n")
+          print("\n".join(out))
+          PY
           gh release create "v$VER" "Aurova-$VER.apk" --title "Aurova $VER" --notes-file notes.md --target "${{ github.sha }}"
