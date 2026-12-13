@@ -43,7 +43,6 @@ import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -63,7 +62,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
@@ -169,7 +167,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 1) {
             Spacer(Modifier.height(24.dp))
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            val streak = remember { com.aurova.music.data.Streak.count(ctx) }
+            val streak = remember { com.aurova.music.data.Streak.current(ctx) }
             val week = remember { com.aurova.music.data.Streak.week(ctx) }
             Column(
                 Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
@@ -184,7 +182,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    week.forEach { on ->
+                    week.forEach { (_, on) ->
                         Box(
                             Modifier.size(32.dp).clip(CircleShape).background(if (on) Color(0xFFFF9F0A) else Color.White.copy(alpha = 0.1f)),
                             contentAlignment = Alignment.Center,
