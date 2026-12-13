@@ -4,8 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.foundation.layout.Column
@@ -67,10 +70,10 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         Icon(Icons.Rounded.Search, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
         Spacer(Modifier.size(10.dp))
         androidx.compose.foundation.text.BasicTextField(
-            query, { query = it }, singleLine = true, modifier = Modifier.weight(1f),
+            value = query, onValueChange = { v: String -> query = v }, singleLine = true, modifier = Modifier.weight(1f),
             textStyle = AppTheme.type.body.copy(color = c.label),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFFFB020)),
-            decorationBox = { inner -> Box { if (query.isEmpty()) Text(tr("Search settings", "Cari pengaturan"), style = AppTheme.type.body, color = c.tertiaryLabel); inner() } },
+            decorationBox = { inner: @Composable () -> Unit -> Box { if (query.isEmpty()) Text(tr("Search settings", "Cari pengaturan"), style = AppTheme.type.body, color = c.tertiaryLabel); inner() } },
         )
         if (query.isNotEmpty()) Icon(Icons.Rounded.Close, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp).clickable { query = "" })
     }
@@ -126,6 +129,10 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
+
+    // --- listening streak
+    Spacer(Modifier.height(12.dp))
+    StreakCard()
 
     // --- four big tiles
     Spacer(Modifier.height(14.dp))
@@ -198,4 +205,50 @@ private fun Row2(icon: ImageVector, color: Color, title: String, subtitle: Strin
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
     if (!last) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(0.5.dp).background(c.separator.copy(alpha = 0.4f)))
+}
+
+@Composable
+private fun StreakCard() {
+    val c = AppTheme.colors
+    val ctx = LocalContext.current
+    val now = androidx.compose.runtime.remember { com.aurova.music.data.Streak.current(ctx) }
+    val best = androidx.compose.runtime.remember { com.aurova.music.data.Streak.best(ctx) }
+    val week = androidx.compose.runtime.remember { com.aurova.music.data.Streak.week(ctx) }
+    val today = androidx.compose.runtime.remember { com.aurova.music.data.Streak.listenedToday(ctx) }
+    val flame = if (now > 0) Color(0xFFFF9F0A) else c.tertiaryLabel
+    Column(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(Brush.linearGradient(listOf(flame.copy(alpha = 0.22f), c.elevated)))
+            .border(0.8.dp, flame.copy(alpha = 0.25f), RoundedCornerShape(24.dp)).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).clip(CircleShape).background(flame.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.LocalFireDepartment, null, tint = flame, modifier = Modifier.size(28.dp))
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (now > 0) com.aurova.music.ui.theme.trd("$now-day streak", "Streak $now hari") else tr("No streak yet", "Belum ada streak"),
+                    style = AppTheme.type.title3, color = c.label,
+                )
+                Text(
+                    if (now == 0) tr("Play a song to start one", "Putar lagu buat mulai")
+                    else if (today) com.aurova.music.ui.theme.trd("Best: $best days", "Rekor: $best hari")
+                    else tr("Play a song today to keep it alive", "Putar lagu hari ini biar nggak putus"),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            week.forEach { (d, on) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(if (on) Color(0xFFFF9F0A) else c.fill), contentAlignment = Alignment.Center) {
+                        if (on) Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                    Text(d, style = AppTheme.type.footnote, color = c.secondaryLabel)
+                }
+            }
+        }
+    }
 }

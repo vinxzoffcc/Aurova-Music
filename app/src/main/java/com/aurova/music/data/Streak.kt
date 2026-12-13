@@ -1,29 +1,47 @@
 package com.aurova.music.data
 
 import android.content.Context
+import java.time.LocalDate
 
-/** Days in a row you opened Aurova. Stored on the device. */
+/** Listening streak: how many days in a row the user played music (a day counts after ~20 s of playback). */
 object Streak {
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("streak", Context.MODE_PRIVATE)
-    private fun today() = System.currentTimeMillis().let { (it + java.util.TimeZone.getDefault().getOffset(it)) / 86_400_000L }
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("aurova_streak", Context.MODE_PRIVATE)
 
-    /** Call once per app start. Returns the current streak length. */
-    fun touch(c: Context): Int {
-        val p = prefs(c); val t = today(); val last = p.getLong("last", 0L); var n = p.getInt("count", 0)
-        if (last != t) {
-            n = if (last == t - 1) n + 1 else 1
-            val days = (p.getString("days", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }.filter { it > t - 30 } + t
-            p.edit().putLong("last", t).putInt("count", n).putString("days", days.joinToString(",")).apply()
+    private fun days(c: Context): MutableSet<Long> =
+        (p(c).getString("days", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.toMutableSet()
+
+    fun mark(c: Context) {
+        val today = LocalDate.now().toEpochDay()
+        val d = days(c)
+        if (today in d) return
+        d.add(today)
+        val keep = d.filter { it > today - 400 }.sorted()
+        p(c).edit().putString("days", keep.joinToString(",")).apply()
+    }
+
+    /** Streak ending today; if today has no listening yet, the streak ending yesterday is still alive. */
+    fun current(c: Context): Int {
+        val d = days(c); val today = LocalDate.now().toEpochDay()
+        var day = if (today in d) today else today - 1
+        var n = 0
+        while (day in d) { n++; day-- }
+        return n
+    }
+
+    fun best(c: Context): Int {
+        val d = days(c).sorted(); var best = 0; var run = 0; var prev = Long.MIN_VALUE
+        for (x in d) { run = if (x == prev + 1) run + 1 else 1; if (run > best) best = run; prev = x }
+        return best
+    }
+
+    /** Last 7 days (oldest first): true = listened. */
+    fun week(c: Context): List<Pair<String, Boolean>> {
+        val d = days(c); val today = LocalDate.now()
+        return (6 downTo 0).map { i ->
+            val day = today.minusDays(i.toLong())
+            day.dayOfWeek.name.take(1) to (day.toEpochDay() in d)
         }
-        return n.coerceAtLeast(1)
     }
 
-    fun count(c: Context) = prefs(c).getInt("count", 1).coerceAtLeast(1)
-
-    /** For the last 7 days (oldest first): true if you opened the app that day. */
-    fun week(c: Context): List<Boolean> {
-        val t = today()
-        val days = (prefs(c).getString("days", "") ?: "").split(",").mapNotNull { it.toLongOrNull() }.toSet()
-        return (6 downTo 0).map { (t - it) in days }
-    }
+    fun listenedToday(c: Context) = LocalDate.now().toEpochDay() in days(c)
 }

@@ -102,6 +102,14 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         }
         com.aurova.music.data.ExtraPrefs.prefs(this).registerOnSharedPreferenceChangeListener(extraListener!!)
         player.addListener(RecoveryListener(player))
+        player.addListener(object : Player.Listener {
+            private val h = android.os.Handler(android.os.Looper.getMainLooper())
+            private val count = Runnable { if (player.isPlaying) com.aurova.music.data.Streak.mark(applicationContext) }
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                h.removeCallbacks(count)
+                if (isPlaying && !com.aurova.music.data.Streak.listenedToday(applicationContext)) h.postDelayed(count, 20_000)
+            }
+        })
         registerNoisyHandling(player)
         fx.attach(player.audioSessionId)
         player.addListener(object : Player.Listener {
