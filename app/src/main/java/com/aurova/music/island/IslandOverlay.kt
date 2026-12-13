@@ -40,7 +40,9 @@ import kotlin.math.abs
  * while music plays (never over Aurova itself). Tap/hold/swipe behaviour is configurable.
  */
 class IslandOverlay(private val app: Application, private val player: Player) {
-    private val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    /** The island lives in the accessibility service's window manager (TYPE_ACCESSIBILITY_OVERLAY). */
+    private val wm: WindowManager
+        get() = (IslandAccessService.instance as Context? ?: app).getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val main = Handler(Looper.getMainLooper())
     private var root: FrameLayout? = null
     private var frame: FrameLayout? = null
@@ -86,9 +88,16 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
     }
     private val collapse = Runnable { setExpanded(false) }
+    /** New song: the island opens for a moment, like the real thing, then folds back. */
+    private val peekRun = Runnable {
+        if (frame != null && !expanded && player.isPlaying) {
+            setExpanded(true)
+            main.removeCallbacks(collapse); main.postDelayed(collapse, 3500)
+        }
+    }
     private val playerListener = object : Player.Listener {
         override fun onEvents(p: Player, events: Player.Events) {
-            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) hiddenFor = null
+            if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION)) { hiddenFor = null; if (IslandPrefs.peek(app)) main.postDelayed(peekRun, 700) }
             main.post { refresh() }
         }
     }
@@ -106,10 +115,12 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             override fun onActivityDestroyed(a: Activity) {}
         })
         main.post(ticker)
+        IslandAccessService.listener = { main.post { refresh(rebuild = true) } }
         refresh()
     }
 
     fun stop() {
+        IslandAccessService.listener = null
         player.removeListener(playerListener)
         IslandPrefs.prefs(app).unregisterOnSharedPreferenceChangeListener(prefListener)
         main.removeCallbacksAndMessages(null)
@@ -148,7 +159,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun popIn() {
         val f = frame ?: return
         f.alpha = 0f; f.scaleX = 0.5f; f.scaleY = 0.5f
-        f.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(OvershootInterpolator(1.4f)).start()
+        f.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(SpringInterp(5f, 10f)).start()
     }
 
     private fun refresh(rebuild: Boolean = false) {
@@ -285,7 +296,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
         val blur = style == IslandPrefs.BLUR || style == IslandPrefs.CLEAR
         val params = WindowManager.LayoutParams(
-            -2, -2, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            -2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or (if (blur) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0),
             PixelFormat.TRANSLUCENT,
@@ -415,7 +426,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val y0 = lp?.y ?: 0; val y1 = if (v) dp(10) else baseY() + dp(IslandPrefs.offsetY(app))
         ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 460; interpolator = OvershootInterpolator(if (v) 1.1f else 0.8f)
+            duration = 620; interpolator = if (v) SpringInterp(4.8f, 10f) else SpringInterp(6.5f, 9f)
             addUpdateListener {
                 val t = it.animatedValue as Float
                 lp?.let { p -> p.y = (y0 + (y1 - y0) * t).toInt(); root?.let { r -> runCatching { wm.updateViewLayout(r, p) } } }
@@ -426,4 +437,10 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         main.removeCallbacks(collapse)
         if (v) armCollapse() else refresh()
     }
+}
+
+/** Damped spring: overshoots a little and settles, the way iOS animates the island. */
+private class SpringInterp(private val damping: Float, private val freq: Float) : android.animation.TimeInterpolator {
+    override fun getInterpolation(t: Float): Float =
+        (1.0 - Math.exp((-damping * t).toDouble()) * Math.cos((freq * t).toDouble())).toFloat()
 }

@@ -17,11 +17,10 @@ import java.util.Locale
 /**
  * Crash and problem reports. Nothing is ever sent by itself: a crash is saved on the phone,
  * and the next launch asks whether to send it; "Report a Problem" in Settings does the same
- * on demand. Sending opens a pre-filled GitHub issue that the user reads before submitting.
+ * on demand. Sending opens the mail app with the report filled in.
  * Reports never include sign-in data, cookies, links with tokens or email addresses.
  */
 object ProblemReport {
-    private const val REPO = AppLinks.REPO
     private var dir: File? = null
 
     /** Saves any crash for the next launch, then lets Android close the app as usual. */
@@ -49,21 +48,41 @@ object ProblemReport {
         dir?.let { File(it, "last-crash.txt").delete() }
     }
 
-    /**
-     * Opens a new GitHub issue with the report filled in, and copies the full report to the
-     * clipboard (an issue link can only carry so much text).
-     */
+    /** Short device line used in reports: app version, Android and phone model. */
+    fun deviceInfo(context: Context): String {
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
+        }.getOrDefault("?")
+        return "Aurova $version\nAndroid ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n${Build.MANUFACTURER} ${Build.MODEL}\n${Locale.getDefault().toLanguageTag()}"
+    }
+
+    /** Opens the mail app with the report filled in; the user reads it before sending. */
+    fun email(context: Context, subject: String, body: String, attachments: List<Uri> = emptyList()) {
+        val multi = attachments.size > 1
+        val base = Intent(if (multi) Intent.ACTION_SEND_MULTIPLE else Intent.ACTION_SEND).apply {
+            type = "message/rfc822"
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(Contact.REPORT_EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, subject)
+            putExtra(Intent.EXTRA_TEXT, body)
+            if (multi) putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(attachments))
+            else if (attachments.isNotEmpty()) putExtra(Intent.EXTRA_STREAM, attachments.first())
+            if (attachments.isNotEmpty()) {
+                clipData = ClipData.newRawUri("", attachments.first()).also { cd -> attachments.drop(1).forEach { cd.addItem(ClipData.Item(it)) } }
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        }
+        val chooser = Intent.createChooser(base, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(chooser)
+    }
+
+    /** Sends a crash or problem report by mail (the full text is also copied to the clipboard). */
     suspend fun send(context: Context, crash: String?) {
         val report = build(context, crash)
         context.getSystemService(ClipboardManager::class.java)
             ?.setPrimaryClip(ClipData.newPlainText("Aurova report", report))
         val title = if (crash != null) "Crash: " + crash.lineSequence().drop(2).firstOrNull()?.take(80).orEmpty()
-        else "Problem report"
-        // GitHub links stop working past ~8 000 characters: keep the newest part of the log.
-        var body = report
-        while (Uri.encode(body).length > 6_500) body = body.lines().let { it.take(14) + it.drop(30) }.joinToString("\n")
-        val url = "https://github.com/$REPO/issues/new?title=${Uri.encode(title)}&body=${Uri.encode(body)}"
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        else "Laporan Aurova"
+        email(context, title, report.take(20_000))
     }
 
     private suspend fun build(context: Context, crash: String?): String = withContext(Dispatchers.IO) {
@@ -71,22 +90,21 @@ object ProblemReport {
             context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
         }.getOrDefault("?")
         buildString {
-            appendLine("**What happened?**")
-            appendLine("<!-- Describe what you were doing and what went wrong. -->")
+            appendLine("Apa yang terjadi? (tulis di sini)")
             appendLine()
-            appendLine("**Device**")
+            appendLine("Perangkat")
             appendLine("- Aurova $version")
             appendLine("- Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}")
             appendLine("- Language: ${Locale.getDefault().toLanguageTag()}")
             if (crash != null) {
                 appendLine()
-                appendLine("**Crash**")
+                appendLine("Crash")
                 appendLine("```")
                 appendLine(crash.trim())
                 appendLine("```")
             }
             appendLine()
-            appendLine("**Recent log**")
+            appendLine("Log terbaru")
             appendLine("```")
             appendLine(recentLog())
             appendLine("```")

@@ -110,7 +110,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 when (section) {
                     "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
                     "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
-                    "help" -> tr("Help", "Bantuan"); "backup" -> tr("Backup", "Cadangan"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
+                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
                 },
                 withStatusBar = false,
             )
@@ -140,7 +140,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 account?.handle?.let { Text(it, style = AppTheme.type.subhead, color = c.secondaryLabel) }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("Home, Library and Liked Songs come from your YouTube Music account. Favoriting a song also likes it there.", "Ana Sayfa, Kitaplık ve Beğenilen Şarkılar YouTube Music hesabınızdan gelir. Bir şarkıyı favorilere eklemek onu orada da beğenir."),
+                    tr("Home, Library and Liked Songs come from your account. Favoriting a song also likes it there.", "Ana Sayfa, Kitaplık ve Beğenilen Şarkılar Aurova hesabınızdan gelir. Bir şarkıyı favorilere eklemek onu orada da beğenir."),
                     style = AppTheme.type.footnote,
                     color = c.secondaryLabel,
                     textAlign = TextAlign.Center,
@@ -151,7 +151,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Text(tr("Not signed in", "Giriş yapılmadı"), style = AppTheme.type.title2, color = c.label)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    tr("Sign in with your Google account to get your personal YouTube Music home, playlists, albums, artists and liked songs.", "Kişisel YouTube Music ana sayfanız, çalma listeleriniz, albümleriniz, sanatçılarınız ve beğendiğiniz şarkılar için Google hesabınızla giriş yapın."),
+                    tr("Sign in with your Google account to get your personal home, playlists, albums, artists and liked songs.", "Kişisel Aurova ana sayfanız, çalma listeleriniz, albümleriniz, sanatçılarınız ve beğendiğiniz şarkılar için Google hesabınızla giriş yapın."),
                     style = AppTheme.type.footnote,
                     color = c.secondaryLabel,
                     textAlign = TextAlign.Center,
@@ -163,27 +163,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
 
         if (part == 2 && section.isEmpty()) {
             Spacer(Modifier.height(4.dp))
-            @Composable fun Group(content: @Composable () -> Unit) = Column(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp),
-            ) { content() }
-            Group {
-                SettingsNavRow(Icons.Rounded.PlayCircle, tr("Playback and offline", "Putar dan offline"), tr("Data saver, offline mix, cache, stations, crossfade", "Hemat data, mix offline, cache, stasiun, crossfade")) { section = "play" }
-                SettingsNavRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Lock screen lyrics and translation", "Lirik di layar kunci dan terjemahan")) { section = "lyrics" }
-                SettingsNavRow(Icons.Rounded.GraphicEq, tr("Sound and quality", "Suara dan kualitas"), tr("Equalizer, sound check, premium audio", "Equalizer, sound check, audio premium")) { section = "sound" }
-            }
-            Spacer(Modifier.height(16.dp))
-            Group {
-                SettingsNavRow(Icons.Rounded.Palette, tr("Appearance and language", "Tampilan dan bahasa"), tr("Accent color, glass, language", "Warna aksen, kaca, bahasa")) { section = "look" }
-                SettingsNavRow(Icons.Rounded.PhoneAndroid, tr("Dynamic Island and widget", "Dynamic Island dan widget"), tr("Capsule on top of other apps", "Kapsul di atas aplikasi lain"), onClick = onIsland)
-                SettingsNavRow(Icons.Rounded.Edit, tr("Profile and chat", "Profil dan obrolan"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
-                SettingsNavRow(Icons.Rounded.AutoMode, tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { section = "auto" }
-            }
-            Spacer(Modifier.height(16.dp))
-            Group {
-                SettingsNavRow(Icons.Rounded.HelpOutline, tr("Help", "Bantuan"), tr("Report a problem", "Laporkan masalah")) { section = "help" }
-                SettingsNavRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data kamu")) { section = "backup" }
-                SettingsNavRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, source code, credits", "Versi, kode sumber, kredit")) { section = "about" }
-            }
+            SettingsHome(account, onSection = { section = it }, onIsland = onIsland, onOpen = onOpen)
             Spacer(Modifier.height(140.dp)); return@Column
         }
         if (part == 1) {
@@ -498,7 +478,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
                 Text(
                     available?.let { tr("Version ${it.versionName} is available.", "${it.versionName} sürümü hazır.") }
-                        ?: tr("Updates install straight from GitHub, no store needed.", "Güncellemeler mağaza olmadan doğrudan GitHub’dan yüklenir."),
+                        ?: tr("Updates install straight from the app, no store needed.", "Pembaruan dipasang langsung dari app, tanpa toko aplikasi."),
                     style = AppTheme.type.footnote,
                     color = if (available != null) c.accent else c.secondaryLabel,
                 )
@@ -542,21 +522,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
 
-        if (show("help")) SettingsGroup(tr("HELP", "YARDIM")) {
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val helpScope = androidx.compose.runtime.rememberCoroutineScope()
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(
-                    tr("Something not working? Send a report with your app version, phone model and recent log. It opens as a GitHub issue you can read and edit before sending. No account details are included.",
-                        "Bir şey çalışmıyor mu? Uygulama sürümü, telefon modeli ve son kayıtlarla bir rapor gönderin. Göndermeden önce okuyup düzenleyebileceğiniz bir GitHub sayfası olarak açılır. Hesap bilgileri eklenmez."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                )
-                Spacer(Modifier.height(12.dp))
-                WideButton(tr("Report a Problem", "Sorun Bildir")) {
-                    helpScope.launch { com.aurova.music.data.ProblemReport.send(ctx, null) }
-                }
-            }
-        }
+        if (show("help")) ReportForm()
 
         if (show("play")) SettingsGroup(tr("STATIONS", "İSTASYONLAR")) {
             val style by connection.settings.stationStyle.collectAsStateWithLifecycle()
@@ -573,7 +539,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     when (style) {
                         "familiar" -> tr("Stations and Autoplay mix in your favorites and most-played songs.", "İstasyonlar ve Otomatik Oynatma, favorilerinizi ve en çok dinlediklerinizi karıştırır.")
                         "discovery" -> tr("Stations and Autoplay skip songs you already play a lot, so you hear new music.", "İstasyonlar ve Otomatik Oynatma çok dinlediğiniz şarkıları atlar, böylece yeni müzik duyarsınız.")
-                        else -> tr("Stations play YouTube Music’s radio as it is.", "İstasyonlar YouTube Music radyosunu olduğu gibi çalar.")
+                        else -> tr("Stations play the radio as it is.", "İstasyonlar Aurova radyosunu olduğu gibi çalar.")
                     },
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
@@ -677,8 +643,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(tr("App Language", "Uygulama Dili"), style = AppTheme.type.body, color = c.label)
                 Text(
-                    tr("The language of the app, and of YouTube Music’s recommendations and charts.",
-                        "Uygulamanın ve YouTube Music önerilerinin, listelerinin dili."),
+                    tr("The language of the app, recommendations and charts.",
+                        "Uygulamanın ve Aurova önerilerinin, listelerinin dili."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -702,7 +668,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Premium Audio (256kbps)", "Premium Ses (256kbps)"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Uses your YouTube Music Premium streams. Falls back to standard quality (~150kbps) whenever YouTube blocks them.", "YouTube Music Premium yayınlarınızı kullanır. YouTube engellediğinde standart kaliteye (~150kbps) döner."),
+                        tr("Uses your Premium streams. Falls back to standard quality (~150kbps) whenever they are blocked.", "Aurova Premium yayınlarınızı kullanır. YouTube engellediğinde standart kaliteye (~150kbps) döner."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -730,7 +696,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
         Text(
-            if (loggedIn) tr("Premium Audio needs a signed-in YouTube Music Premium account.", "Premium Ses için YouTube Music Premium hesabıyla giriş yapılmalı.")
+            if (loggedIn) tr("Premium Audio needs a signed-in Premium account.", "Premium Ses için Aurova Premium hesabıyla giriş yapılmalı.")
             else tr("Sign in to use Premium Audio.", "Premium Ses için giriş yapın."),
             style = AppTheme.type.footnote,
             color = c.secondaryLabel,
@@ -803,6 +769,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column {
                     Text("Aurova", style = AppTheme.type.title2, color = c.label)
                     Text(tr("Version ", "Versi ") + com.aurova.music.data.AppUpdater.currentVersionName(aboutCtx), style = AppTheme.type.subhead, color = c.secondaryLabel)
+                    Text(tr("Dev: Jaky", "Dev: Jaky"), style = AppTheme.type.footnote, color = c.secondaryLabel)
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -838,22 +805,33 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 }
             }
             Spacer(Modifier.height(16.dp))
+            var showLicense by remember { mutableStateOf(false) }
             Column(
                 Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    tr("Updates come straight from GitHub: when a new version is out, Aurova tells you its size and what changed.",
-                        "Update langsung dari GitHub: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
+                    tr("Updates install by themselves: when a new version is out, Aurova tells you its size and what changed.",
+                        "Pembaruan dipasang otomatis: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
-                Text("github.com/" + com.aurova.music.data.AppLinks.REPO, style = AppTheme.type.subhead, color = c.label,
-                    modifier = Modifier.clickable { runCatching { aboutCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/" + com.aurova.music.data.AppLinks.REPO)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } })
-                Text(
-                    tr("Based on Pear Music (dragonzords), which is based on LiquidTube (enes-github). Free software under the GPL-3.0 license.",
-                        "Berbasis Pear Music (dragonzords), yang berbasis LiquidTube (enes-github). Perangkat lunak bebas berlisensi GPL-3.0."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                )
+                Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
+            }
+            if (showLicense) androidx.compose.ui.window.Dialog(onDismissRequest = { showLicense = false }) {
+                Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+                    Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Aurova is free software under the GPL-3.0 license, with no warranty of any kind. \u00A9 2026 Jaky. Other copyright holders are listed in the LICENSE and NOTICE files of the source code.",
+                            "Aurova adalah perangkat lunak bebas berlisensi GPL-3.0, tanpa jaminan apa pun. \u00A9 2026 Jaky. Hak cipta pihak lain tercantum di berkas LICENSE dan NOTICE pada kode sumber."),
+                        style = AppTheme.type.footnote, color = c.secondaryLabel,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.fillMaxWidth().bounceClick(0.95f) { showLicense = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("OK", style = AppTheme.type.body, color = c.label) }
+                }
             }
         }
         if (show("backup")) SettingsGroup(tr("BACKUP", "YEDEKLEME")) {

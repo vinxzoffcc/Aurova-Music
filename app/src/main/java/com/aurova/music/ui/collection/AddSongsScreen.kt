@@ -49,7 +49,7 @@ data class AddSongsState(
 )
 
 /**
- * Add Songs, for your own playlist: search YouTube Music and add with one tap. With an
+ * Add Songs, for your own playlist: search and add with one tap. With an
  * empty search it shows suggestions, which re-plan as you add songs, so they follow the
  * direction the playlist is taking.
  */

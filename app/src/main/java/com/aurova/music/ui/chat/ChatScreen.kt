@@ -1,12 +1,8 @@
 package com.aurova.music.ui.chat
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.foundation.layout.width
@@ -24,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -37,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -51,7 +45,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,13 +57,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -86,19 +75,18 @@ import com.aurova.music.ui.theme.tr
 import com.enes.innertube.models.SongItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
-
-/** "Dengar Bersama": public chat and private rooms. Requires a Google sign-in. */
+/** "Dengar Bersama": public chat and private rooms. Needs a username, not Google. */
 @Composable
 fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Unit = {}) {
     val c = AppTheme.colors
     val connection = LocalPlayerConnection.current ?: return
     val ctx = LocalContext.current
-    val loggedIn by connection.auth.isLoggedIn.collectAsStateWithLifecycle()
     val account by connection.auth.account.collectAsStateWithLifecycle()
-    val uid = remember(account) { ChatRepo.userId(ctx, account?.handle) }
+    // Chat needs a username (claimed online), not a Google sign-in.
+    var claimed by remember { mutableStateOf(com.aurova.music.data.ProfileStore.claimed(ctx) != null) }
+    val loggedIn = claimed
+    val uid = remember(claimed) { ChatRepo.userId(ctx, null) }
     var tab by rememberSaveable { mutableIntStateOf(1) }          // 0 = rooms, 1 = public chat
     var room by rememberSaveable { mutableStateOf<String?>(null) }
     var online by remember { mutableIntStateOf(0) }
@@ -112,6 +100,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var snap by remember { mutableStateOf<com.aurova.music.data.RoomSnapshot?>(null) }
     var active by remember { mutableStateOf<List<com.aurova.music.data.ActiveRoom>>(emptyList()) }
+    var mine by remember { mutableStateOf<List<com.aurova.music.data.MyRoom>>(emptyList()) }
     var showAdd by remember { mutableStateOf(false) }
     var showReq by remember { mutableStateOf(false) }
     var showKick by remember { mutableStateOf(false) }
@@ -130,6 +119,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
             if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl, connection,
             onSnap = { snap = it },
             onGone = { kicked ->
+                scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, rc) }
                 android.widget.Toast.makeText(ctx, if (kicked) tr("You were removed from the room", "Lu dikeluarkan dari ruang") else tr("Room not found or closed", "Ruang tidak ditemukan atau sudah ditutup"), android.widget.Toast.LENGTH_LONG).show()
                 room = null
             },
@@ -139,8 +129,14 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     LaunchedEffect(room, loggedIn) {
         while (loggedIn && room == null) {
             com.aurova.music.data.RoomRepo.active().onSuccess { active = it }
+            com.aurova.music.data.RoomRepo.myRooms(ctx, uid).onSuccess { mine = it }
             delay(8_000)
         }
+    }
+    // Every room I open is remembered (and stays in "Ruang saya" until I delete or leave it).
+    LaunchedEffect(snap?.meta?.code, snap?.meta?.name) {
+        val m = snap?.meta ?: return@LaunchedEffect
+        com.aurova.music.data.RoomRepo.remember(ctx, uid, m.code, m.name, m.host == uid)
     }
     fun createRoom(name: String, listed: Boolean, control: Boolean, req: Boolean) {
         val chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -148,7 +144,10 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         scope.launch {
             com.aurova.music.data.RoomRepo.create(
                 com.aurova.music.data.RoomMeta(code, name, uid, com.aurova.music.data.ProfileStore.name(ctx, account), listed, control, req),
-            ).onSuccess { tab = 0; room = "r_$code" }
+            ).onSuccess {
+                com.aurova.music.data.RoomRepo.remember(ctx, uid, code, name, true)
+                tab = 0; room = "r_$code"
+            }
                 .onFailure { android.widget.Toast.makeText(ctx, tr("Couldn't create the room. Check your connection.", "Gagal bikin ruang. Cek koneksi."), android.widget.Toast.LENGTH_LONG).show() }
         }
     }
@@ -182,20 +181,8 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         com.aurova.music.ui.components.ChromeControl.compactRequested = true
         onDispose { com.aurova.music.ui.components.ChromeControl.compactRequested = false }
     }
-    // Don't stack chrome padding + IME padding — that lifts the input too high above the keyboard.
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val imeBottomPx = WindowInsets.ime.getBottom(density)
-    val imeOpen = imeBottomPx > 0
-    val chromePx = with(density) { bottomInset.toPx() }
-    // When keyboard is up, only lift by the part of chrome not already covered by the IME.
-    val extraBottom = with(density) { (chromePx - imeBottomPx).coerceAtLeast(0f).toDp() }
-    Column(
-        Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .padding(bottom = extraBottom)
-            .imePadding(),
-    ) {
+    val imeOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = if (imeOpen) 0.dp else bottomInset).imePadding()) {
         // Header: glass back button, title, glass "more" button.
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
             GlassCircle(Modifier.align(Alignment.CenterStart), onClick = { if (room != null) room = null else onBack() }) {
@@ -216,24 +203,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         }
 
         if (!loggedIn) {
-            Column(
-                Modifier.fillMaxSize().padding(horizontal = Gutter + 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Text(tr("Sign in to chat", "Masuk untuk mengobrol"), style = AppTheme.type.title2, color = c.label)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("Pick your Google account and tap Continue. Your name and photo show in the chat.",
-                        "Pilih akun Google lu, lalu ketuk Lanjutkan. Nama dan foto akun tampil di obrolan."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Spacer(Modifier.height(24.dp))
-                Box(
-                    Modifier.fillMaxWidth().bounceClick(0.94f, onSignIn).clip(RoundedCornerShape(26.dp)).background(c.label).padding(vertical = 17.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(tr("Continue with Google", "Lanjutkan dengan Google"), style = AppTheme.type.body, color = c.background) }
-            }
+            UsernameGate(account?.handle ?: account?.name) { claimed = true }
         } else {
             val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
             val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl
@@ -252,7 +222,11 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
                         onCreate = ::createRoom, onEnter = { room = it },
                     )
                     Spacer(Modifier.height(16.dp))
-                    ActiveRoomsList(active) { code -> room = "r_$code" }
+                    MyRoomsList(mine, onOpen = { room = "r_$it" }, onForget = { r ->
+                        mine = mine.filter { it.code != r.code }
+                        scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, r.code) }
+                    })
+                    ActiveRoomsList(active.filter { a -> mine.none { it.code == a.code } }) { code -> room = "r_$code" }
                     Spacer(Modifier.height(30.dp))
                 }
             } else if (isRoom) {
@@ -314,8 +288,10 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
                     }
                     Item(tr("Share room link", "Bagikan tautan ruang"), Icons.Rounded.Share) { shareRoomLink(ctx, rc) }
                     Item(tr("Invite / QR code", "Undang / kode QR"), Icons.Rounded.QrCode2) { showQr = true }
-                    if (isHost) Item(tr("End room", "Akhiri ruang"), Icons.Rounded.Close) { confirmEnd = true }
-                    else Item(tr("Leave", "Keluar"), Icons.Rounded.Close) { room = null }
+                    if (isHost) Item(tr("Delete room", "Hapus ruang"), Icons.Rounded.Close) { confirmEnd = true }
+                    else Item(tr("Leave for good", "Keluar dari ruang"), Icons.Rounded.Close) {
+                        scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, rc) }; room = null
+                    }
                 }
                 if (loggedIn) Item(tr("My profile", "Profil saya"), Icons.Rounded.Person) { onOpenProfile() }
                 Item(tr("Chat rules", "Aturan obrolan"), Icons.Rounded.Info) { rules = true }
@@ -350,14 +326,14 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         }
         if (confirmEnd) Dialog(onDismissRequest = { confirmEnd = false }) {
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
-                Text(tr("End this room?", "Akhiri ruang ini?"), style = AppTheme.type.title3, color = c.label)
+                Text(tr("Delete this room?", "Hapus ruang ini?"), style = AppTheme.type.title3, color = c.label)
                 Spacer(Modifier.height(8.dp))
-                Text(tr("Everyone is removed and the room closes.", "Semua anggota keluar dan ruang ditutup."), style = AppTheme.type.body, color = c.secondaryLabel)
+                Text(tr("The room is deleted for everyone. Leaving the room without deleting keeps it.", "Ruang dihapus untuk semua orang. Kalau cuma keluar, ruangnya tetap ada."), style = AppTheme.type.body, color = c.secondaryLabel)
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     DialogButton(tr("Cancel", "Batal"), Modifier.weight(1f), c.fill, c.label) { confirmEnd = false }
-                    DialogButton(tr("End", "Akhiri"), Modifier.weight(1f), Color(0xFFFF453A), Color.White) {
-                        confirmEnd = false; scope.launch { com.aurova.music.data.RoomRepo.end(rc) }; room = null
+                    DialogButton(tr("Delete", "Hapus"), Modifier.weight(1f), Color(0xFFFF453A), Color.White) {
+                        confirmEnd = false; scope.launch { com.aurova.music.data.RoomRepo.end(rc); com.aurova.music.data.RoomRepo.forget(ctx, uid, rc) }; room = null
                     }
                 }
             }
@@ -443,6 +419,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     var replyTo by remember(room) { mutableStateOf<ChatMessage?>(null) }
     var error by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
+    var flash by remember(room) { mutableStateOf<String?>(null) }
+    val amber = Color(0xFFFFB020)
+    fun jumpTo(k: String) {
+        val i = msgs.indexOfFirst { it.key == k }
+        if (i >= 0) scope.launch { list.animateScrollToItem(i); flash = k; delay(1300); flash = null }
+    }
     // Profile pictures people set in the app (looked up once per person).
     val photos = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     LaunchedEffect(msgs.size) {
@@ -466,82 +448,59 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
     if (error) Text(tr("No connection…", "Tidak ada koneksi…"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter))
 
-    // Messages that have been replied to (matched by name + text snippet).
-    val repliedFingerprints = remember(msgs.size) {
-        msgs.mapNotNull { msg ->
-            val rn = msg.replyName ?: return@mapNotNull null
-            val rt = msg.replyText.orEmpty()
-            rn to rt
-        }.toSet()
-    }
-
     LazyColumn(Modifier.weight(1f).padding(horizontal = Gutter), state = list, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items(msgs, key = { it.key }) { m ->
             val mine = m.uid == uid
-            val isReplied = (m.name to m.text.take(120)) in repliedFingerprints ||
-                (m.name to (m.songTitle.orEmpty()).take(120)) in repliedFingerprints
             SwipeToReply(onReply = { replyTo = m }) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
-                    if (!mine) {
-                        Box(Modifier.bounceClick(0.9f) { onProfile(m.uid, m.name) }) { AvatarImage(photos[m.uid]?.ifBlank { null } ?: m.photo, m.name, 38.dp) }
-                        Spacer(Modifier.size(8.dp))
-                    }
-                    Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 290.dp)) {
-                        if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp).clickable { onProfile(m.uid, m.name) })
-                        if (m.songId != null) SongCard(m) {
-                            connection.playSong(SongItem(id = m.songId, title = m.songTitle ?: "", artists = m.songArtist ?: "", thumbnailUrl = m.songCover))
-                        } else if (m.roomCode != null) RoomCard(m) { onJoin(m.roomCode) }
-                        else Column(
-                            Modifier
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(if (mine) Color.White.copy(alpha = 0.16f) else c.elevated)
-                                .then(if (isReplied) Modifier.border(1.dp, c.label.copy(alpha = 0.35f), RoundedCornerShape(22.dp)) else Modifier)
-                                .clickable { replyTo = m }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start, verticalAlignment = Alignment.Bottom) {
+                if (!mine) {
+                    Box(Modifier.bounceClick(0.9f) { onProfile(m.uid, m.name) }) { AvatarImage(photos[m.uid]?.ifBlank { null } ?: m.photo, m.name, 38.dp) }
+                    Spacer(Modifier.size(8.dp))
+                }
+                Column(horizontalAlignment = if (mine) Alignment.End else Alignment.Start, modifier = Modifier.widthIn(max = 290.dp)) {
+                    if (!mine) Text(m.name, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp).clickable { onProfile(m.uid, m.name) })
+                    if (m.songId != null) SongCard(m) {
+                        connection.playSong(SongItem(id = m.songId, title = m.songTitle ?: "", artists = m.songArtist ?: "", thumbnailUrl = m.songCover))
+                    } else if (m.roomCode != null) RoomCard(m) { onJoin(m.roomCode) }
+                    else {
+                        val base = if (mine) Color.White.copy(alpha = 0.16f) else c.elevated
+                        val bg by androidx.compose.animation.animateColorAsState(if (flash == m.key) amber.copy(alpha = 0.38f) else base, androidx.compose.animation.core.tween(350), label = "flash")
+                        Column(Modifier.clip(RoundedCornerShape(22.dp)).background(bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        if (m.replyName != null) Row(
+                            Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))
+                                .then(if (m.replyKey != null) Modifier.clickable { jumpTo(m.replyKey) } else Modifier).padding(end = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (m.replyName != null) Row(
-                                Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f)).padding(end = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.width(3.dp).height(38.dp).background(c.label.copy(alpha = 0.7f)))
-                                Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
-                                    Text(m.replyName, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
-                                    Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                            Box(Modifier.width(3.dp).height(38.dp).background(c.label.copy(alpha = 0.7f)))
+                            Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                                Text(m.replyName, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
+                                Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(m.text, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(horizontal = 4.dp))
-                            if (isReplied) {
-                                Row(
-                                    Modifier.padding(top = 6.dp, start = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.AutoMirrored.Rounded.Reply, null, tint = c.secondaryLabel, modifier = Modifier.size(12.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text(tr("Replied", "Sudah dibalas"), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                                }
-                            }
+                        }
+                        Text(m.text, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(horizontal = 4.dp))
                         }
                     }
                 }
             }
+            }
         }
     }
 
-    replyTo?.let { r ->
-        Row(
-            Modifier
-                .padding(horizontal = Gutter)
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.White.copy(alpha = 0.08f))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+    val shown = remember { mutableStateOf<ChatMessage?>(null) }
+    if (replyTo != null) shown.value = replyTo
+    androidx.compose.animation.AnimatedVisibility(
+        visible = replyTo != null,
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(0.7f, 420f)) { it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+    ) {
+        val r = shown.value
+        if (r != null) Row(
+            Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.AutoMirrored.Rounded.Reply, null, tint = c.label, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.size(8.dp))
-            Box(Modifier.width(3.dp).height(34.dp).background(c.label.copy(alpha = 0.7f)))
+            Box(Modifier.width(3.dp).height(34.dp).background(amber))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(tr("Replying to ", "Membalas ") + r.name, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
+                Text(tr("Replying to ", "Membalas ") + r.name, style = AppTheme.type.footnote, color = amber, maxLines = 1)
                 Text(r.text.ifBlank { r.songTitle.orEmpty() }, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(30.dp).bounceClick(0.85f) { replyTo = null }, contentAlignment = Alignment.Center) {
@@ -549,7 +508,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }
         }
     }
-
     Row(
         Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth()
             .glassChip(Color.White.copy(alpha = 0.10f)).padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -573,7 +531,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         Box(
             Modifier.size(42.dp).bounceClick(0.85f) {
                 val t = input.trim()
-                if (t.isNotEmpty()) { input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }); refreshNow() } }
+                if (t.isNotEmpty()) { input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }, replyKey = rp?.key); refreshNow() } }
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.ArrowUpward, null, tint = c.label, modifier = Modifier.size(22.dp)) }
@@ -630,84 +588,5 @@ private fun SongCard(m: ChatMessage, onPlay: () -> Unit) {
             Modifier.fillMaxWidth().bounceClick(0.97f, onPlay).padding(vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) { Text(tr("Play", "Putar"), style = AppTheme.type.headline, color = c.label) }
-    }
-}
-
-
-/** Swipe right (or left) to reply — shows a reply icon that grows as you drag. */
-@Composable
-private fun SwipeToReply(onReply: () -> Unit, content: @Composable () -> Unit) {
-    val c = AppTheme.colors
-    val scope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
-    val density = LocalDensity.current
-    val thresholdPx = with(density) { 56.dp.toPx() }
-    val maxPx = with(density) { 88.dp.toPx() }
-    // Drive recomposition while dragging so the reply icon scales live.
-    var dragPx by remember { mutableFloatStateOf(0f) }
-
-    Box(Modifier.fillMaxWidth()) {
-        val ox = if (dragPx != 0f) dragPx else offsetX.value
-        val progress = (abs(ox) / thresholdPx).coerceIn(0f, 1.2f)
-        if (progress > 0.05f) {
-            Box(
-                Modifier
-                    .align(if (ox >= 0f) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(horizontal = 6.dp)
-                    .size((22 + 10 * progress.coerceAtMost(1f)).dp)
-                    .graphicsLayer {
-                        alpha = progress.coerceAtMost(1f)
-                        scaleX = 0.6f + 0.4f * progress.coerceAtMost(1f)
-                        scaleY = scaleX
-                    }
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.12f + 0.20f * progress.coerceAtMost(1f))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.Reply,
-                    contentDescription = tr("Reply", "Balas"),
-                    tint = c.label,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
-        }
-
-        Box(
-            Modifier
-                .offset { IntOffset((if (dragPx != 0f) dragPx else offsetX.value).roundToInt(), 0) }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { },
-                        onDragEnd = {
-                            val triggered = abs(dragPx) >= thresholdPx
-                            val start = dragPx
-                            dragPx = 0f
-                            scope.launch {
-                                offsetX.snapTo(start)
-                                offsetX.animateTo(
-                                    0f,
-                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                                )
-                            }
-                            if (triggered) onReply()
-                        },
-                        onDragCancel = {
-                            val start = dragPx
-                            dragPx = 0f
-                            scope.launch {
-                                offsetX.snapTo(start)
-                                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium))
-                            }
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            dragPx = (dragPx + dragAmount).coerceIn(-maxPx, maxPx)
-                        },
-                    )
-                },
-        ) {
-            content()
-        }
     }
 }

@@ -1,6 +1,7 @@
 package com.aurova.music.playback
 
 import com.aurova.music.ui.theme.tr
+import com.aurova.music.ui.theme.trd
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
@@ -844,26 +845,68 @@ class PlayerConnection @Inject constructor(
     /** Full-screen ambient mode (opened from the player's menu). */
     val ambientOpen = MutableStateFlow(false)
 
-    /** Reads a public Spotify playlist/album link, finds each song on YouTube Music and saves it as a playlist. */
+    /** Live state of a playlist import, shown as a progress card in the Library. */
+    data class ImportProgress(
+        /** 0 = reading the link, 1 = matching songs, 2 = saving, 3 = finished, 4 = failed. */
+        val stage: Int,
+        val done: Int = 0,
+        val total: Int = 0,
+        val current: String = "",
+        val found: Int = 0,
+        val missing: Int = 0,
+        val name: String = "",
+        val message: String = "",
+    )
+
+    val importProgress = MutableStateFlow<ImportProgress?>(null)
+
+    fun dismissImportProgress() { importProgress.value = null }
+
+    /** Reads a public Spotify playlist/album link, finds each song and saves it as a playlist. */
     fun importSpotify(link: String, onCreated: (String) -> Unit = {}) {
         scope.launch {
-            toast(tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
+            importProgress.value = ImportProgress(0, message = tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
             val data = com.aurova.music.data.SpotifyImport.load(link).getOrNull()
-                ?: return@launch toast(tr("Couldn\u2019t read that link. Is the playlist public?", "Link tidak bisa dibaca. Pastikan playlist-nya publik."))
-            toast(tr("Matching ${data.tracks.size} songs\u2026", "Mencocokkan ${data.tracks.size} lagu\u2026"))
+            if (data == null) {
+                val m = tr("Couldn\u2019t read that link. Is the playlist public?", "Link tidak bisa dibaca. Pastikan playlist-nya publik.")
+                importProgress.value = ImportProgress(4, message = m)
+                return@launch toast(m)
+            }
+            val total = data.tracks.size
+            importProgress.value = ImportProgress(1, 0, total, name = data.name)
             val found = ArrayList<SongItem>()
+            var done = 0
+            var missing = 0
             for (chunk in data.tracks.chunked(6)) {
                 val part: List<SongItem?> = kotlinx.coroutines.coroutineScope {
                     chunk.map { pair ->
                         async<SongItem?> { repository.searchSongs(pair.first + " " + pair.second).getOrNull()?.firstOrNull() }
                     }.map { d -> d.await() }
                 }
-                part.forEach { if (it != null) found.add(it) }
+                part.forEach { if (it != null) found.add(it) else missing++ }
+                done += chunk.size
+                importProgress.value = ImportProgress(
+                    1, done, total, current = chunk.last().first, found = found.size, missing = missing, name = data.name,
+                )
             }
             val songs: List<SongItem> = found.distinctBy { it.id }
-            if (songs.isEmpty()) return@launch toast(tr("No songs matched", "Tidak ada lagu yang cocok"))
-            toast(tr("${songs.size} of ${data.tracks.size} songs matched", "${songs.size} dari ${data.tracks.size} lagu cocok"))
-            createPlaylist(data.name, songs, onCreated)
+            if (songs.isEmpty()) {
+                val m = tr("No songs matched", "Tidak ada lagu yang cocok")
+                importProgress.value = ImportProgress(4, total, total, missing = missing, name = data.name, message = m)
+                return@launch toast(m)
+            }
+            importProgress.value = ImportProgress(2, total, total, found = songs.size, missing = missing, name = data.name)
+            toast(trd("${songs.size} of $total songs matched", "${songs.size} dari $total lagu cocok"))
+            val id = repository.createPlaylist(data.name, songs.map { it.id }).getOrNull()
+            if (id != null) {
+                importProgress.value = ImportProgress(3, total, total, found = songs.size, missing = missing, name = data.name)
+                toast(trd("Created \u201C${data.name}\u201D", "\u201C${data.name}\u201D dibuat"))
+                onCreated(id)
+            } else {
+                val m = tr("Couldn't create playlist", "Gagal membuat playlist")
+                importProgress.value = ImportProgress(4, total, total, found = songs.size, missing = missing, name = data.name, message = m)
+                toast(m)
+            }
         }
     }
 

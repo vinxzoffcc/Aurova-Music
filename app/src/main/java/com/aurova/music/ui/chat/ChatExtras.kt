@@ -1,0 +1,244 @@
+package com.aurova.music.ui.chat
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.aurova.music.data.ChatRepo
+import com.aurova.music.data.MyRoom
+import com.aurova.music.data.ProfileStore
+import com.aurova.music.ui.components.Gutter
+import com.aurova.music.ui.components.bounceClick
+import com.aurova.music.ui.theme.AppTheme
+import com.aurova.music.ui.theme.tr
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val Amber = Color(0xFFFFB020)
+
+/** First-time chat sign-up: pick a username (no Google, no guest). The name is claimed online so nobody else can use it. */
+@Composable
+fun UsernameGate(suggestion: String?, onDone: () -> Unit) {
+    val c = AppTheme.colors
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf(ProfileStore.canon(suggestion.orEmpty()).take(16)) }
+    // 0 empty, 1 checking, 2 free, 3 taken, 4 invalid, 5 offline
+    var state by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(name) {
+        if (name.isEmpty()) { state = 0; return@LaunchedEffect }
+        if (!ChatRepo.validUsername(name)) { state = 4; return@LaunchedEffect }
+        state = 1
+        delay(450)
+        ChatRepo.usernameAvailable(ctx, name).onSuccess { state = if (it) 2 else 3 }.onFailure { state = 5 }
+    }
+    val ok = state == 2 && !busy
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = Gutter + 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Amber, Color(0xFFFF5A7A)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(name.firstOrNull()?.uppercase() ?: "@", style = AppTheme.type.title1, color = Color(0xFF1A1100))
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(tr("Create your username", "Buat username lu"), style = AppTheme.type.title2, color = c.label)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            tr("It shows in the public chat and rooms. No Google account needed.", "Dipakai di obrolan umum dan ruang. Nggak perlu akun Google."),
+            style = AppTheme.type.footnote, color = c.secondaryLabel, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.fill)
+                .border(1.dp, when (state) { 2 -> Color(0xFF30D158); 3, 4 -> Color(0xFFFF453A); else -> Color.Transparent }.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("@", style = AppTheme.type.body, color = c.secondaryLabel)
+            Spacer(Modifier.size(4.dp))
+            BasicTextField(
+                value = name,
+                onValueChange = { v -> name = v.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_' }.take(16) },
+                singleLine = true, cursorBrush = SolidColor(c.label), textStyle = AppTheme.type.body.copy(color = c.label),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (name.isEmpty()) Text("username", style = AppTheme.type.body, color = c.tertiaryLabel)
+                    inner()
+                },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when (state) {
+                1 -> tr("Checking…", "Mengecek…")
+                2 -> tr("Available", "Tersedia")
+                3 -> tr("Already taken", "Username sudah dipakai")
+                4 -> tr("3 to 16 characters: a-z, 0-9, dot, underscore", "3 sampai 16 karakter: a-z, 0-9, titik, garis bawah")
+                5 -> tr("No connection", "Tidak ada koneksi")
+                else -> " "
+            },
+            style = AppTheme.type.footnote,
+            color = when (state) { 2 -> Color(0xFF30D158); 3, 4, 5 -> Color(0xFFFF453A); else -> c.secondaryLabel },
+        )
+        Spacer(Modifier.height(18.dp))
+        Box(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+                .background(if (ok) Amber else c.fill)
+                .then(if (ok) Modifier.bounceClick(0.95f) {
+                    busy = true
+                    scope.launch {
+                        val r = ChatRepo.claimUsername(ctx, name)
+                        busy = false
+                        if (r.getOrNull() == true) { ProfileStore.setClaim(ctx, name); onDone() }
+                        else state = if (r.isSuccess) 3 else 5
+                    }
+                } else Modifier)
+                .padding(vertical = 17.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (busy) tr("Creating…", "Membuat…") else tr("Start chatting", "Mulai ngobrol"),
+                style = AppTheme.type.body, color = if (ok) Color(0xFF1A1100) else c.tertiaryLabel,
+            )
+        }
+    }
+}
+
+/** Rooms I made or joined. They stay here until I delete (host) or leave (member) them. */
+@Composable
+fun MyRoomsList(rooms: List<MyRoom>, onOpen: (String) -> Unit, onForget: (MyRoom) -> Unit) {
+    val c = AppTheme.colors
+    if (rooms.isEmpty()) return
+    Column(Modifier.padding(horizontal = Gutter), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(tr("My rooms", "Ruang saya"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(top = 6.dp))
+        rooms.forEach { r ->
+            val live = (r.live ?: 0) > 0
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                    .background(Brush.linearGradient(listOf(Amber.copy(alpha = if (live) 0.16f else 0.06f), Color.White.copy(alpha = 0.05f))))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp))
+                    .bounceClick(0.97f) { onOpen(r.code) }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+                    if (r.cover != null) AsyncImage(r.cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Icon(Icons.Rounded.Podcasts, null, tint = Amber, modifier = Modifier.size(26.dp))
+                }
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(r.name.ifBlank { tr("Room ", "Ruang ") + r.code }, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (live) Color(0xFF30D158) else c.tertiaryLabel))
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            (if (r.host) "Host · " else "") + (if (live) tr("Active", "Aktif") + " · ${r.live} " + tr("listening", "pendengar") else tr("Quiet", "Sepi")),
+                            style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (r.title.isNotBlank()) Text("♪ ${r.title}", style = AppTheme.type.footnote, color = c.tertiaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (!r.host) Box(Modifier.size(34.dp).bounceClick(0.85f) { onForget(r) }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Close, tr("Remove", "Hapus dari daftar"), tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
+/** iOS-style swipe to reply: the bubble follows the finger with rubber-band resistance, a reply icon pops in, a haptic tick fires past the threshold, then it springs back. */
+@Composable
+fun SwipeToReply(onReply: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val trigger = with(density) { 56.dp.toPx() }
+    val maxPull = with(density) { 84.dp.toPx() }
+    val off = remember { Animatable(0f) }
+    var passed by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        val p = (off.value / trigger).coerceIn(0f, 1f)
+        Box(
+            Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(34.dp)
+                .graphicsLayer { alpha = p; scaleX = 0.5f + 0.6f * p; scaleY = 0.5f + 0.6f * p }
+                .clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.AutoMirrored.Rounded.Reply, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
+        Box(
+            Modifier.offset { IntOffset(off.value.roundToInt(), 0) }.pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        if (passed) onReply()
+                        passed = false
+                        scope.launch { off.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 380f)) }
+                    },
+                    onDragCancel = {
+                        passed = false
+                        scope.launch { off.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 380f)) }
+                    },
+                    onHorizontalDrag = { change, dx ->
+                        change.consume()
+                        val cur = off.value
+                        val resist = (1f - cur / (maxPull * 1.3f)).coerceIn(0.15f, 1f)
+                        val next = (cur + dx * resist).coerceIn(0f, maxPull)
+                        scope.launch { off.snapTo(next) }
+                        if (!passed && next >= trigger) { passed = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                        else if (passed && next < trigger * 0.8f) passed = false
+                    },
+                )
+            },
+        ) { content() }
+    }
+}

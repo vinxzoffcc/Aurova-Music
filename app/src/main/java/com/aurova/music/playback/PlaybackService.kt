@@ -535,11 +535,12 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
         mediaSession
 
+    /** Swiping the app away from recents stops the music, hides the island and removes the notification. */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
-        }
+        mediaSession?.player?.let { p -> p.pause(); p.stop() }
+        island?.stop(); island = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {

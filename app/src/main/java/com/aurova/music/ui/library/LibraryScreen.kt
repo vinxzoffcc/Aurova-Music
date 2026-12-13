@@ -1,6 +1,10 @@
 package com.aurova.music.ui.library
 
 import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import com.aurova.music.ui.components.isLandscape
 import androidx.compose.foundation.clickable
@@ -112,6 +116,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 import com.aurova.music.ui.theme.tr
+import com.aurova.music.ui.theme.trd
 
 /** Library list kinds backed by YouTube Music (signed in). */
 enum class LibraryKind(val route: String, val browseId: String) {
@@ -155,26 +160,25 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
         add(PinCard(tr("Favorite Songs", "Favori Şarkılar"), songCount(favorites.size), favorites.art(), Icons.Rounded.Star, PinRed) { onOpenList("favorites") })
         add(PinCard(tr("Recently Played", "Son Çalınanlar"), songCount(recents.size), recents.art(), Icons.Rounded.History, PinBlue) { onOpenList("recents") })
         add(PinCard(tr("Replay", "Replay"), tr("Your month in music", "Aylık müzik özeti"), replayArt, Icons.Rounded.Insights, PinOrange) { onOpenList("replay") })
-        if (loggedIn) add(PinCard(tr("Liked Songs", "Beğenilen Şarkılar"), "YouTube Music", emptyList(), Icons.Rounded.Favorite, PinPink) { nav.openCollection("VLLM") })
-        add(PinCard(tr("Downloaded", "İndirilenler"), songCount(downloaded.size), downloaded.art(), Icons.Rounded.DownloadDone, PinGreen) { onOpenList("downloads") })
+        if (loggedIn) add(PinCard(tr("Liked Songs", "Beğenilen Şarkılar"), tr("Your likes", "Yang kamu suka"), emptyList(), Icons.Rounded.Favorite, PinPink) { nav.openCollection("VLLM") })
+        add(PinCard(tr("Downloaded", "İndirilenler"), songCount(downloaded.size), downloaded.art(), Icons.Rounded.DownloadDone, PinGreen, offline = true) { onOpenList("downloads") })
         if (smartOn || offlineMix.isNotEmpty()) {
             val planned = (offlineMix + mixPlan).distinctBy { it.id }.size
             add(PinCard(
                 tr("Offline Mix", "Çevrimdışı Miks"),
                 if (planned > offlineMix.size) "${offlineMix.size} / ${songCount(planned)} \u00B7 Auto" else "${songCount(offlineMix.size)} \u00B7 Auto",
-                offlineMix.art(), Icons.Rounded.AutoAwesome, PinPurple,
+                offlineMix.art(), Icons.Rounded.AutoAwesome, PinPurple, offline = true,
             ) { onOpenList("offline") })
         }
     }
 
-    val across = if (isLandscape()) 6 else 2 // landscape: all the pins in one row
     val overlay = LocalOverlay.current
     val context = androidx.compose.ui.platform.LocalContext.current
     var plusMenu by remember { mutableStateOf(false) }
     fun startPlaylist() = overlay.prompt(
         PromptSpec(
             title = tr("New Playlist", "Mulai playlist"),
-            message = tr("It\u2019s created in your YouTube Music library.", "Dibuat di pustaka YouTube Music kamu."),
+            message = tr("It\u2019s created in your library.", "Dibuat di pustaka kamu."),
             placeholder = tr("Playlist Name", "Nama playlist"),
             confirm = tr("Create", "Buat"),
             onConfirm = { name -> connection.createPlaylist(name, emptyList()) { id -> nav.openCollection("VL$id") } },
@@ -183,8 +187,8 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
     fun importPlaylist() = overlay.prompt(
         PromptSpec(
             title = tr("Import a playlist", "Bawa playlist"),
-            message = tr("Paste a YouTube or YouTube Music playlist link. It is saved to your library.", "Tempel link playlist YouTube atau YouTube Music. Playlist-nya disimpan ke pustaka kamu."),
-            placeholder = "https://music.youtube.com/playlist?list=\u2026",
+            message = tr("Paste a playlist link. It is saved to your library.", "Tempel link playlist. Playlist-nya disimpan ke pustaka kamu."),
+            placeholder = "https://\u2026/playlist?list=\u2026",
             confirm = tr("Import", "Bawa"),
             onConfirm = { link ->
                 val id = Regex("list=([A-Za-z0-9_-]+)").find(link)?.groupValues?.get(1) ?: link.trim().takeIf { it.length > 12 && !it.contains(' ') }
@@ -199,7 +203,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
     fun importFromSpotify() = overlay.prompt(
         PromptSpec(
             title = tr("Import from Spotify", "Impor dari Spotify"),
-            message = tr("Paste the link of a public Spotify playlist or album. The songs are matched on YouTube Music and saved as a new playlist.", "Tempel link playlist atau album Spotify yang publik. Lagunya dicocokkan di YouTube Music lalu disimpan jadi playlist baru."),
+            message = tr("Paste the link of a public Spotify playlist or album. The songs are matched and saved as a new playlist.", "Tempel link playlist atau album Spotify yang publik. Lagunya dicocokkan lalu disimpan jadi playlist baru."),
             placeholder = "https://open.spotify.com/playlist/\u2026",
             confirm = tr("Import", "Bawa"),
             onConfirm = { link ->
@@ -209,6 +213,19 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
+    var filter by rememberSaveable { mutableStateOf(LibFilter.All) }
+    val progress by connection.importProgress.collectAsStateWithLifecycle()
+    val smart = com.aurova.music.data.SmartPlaylists.all(connection.library, downloadMap).filter { it.songs.isNotEmpty() }
+    val quick = buildList {
+        if (loggedIn) {
+            add(QuickAction(Icons.AutoMirrored.Rounded.QueueMusic, tr("Playlists", "Playlist")) { onOpenLibrary(LibraryKind.Playlists.route) })
+            add(QuickAction(Icons.Rounded.MicExternalOn, tr("Artists", "Artis")) { onOpenLibrary(LibraryKind.Artists.route) })
+            add(QuickAction(Icons.Rounded.Album, tr("Albums", "Album")) { onOpenLibrary(LibraryKind.Albums.route) })
+        }
+        add(QuickAction(Icons.Rounded.LibraryMusic, tr("Import Spotify", "Impor Spotify")) { importFromSpotify() })
+        add(QuickAction(Icons.Rounded.FileDownload, tr("Import link", "Impor tautan")) { importPlaylist() })
+    }
+    Box(Modifier.fillMaxSize()) {
     ScreenScaffold(tr("Library", "Pustaka"), trailing = {
         Box {
             Box(
@@ -234,81 +251,257 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             }
         }
     }) {
-        itemsIndexed(pins.chunked(across), key = { i, _ -> "pins-$i" }) { row, pair ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = if (row == 0) 6.dp else 0.dp, bottom = 14.dp).appear(row),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+        // Quick actions: a scrolling strip of glass pills.
+        item(key = "quick") {
+            androidx.compose.foundation.lazy.LazyRow(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp).appear(0),
+                contentPadding = PaddingValues(horizontal = Gutter),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                pair.forEach { PinnedCard(it, Modifier.weight(1f)) }
-                repeat(across - pair.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-
-        // Smart playlists: fill themselves from how you listen.
-        val smart = com.aurova.music.data.SmartPlaylists.all(connection.library, downloadMap).filter { it.songs.isNotEmpty() }
-        if (smart.isNotEmpty()) {
-            item(key = "smart") {
-                Column(Modifier.appear(2)) {
-                    SectionHeader(tr("Smart Playlists", "Akıllı Çalma Listeleri"))
-                    Column(
-                        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.elevated).padding(vertical = 6.dp),
+                items(quick) { q ->
+                    Row(
+                        Modifier.bounceClick(0.92f, q.onClick).glassChip(Color.White.copy(alpha = 0.10f)).padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        smart.forEach { sp ->
-                            androidx.compose.foundation.layout.Row(
-                                Modifier.fillMaxWidth().bounceClick { onOpenList(sp.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.size(58.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Brush.linearGradient(smartGradient(sp.id)))) {
-                                    CollageArt(sp.songs.art(), Icons.Rounded.AutoAwesome, iconSize = 28.dp)
-                                }
-                                Spacer(Modifier.size(14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(sp.title, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(songCount(sp.songs.size), style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1)
-                                }
-                                Icon(Icons.Rounded.AutoAwesome, null, tint = c.tertiaryLabel, modifier = Modifier.size(18.dp))
-                            }
-                        }
+                        Icon(q.icon, null, tint = c.label, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.size(8.dp))
+                        Text(q.label, style = AppTheme.type.subhead.copy(fontWeight = FontWeight.SemiBold), color = c.label, maxLines = 1)
                     }
                 }
             }
         }
+        item(key = "filters") {
+            FilterChips(LibFilter.entries, filter, { it.label }, { filter = it }, Modifier.padding(bottom = 6.dp).appear(1))
+        }
 
-        if (loggedIn) {
-            item(key = "list") {
+        // Your collections: glass rows with a fanned stack of covers.
+        if (filter == LibFilter.All || filter == LibFilter.Collections || filter == LibFilter.Offline) {
+            val shownPins = pins.filter { filter != LibFilter.Offline || it.offline }
+            item(key = "pins") {
                 Column(Modifier.padding(top = 8.dp).appear(2)) {
-                    LibraryMenuRow(Icons.AutoMirrored.Rounded.QueueMusic, tr("Playlists", "Çalma Listeleri")) { onOpenLibrary(LibraryKind.Playlists.route) }
-                    LibraryMenuRow(Icons.Rounded.MicExternalOn, tr("Artists", "Sanatçılar")) { onOpenLibrary(LibraryKind.Artists.route) }
-                    LibraryMenuRow(Icons.Rounded.Album, tr("Albums", "Albümler"), showDivider = false) { onOpenLibrary(LibraryKind.Albums.route) }
+                    shownPins.forEach { pin -> PinRow(pin) }
                 }
             }
-        } else {
-            item {
-                Text(
-                    tr("Sign in with Google to see your YouTube Music playlists, albums, artists and liked songs.", "YouTube Music çalma listelerinizi, albümlerinizi, sanatçılarınızı ve beğenilen şarkılarınızı görmek için Google ile giriş yapın."),
-                    style = AppTheme.type.footnote,
-                    color = c.secondaryLabel,
-                    modifier = Modifier
-                        .clickable(onClick = nav.openAccount)
-                        .padding(horizontal = Gutter + 4.dp, vertical = 8.dp),
+        }
+
+        // Smart collections: a horizontal strip of tiles in different shapes.
+        if ((filter == LibFilter.All || filter == LibFilter.Smart) && smart.isNotEmpty()) {
+            item(key = "smart") {
+                Column(Modifier.appear(3)) {
+                    SectionHeader(tr("Smart collections", "Koleksi pintar"))
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = Gutter),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        itemsIndexed(smart) { i, sp -> SmartTile(i, sp.title, sp.songs.size, sp.songs.art(), smartGradient(sp.id)) { onOpenList(sp.id) } }
+                    }
+                }
+            }
+        }
+        if (filter == LibFilter.Smart && smart.isEmpty()) {
+            item(key = "smart-empty") {
+                EmptyState(
+                    Icons.Rounded.AutoAwesome,
+                    tr("Nothing here yet", "Belum ada apa-apa"),
+                    tr("Play a few songs and your smart collections fill themselves.", "Putar beberapa lagu, koleksi pintar akan terisi sendiri."),
                 )
             }
         }
 
-        if (recents.isEmpty()) {
+        if (!loggedIn) {
             item {
-                EmptyState(
-                    Icons.Rounded.LibraryMusic,
-                    tr("Nothing played yet", "Henüz bir şey çalınmadı"),
-                    tr("Songs you play and favorite will show up here.", "Çaldığınız ve favorilere eklediğiniz şarkılar burada görünecektir."),
+                Text(
+                    tr("Sign in with Google to see your playlists, albums, artists and liked songs.", "Masuk dengan Google untuk melihat playlist, album, artis, dan lagu yang kamu suka."),
+                    style = AppTheme.type.footnote,
+                    color = c.secondaryLabel,
+                    modifier = Modifier
+                        .clickable(onClick = nav.openAccount)
+                        .padding(horizontal = Gutter + 4.dp, vertical = 12.dp),
                 )
             }
-        } else {
-            item(key = "recent-shelf") {
-                Box(Modifier.appear(3)) {
-                    SongShelf(tr("Recently Played", "Son Çalınanlar"), recents.take(15), play, onHeaderClick = { onOpenList("recents") })
+        }
+
+        if (filter == LibFilter.All || filter == LibFilter.Collections) {
+            if (recents.isEmpty()) {
+                item {
+                    EmptyState(
+                        Icons.Rounded.LibraryMusic,
+                        tr("Nothing played yet", "Belum ada yang diputar"),
+                        tr("Songs you play and favorite will show up here.", "Lagu yang kamu putar dan favoritkan akan muncul di sini."),
+                    )
+                }
+            } else {
+                item(key = "recent-shelf") {
+                    Box(Modifier.appear(4)) {
+                        SongShelf(tr("Recently Played", "Terakhir diputar"), recents.take(15), play, onHeaderClick = { onOpenList("recents") })
+                    }
                 }
             }
+        }
+    }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = progress != null,
+        modifier = Modifier.align(Alignment.BottomCenter),
+        enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically { it } + androidx.compose.animation.fadeOut(),
+    ) {
+        val last = remember { mutableStateOf<com.aurova.music.playback.PlayerConnection.ImportProgress?>(null) }
+        progress?.let { last.value = it }
+        last.value?.let { ImportCard(it) { connection.dismissImportProgress() } }
+    }
+    }
+}
+
+private enum class LibFilter(private val en: String, private val id: String) {
+    All("All", "Semua"), Collections("Collections", "Koleksi"), Smart("Smart", "Pintar"), Offline("Offline", "Unduhan");
+    val label get() = tr(en, id)
+}
+
+private class QuickAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
+
+/** A collection row: a fanned stack of covers on a tinted glass card. */
+@Composable
+private fun PinRow(pin: PinCard) {
+    val c = AppTheme.colors
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        Modifier
+            .padding(horizontal = Gutter, vertical = 5.dp)
+            .fillMaxWidth()
+            .bounceClick(0.97f, pin.onClick)
+            .clip(shape)
+            .background(Brush.horizontalGradient(listOf(pin.gradient[0].copy(alpha = 0.26f), Color.White.copy(alpha = 0.05f))))
+            .border(0.5.dp, Color.White.copy(alpha = 0.14f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StackedCovers(pin.art, pin.icon, pin.gradient)
+        Spacer(Modifier.size(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(pin.title, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pin.subtitle, style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(22.dp))
+    }
+}
+
+@Composable
+private fun StackedCovers(art: List<String>, icon: ImageVector, gradient: List<Color>) {
+    val c = AppTheme.colors
+    Box(Modifier.width(80.dp).height(60.dp)) {
+        val shown = art.take(3)
+        if (shown.isEmpty()) {
+            Box(
+                Modifier.align(Alignment.CenterStart).size(60.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(gradient)),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+        } else {
+            for (i in shown.indices.reversed()) {
+                val sz = (60 - i * 9).dp
+                AsyncImage(
+                    shown[i], null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.align(Alignment.CenterStart).offset(x = (i * 10).dp).size(sz)
+                        .clip(RoundedCornerShape(14.dp)).background(c.elevated)
+                        .border(1.dp, c.background.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
+                )
+            }
+        }
+    }
+}
+
+/** A smart collection tile. The shape changes with the position (rounded, arch, wide). */
+@Composable
+private fun SmartTile(index: Int, title: String, count: Int, art: List<String>, gradient: List<Color>, onClick: () -> Unit) {
+    val shape = when (index % 3) {
+        0 -> RoundedCornerShape(38.dp)
+        1 -> RoundedCornerShape(topStart = 80.dp, topEnd = 80.dp, bottomStart = 26.dp, bottomEnd = 26.dp)
+        else -> RoundedCornerShape(topStart = 30.dp, topEnd = 66.dp, bottomStart = 66.dp, bottomEnd = 30.dp)
+    }
+    val h = when (index % 3) { 0 -> 190.dp; 1 -> 210.dp; else -> 170.dp }
+    Box(
+        Modifier.width(if (index % 3 == 2) 178.dp else 150.dp).height(h)
+            .bounceClick(0.95f, onClick).clip(shape).background(Brush.linearGradient(gradient)),
+    ) {
+        if (art.isNotEmpty()) {
+            AsyncImage(art.first(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 0.30f })
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))))
+        Icon(
+            Icons.Rounded.AutoAwesome, null, tint = Color.White.copy(alpha = 0.9f),
+            modifier = Modifier.align(if (index % 3 == 1) Alignment.TopCenter else Alignment.TopStart).padding(top = if (index % 3 == 1) 30.dp else 16.dp, start = if (index % 3 == 1) 0.dp else 18.dp).size(24.dp),
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 18.dp)) {
+            Text(title, style = AppTheme.type.subhead.copy(fontWeight = FontWeight.Bold, lineHeight = 17.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(songCount(count), style = AppTheme.type.caption, color = Color.White.copy(alpha = 0.8f), maxLines = 1)
+        }
+    }
+}
+
+/** Bottom card while a playlist import runs: determinate bar, counts, then a summary. */
+@Composable
+private fun ImportCard(p: com.aurova.music.playback.PlayerConnection.ImportProgress, onClose: () -> Unit) {
+    val c = AppTheme.colors
+    val shape = RoundedCornerShape(28.dp)
+    val frac by androidx.compose.animation.core.animateFloatAsState(
+        when {
+            p.stage >= 2 -> 1f
+            p.total > 0 -> p.done.toFloat() / p.total
+            else -> 0f
+        },
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 200f), label = "importBar",
+    )
+    androidx.compose.runtime.LaunchedEffect(p.stage) {
+        if (p.stage == 3) { kotlinx.coroutines.delay(9000); onClose() }
+    }
+    val title = when (p.stage) {
+        0 -> tr("Reading link\u2026", "Membaca tautan\u2026")
+        1 -> trd("Matching ${p.done}/${p.total}", "Mencocokkan ${p.done}/${p.total}")
+        2 -> tr("Saving playlist\u2026", "Menyimpan playlist\u2026")
+        3 -> tr("Done", "Selesai")
+        else -> tr("Import failed", "Impor gagal")
+    }
+    Column(
+        Modifier
+            .padding(horizontal = Gutter)
+            .padding(bottom = LocalBottomInset.current + 6.dp)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.elevated)
+            .border(0.6.dp, Color.White.copy(alpha = 0.16f), shape)
+            .padding(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = AppTheme.type.headline, color = c.label, maxLines = 1)
+                if (p.name.isNotBlank()) Text(p.name, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (p.stage >= 3) Box(Modifier.size(32.dp).bounceClick(0.85f, onClose), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Cancel, null, tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.12f))) {
+            Box(
+                Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).fillMaxSize().clip(RoundedCornerShape(50))
+                    .background(Brush.horizontalGradient(if (p.stage == 4) listOf(PinRed[0], PinRed[1]) else listOf(Color(0xFFFFB020), Color(0xFFFF5E62)))),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        val detail = when (p.stage) {
+            1 -> if (p.current.isBlank()) "" else p.current
+            2 -> trd("${p.found} songs found", "${p.found} lagu ditemukan")
+            3 -> trd("${p.found} of ${p.total} songs added to your new playlist", "${p.found} dari ${p.total} lagu masuk ke playlist barumu")
+            4 -> p.message
+            else -> p.message
+        }
+        if (detail.isNotBlank()) Text(detail, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (p.stage in 1..3) {
+            Text(
+                trd("Found ${p.found} \u00B7 Not found ${p.missing}", "Ketemu ${p.found} \u00B7 Tidak ketemu ${p.missing}"),
+                style = AppTheme.type.caption, color = c.tertiaryLabel, modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -382,6 +575,7 @@ private class PinCard(
     val art: List<String>,
     val icon: ImageVector,
     val gradient: List<Color>,
+    val offline: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -760,7 +954,7 @@ fun LibraryGridScreen(onBack: () -> Unit, viewModel: LibraryGridViewModel = hilt
     fun newPlaylist() = overlay.prompt(
         PromptSpec(
             title = tr("New Playlist", "Yeni Çalma Listesi"),
-            message = tr("It’s created in your YouTube Music library.", "YouTube Music kitaplığınızda oluşturulur."),
+            message = tr("It’s created in your library.", "Dibuat di pustaka kamu."),
             placeholder = tr("Playlist Name", "Çalma Listesi Adı"),
             confirm = tr("Create", "Oluştur"),
             onConfirm = { name ->
@@ -801,7 +995,7 @@ fun LibraryGridScreen(onBack: () -> Unit, viewModel: LibraryGridViewModel = hilt
                     action = tr("Try Again", "Tekrar Dene") to viewModel::load)
             }
             kind == LibraryKind.Albums -> {
-                if (shown.isEmpty()) item { EmptyState(Icons.Rounded.Album, tr("No albums", "Albüm yok"), tr("Albums you add on YouTube Music show up here.", "YouTube Music'te eklediğiniz albümler burada görünür.")) }
+                if (shown.isEmpty()) item { EmptyState(Icons.Rounded.Album, tr("No albums", "Albüm yok"), tr("Albums you add show up here.", "Album yang kamu tambahkan muncul di sini.")) }
                 itemsIndexed(shown.chunked(across), key = { i, _ -> "row-$i" }) { row, pair ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = Gutter).padding(top = 10.dp, bottom = 8.dp).appear(row),
@@ -923,4 +1117,4 @@ enum class LibraryFilter {
 
 /** "1 song", "12 songs". */
 @Composable
-private fun songCount(n: Int) = if (n == 1) tr("1 song", "1 şarkı") else tr("$n songs", "$n şarkı")
+private fun songCount(n: Int) = if (n == 1) tr("1 song", "1 lagu") else trd("$n songs", "$n lagu")

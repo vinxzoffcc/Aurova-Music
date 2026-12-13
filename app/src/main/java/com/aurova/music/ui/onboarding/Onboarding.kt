@@ -92,8 +92,8 @@ fun OnboardingFlow(onDone: () -> Unit) {
                 }
                 val (title, body) = when (page) {
                     0 -> tr("Welcome to Aurova", "Aurova'ya Hoş Geldiniz") to
-                        tr("Your YouTube Music, with the look and feel of Apple Music. Sign in from your profile for your library and the best audio quality.",
-                           "YouTube Music'iniz, Apple Music'in görünümü ve hissiyle. Kitaplığınız ve en iyi ses kalitesi için profilinizden giriş yapın.")
+                        tr("Your music, in liquid glass. Sign in from your profile for your library and the best audio quality.",
+                           "Aurova'iniz, Apple Music'in görünümü ve hissiyle. Kitaplığınız ve en iyi ses kalitesi için profilinizden giriş yapın.")
                     1 -> tr("Slide the bottom pill", "Alttaki çubuğu kaydırın") to
                         tr("Slide the bar at the bottom left or right to skip songs. Tap it to open the full player.",
                            "Alttaki çubuğu sola veya sağa kaydırarak şarkı geçin. Dokunarak tam oynatıcıyı açın.")

@@ -17,6 +17,8 @@ data class ChatMessage(
     val replyName: String? = null, val replyText: String? = null,
     /** Room invite card: room code and its name. */
     val roomCode: String? = null, val roomName: String? = null,
+    /** Key of the message that this one answers (lets the quote jump to the original). */
+    val replyKey: String? = null,
 )
 
 /**
@@ -28,10 +30,49 @@ object ChatRepo {
 
     private fun room(r: String) = r.filter { it.isLetterOrDigit() || it == '_' }.take(24)
 
-    /** Same id on every install of the same Google account; falls back to the per-install id. */
-    fun userId(c: Context, handle: String?): String {
-        val h = handle?.lowercase()?.filter { it.isLetterOrDigit() }?.take(24)
-        return if (!h.isNullOrBlank()) "g_$h" else installId(c)
+    /** Stable id of the chat identity: "u_username" once a username is claimed, else the per-install id. */
+    @Suppress("UNUSED_PARAMETER")
+    fun userId(c: Context, handle: String?): String = ProfileStore.uid(c) ?: installId(c)
+
+    // ------------------------------------------------------------ usernames (claimed under users/_names)
+
+    private fun nameKey(canon: String) = canon.filter { it.isLetterOrDigit() || it == '_' }.take(24)
+
+    /** Valid username: 3-16 of a-z 0-9 . _ (dots allowed, but at least 3 other characters). */
+    fun validUsername(v: String) = v.length in 3..16 && v.all { it in 'a'..'z' || it in '0'..'9' || it == '.' || it == '_' } &&
+        ProfileStore.canon(v).length >= 3
+
+    /** null = free, otherwise the install id that owns it. */
+    private fun nameOwner(canon: String): String? {
+        val body = request("$DB/users/_names/${nameKey(canon)}.json", "GET", null).trim()
+        return if (body == "null" || body.isBlank()) null else body.trim('"')
+    }
+
+    /** True when [username] is free or already ours. */
+    suspend fun usernameAvailable(c: Context, username: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching { val o = nameOwner(ProfileStore.canon(username)); o == null || o == installId(c) }
+    }
+
+    /** Claims [username] for this install. True = it is ours now; false = somebody else has it. */
+    suspend fun claimUsername(c: Context, username: String): Result<Boolean> = withContext(Dispatchers.IO) {
+        runCatching {
+            val canon = ProfileStore.canon(username)
+            val me = installId(c)
+            val owner = nameOwner(canon)
+            if (owner != null && owner != me) false else {
+                if (owner == null) request("$DB/users/_names/${nameKey(canon)}.json", "PUT", "\"$me\"")
+                true
+            }
+        }
+    }
+
+    /** Frees a username this install owns. */
+    suspend fun releaseUsername(c: Context, username: String): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val canon = ProfileStore.canon(username)
+            if (nameOwner(canon) == installId(c)) request("$DB/users/_names/${nameKey(canon)}.json", "DELETE", null)
+            Unit
+        }
     }
 
     /** Random id per install; tells "my" messages apart from others'. */
@@ -54,6 +95,7 @@ object ChatRepo {
                         m.optString("sa").ifBlank { null }, m.optString("sc").ifBlank { null },
                         m.optString("rn").ifBlank { null }, m.optString("rt").ifBlank { null },
                         m.optString("rc").ifBlank { null }, m.optString("rm").ifBlank { null },
+                        m.optString("rk").ifBlank { null },
                     )
                 }.sortedBy { it.key }.toList()
             }
@@ -64,6 +106,7 @@ object ChatRepo {
         roomId: String, uid: String, name: String, photo: String?, text: String,
         song: com.enes.innertube.models.SongItem? = null,
         replyName: String? = null, replyText: String? = null, roomCode: String? = null, roomName: String? = null,
+        replyKey: String? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", text.take(500))
@@ -72,6 +115,7 @@ object ChatRepo {
             if (song != null) j.put("sid", song.id).put("st", song.title.take(80)).put("sa", song.artists.take(80))
                 .put("sc", song.thumbnailUrl ?: "")
             if (!replyName.isNullOrBlank()) j.put("rn", replyName.take(32)).put("rt", (replyText ?: "").take(120))
+            if (!replyKey.isNullOrBlank()) j.put("rk", replyKey.take(40))
             if (!roomCode.isNullOrBlank()) j.put("rc", roomCode).put("rm", (roomName ?: "").take(40))
             request("$DB/chat/${room(roomId)}.json", "POST", j.toString())
             Unit

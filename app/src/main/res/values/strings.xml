@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Aurova</string>
+    <string name="island_access_desc" translatable="false">Dipakai hanya untuk menampilkan Dynamic Island di atas aplikasi lain. Aurova tidak membaca layar atau data apa pun.</string>
     <string name="downloads_channel">Downloads</string>
     <string name="widget_description">Now playing, with play, skip and favorite</string>
     <string name="lyrics_widget_description">The lyrics of the song playing, line by line as they are sung</string>
@@ -14,7 +15,7 @@
     <!-- Account / Settings -->
     <string name="settings_title">Account</string>
     <string name="settings_language">Language</string>
-    <string name="settings_language_desc">App interface and YouTube Music content language.</string>
+    <string name="settings_language_desc">App interface and content language.</string>
     <string name="settings_language_system">System Default</string>
     <string name="settings_language_tr">Türkçe</string>
     <string name="settings_language_en">English</string>

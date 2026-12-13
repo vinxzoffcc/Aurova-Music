@@ -507,10 +507,10 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
         navController = controller,
         startDestination = ROOT,
         modifier = Modifier.fillMaxSize(),
-        enterTransition = { slideInHorizontally(tween(400, easing = PushEasing)) { it } },
-        exitTransition = { slideOutHorizontally(tween(400, easing = PushEasing)) { -it / 4 } + fadeOut(tween(400), targetAlpha = 0.5f) },
-        popEnterTransition = { slideInHorizontally(tween(400, easing = PushEasing)) { -it / 4 } + fadeIn(tween(400), initialAlpha = 0.5f) },
-        popExitTransition = { slideOutHorizontally(tween(400, easing = PushEasing)) { it } },
+        enterTransition = { slideInHorizontally(tween(420, easing = PushEasing)) { it } },
+        exitTransition = { slideOutHorizontally(tween(420, easing = PushEasing)) { -(it * 3) / 10 } + fadeOut(tween(420), targetAlpha = 0.55f) },
+        popEnterTransition = { slideInHorizontally(tween(420, easing = PushEasing)) { -(it * 3) / 10 } + fadeIn(tween(420), initialAlpha = 0.55f) },
+        popExitTransition = { slideOutHorizontally(tween(420, easing = PushEasing)) { it } },
     ) {
         composable(ROOT) {
           Page {

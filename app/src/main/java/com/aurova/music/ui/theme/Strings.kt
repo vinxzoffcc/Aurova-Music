@@ -26,6 +26,7 @@ object AppLanguage {
 
     val isTurkish: Boolean get() = effective.equals("tr", ignoreCase = true)
     val isEnglish: Boolean get() = effective.equals("en", ignoreCase = true)
+    val isIndonesian: Boolean get() = effective.equals("id", ignoreCase = true)
 }
 
 /**
@@ -39,3 +40,6 @@ fun tr(enText: String, trText: String): String = when {
     AppLanguage.isEnglish -> enText
     else -> AppLanguage.translations[enText] ?: enText
 }
+
+/** For lines with numbers or names already filled in (they can't be looked up as keys): Indonesian when the app is Indonesian, else English. */
+fun trd(enText: String, idText: String): String = if (AppLanguage.isIndonesian) idText else enText

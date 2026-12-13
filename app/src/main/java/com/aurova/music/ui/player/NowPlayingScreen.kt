@@ -435,6 +435,7 @@ fun NowPlayingScreen(
                                     Scrubber(
                                         positionMs, durationMs, onSeek = connection::seekTo,
                                         badge = if (current.id in premiumIds) "256 kbps" else null,
+                                        playing = isPlaying,
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Transport(
@@ -608,6 +609,7 @@ fun NowPlayingScreen(
                 Scrubber(
                     positionMs, durationMs, onSeek = connection::seekTo,
                     badge = if (current.id in premiumIds) "256 kbps" else null,
+                    playing = isPlaying,
                 )
                 Spacer(Modifier.height(18.dp))
                 Transport(
@@ -618,6 +620,8 @@ fun NowPlayingScreen(
                 )
                 Spacer(Modifier.height(22.dp))
                 VolumeRow()
+                Spacer(Modifier.height(14.dp))
+                QuickChips(connection, onCollapse)
                 }
                 }
                 Spacer(Modifier.height(20.dp))
@@ -1064,7 +1068,7 @@ private fun CircleButton(icon: ImageVector, description: String, modifier: Modif
 }
 
 @Composable
-private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, badge: String? = null) {
+private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, badge: String? = null, playing: Boolean = true) {
     var preview by remember { mutableStateOf<Long?>(null) }
     val duration = durationMs.coerceAtLeast(1L)
     val shown = (preview ?: positionMs).coerceIn(0L, duration)
@@ -1076,6 +1080,7 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
             onSeek((it * duration).toLong())
             preview = null
         },
+        playing = playing,
     )
     Spacer(Modifier.height(4.dp))
     val timeStyle = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
@@ -1113,6 +1118,7 @@ private fun PillSlider(
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    playing: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(value) }
@@ -1153,19 +1159,34 @@ private fun PillSlider(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(trackHeight)
-                .clip(CircleShape)
-                .background(tint.copy(alpha = 0.24f)),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(shown.coerceIn(0f, 1f))
-                    .background(if (dragging) Color.White else tint.copy(alpha = 0.92f)),
+        // Wavy progress: the played part ripples while music plays, and flattens when paused or dragged.
+        val wave = rememberInfiniteTransition(label = "wave")
+        val phase by wave.animateFloat(
+            0f, (2 * PI).toFloat(), infiniteRepeatable(tween(1500, easing = LinearEasing)), label = "phase",
+        )
+        val amp by animateDpAsState(if (playing && !dragging) 4.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = 200f), label = "amp")
+        Canvas(Modifier.fillMaxWidth().height(28.dp)) {
+            val w = size.width
+            val cy = size.height / 2f
+            val stroke = trackHeight.toPx().coerceAtLeast(4.dp.toPx()) * 0.62f
+            val a = amp.toPx()
+            val px = w * shown.coerceIn(0f, 1f)
+            drawLine(tint.copy(alpha = 0.26f), Offset(px, cy), Offset(w, cy), strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            val len = 20.dp.toPx()
+            val path = androidx.compose.ui.graphics.Path()
+            var x = 0f
+            path.moveTo(0f, cy)
+            while (x <= px) {
+                val k = (x / 16.dp.toPx()).coerceIn(0f, 1f)   // wave grows in from the left edge
+                path.lineTo(x, cy + a * k * sin(2 * PI.toFloat() * x / len - phase))
+                x += 3f
+            }
+            path.lineTo(px, cy)
+            drawPath(
+                path, if (dragging) Color.White else tint.copy(alpha = 0.95f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
             )
+            drawCircle(Color.White, radius = (if (dragging) 9.dp else 6.dp).toPx(), center = Offset(px, cy))
         }
     }
 }

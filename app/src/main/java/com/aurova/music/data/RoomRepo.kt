@@ -1,5 +1,6 @@
 package com.aurova.music.data
 
+import android.content.Context
 import com.enes.innertube.models.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,6 +21,12 @@ data class RoomSnapshot(
     val requests: List<RoomRequest>, val kicked: Set<String>,
 )
 data class ActiveRoom(val code: String, val name: String, val hostName: String, val title: String, val artist: String, val cover: String?, val listeners: Int)
+
+/** A room I made or joined, with how it is doing right now. [live] is null while that is still being loaded. */
+data class MyRoom(
+    val code: String, val name: String, val host: Boolean, val hostName: String = "", val live: Int? = null,
+    val title: String = "", val artist: String = "", val cover: String? = null,
+)
 
 /** Listen-together rooms kept in the same Firebase database, under chat/_meta (so the existing rules cover them). */
 object RoomRepo {
@@ -112,8 +119,70 @@ object RoomRepo {
         if (body == "null" || body.isBlank()) return@io emptyList()
         val o = JSONObject(body)
         val now = System.currentTimeMillis()
-        o.keys().asSequence().filter { now - o.getJSONObject(it).optLong("ts") < 120_000 }.map { k ->
+        o.keys().asSequence().filter { o.getJSONObject(it).let { e -> now - e.optLong("ts") < 300_000 && e.optInt("l", 1) > 0 } }.map { k ->
             o.getJSONObject(k).let { ActiveRoom(k, it.optString("n"), it.optString("hn"), it.optString("t"), it.optString("a"), it.optString("c").ifBlank { null }, it.optInt("l", 1)) }
         }.sortedByDescending { it.listeners }.toList()
+    }
+
+    // ------------------------------------------------------------ "Ruang saya": rooms stay until deleted
+
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("myrooms", Context.MODE_PRIVATE)
+
+    /** Rooms remembered on this phone (name and role only; the live state comes from [myRooms]). */
+    fun localMine(c: Context): List<MyRoom> = runCatching {
+        val a = org.json.JSONArray(prefs(c).getString("list", "[]"))
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { MyRoom(it.optString("c"), it.optString("n"), it.optBoolean("h")) } }
+    }.getOrDefault(emptyList())
+
+    private fun writeLocal(c: Context, list: List<MyRoom>) {
+        val a = org.json.JSONArray()
+        list.forEach { a.put(JSONObject().put("c", it.code).put("n", it.name).put("h", it.host)) }
+        prefs(c).edit().putString("list", a.toString()).apply()
+    }
+
+    /** Remember a room I created or joined (phone + online under my id, so it survives reinstalling). */
+    suspend fun remember(c: Context, uid: String, code: String, name: String, host: Boolean) = io {
+        val list = localMine(c).filter { it.code != code } + MyRoom(code, name, host)
+        writeLocal(c, list.takeLast(30))
+        runCatching {
+            ChatRepo.request("$B/mine/${key(uid)}/${key(code)}.json", "PUT", JSONObject().put("n", name.take(40)).put("h", host).put("ts", SV).toString())
+        }
+        Unit
+    }
+
+    /** Take a room off my list (leaving it for good, being removed, or after it was deleted). */
+    suspend fun forget(c: Context, uid: String, code: String) = io {
+        writeLocal(c, localMine(c).filter { it.code != code })
+        runCatching { ChatRepo.request("$B/mine/${key(uid)}/${key(code)}.json", "DELETE", null) }
+        Unit
+    }
+
+    /** My whole list with live state. A room that no longer exists is dropped; a network failure keeps it as it was. */
+    suspend fun myRooms(c: Context, uid: String): Result<List<MyRoom>> = io {
+        val remote = runCatching {
+            val body = ChatRepo.request("$B/mine/${key(uid)}.json", "GET", null)
+            if (body == "null" || body.isBlank()) emptyList() else {
+                val o = JSONObject(body)
+                o.keys().asSequence().map { k -> o.getJSONObject(k).let { MyRoom(k, it.optString("n"), it.optBoolean("h")) } }.toList()
+            }
+        }.getOrDefault(emptyList())
+        val all = (localMine(c) + remote).distinctBy { it.code }
+        val now = System.currentTimeMillis()
+        val out = ArrayList<MyRoom>()
+        for (r in all) {
+            val body = runCatching { ChatRepo.request("$B/rooms/${key(r.code)}.json", "GET", null) }.getOrNull()
+            if (body == null) { out.add(r); continue }
+            if (body == "null" || body.isBlank()) { forget(c, uid, r.code); continue }       // really deleted
+            val o = JSONObject(body)
+            val meta = o.optJSONObject("meta")
+            if (meta == null) { forget(c, uid, r.code); continue }
+            val live = o.optJSONObject("members")?.let { ms -> ms.keys().asSequence().count { now - ms.getJSONObject(it).optLong("ts") < 90_000 } } ?: 0
+            val st = o.optJSONObject("state")
+            out.add(MyRoom(r.code, meta.optString("name").ifBlank { r.name }, meta.optString("host") == uid, meta.optString("hn"), live,
+                st?.optString("t").orEmpty(), st?.optString("a").orEmpty(), st?.optString("c")?.ifBlank { null }))
+        }
+        // Keep the phone copy in step (also picks up rooms found online after a reinstall).
+        writeLocal(c, out.map { MyRoom(it.code, it.name, it.host) }.takeLast(30))
+        out.sortedWith(compareByDescending<MyRoom> { (it.live ?: 0) > 0 }.thenByDescending { it.host })
     }
 }

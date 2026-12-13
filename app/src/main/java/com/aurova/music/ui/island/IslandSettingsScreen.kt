@@ -282,23 +282,28 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
 private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int, open: (String) -> Unit) {
     val c = AppTheme.colors
     val style = IslandPrefs.style(ctx); val preset = IslandPrefs.preset(ctx)
-    fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     fun pickStyle(s: Int) { IslandPrefs.putInt(ctx, "style", s); IslandPrefs.putInt(ctx, "preset", -1) }
 
     Text(tr("Tap the capsule to open the card.", "Ketuk kapsul untuk membuka kartu."), style = AppTheme.type.subhead, color = c.secondaryLabel,
         modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))
     Card {
-        SwitchRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Music shows on top of other apps", "Lagu tampil di atas aplikasi lain"), IslandPrefs.enabled(ctx)) {
+        SwitchRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Music shows on top of every app", "Lagu tampil di atas semua aplikasi"), IslandPrefs.enabled(ctx)) {
             IslandPrefs.setEnabled(ctx, it); if (it && !IslandPrefs.hasPermission(ctx)) askPermission()
         }
         Row(Modifier.fillMaxWidth().bounceClick(0.98f) { askPermission() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBox(Icons.Rounded.Shield); Spacer(Modifier.width(14.dp))
-            Text(tr("Android permission", "Izin Android"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-            Text(if (granted) tr("Granted", "Diberikan") else tr("Grant", "Beri izin"), style = AppTheme.type.body, color = c.secondaryLabel)
+            Text(tr("Accessibility service", "Layanan Aksesibilitas"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+            Text(if (granted) tr("On", "Aktif") else tr("Turn on", "Aktifkan"), style = AppTheme.type.body, color = c.secondaryLabel)
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
         }
     }
 
+    if (!granted) Text(
+        tr("To show the island: Settings > Accessibility > Installed apps > Aurova Island > turn it on. It only draws the island, it never reads your screen.",
+            "Biar island tampil: Pengaturan > Aksesibilitas > Aplikasi terpasang > Aurova Island > aktifkan. Cuma buat menggambar island, layar lu nggak dibaca."),
+        style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp),
+    )
     Header(tr("Style", "Gaya"))
     Card {
         Column(Modifier.padding(16.dp)) {

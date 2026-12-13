@@ -13,7 +13,25 @@ object ProfileStore {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("profile", Context.MODE_PRIVATE)
 
     fun name(c: Context, account: AccountInfo?): String =
-        p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: account?.name ?: "Aurova"
+        p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: claimedUsername(c) ?: account?.name ?: "Aurova"
+
+    /** Canonical form of a username: lowercase letters, digits and "_" only (dots are display-only). */
+    fun canon(v: String) = v.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
+
+    /** The username this install has claimed online, or null while the chat sign-up has not been done. */
+    fun claimed(c: Context): String? = p(c).getString("claimed", null)?.takeIf { it.isNotBlank() }
+    fun claimedUsername(c: Context): String? = if (claimed(c) == null) null else p(c).getString("username", null)?.takeIf { it.isNotBlank() }
+
+    /** Stable chat id, fixed at the first claim ("u_" + name), so renaming later never changes it. */
+    fun uid(c: Context): String? = p(c).getString("uid", null)?.takeIf { it.isNotBlank() }
+
+    fun setClaim(c: Context, username: String) {
+        val e = p(c).edit()
+        val canon = canon(username)
+        e.putString("claimed", canon).putString("username", username.lowercase().take(24))
+        if (uid(c) == null) e.putString("uid", "u_$canon")
+        e.apply()
+    }
 
     fun username(c: Context, account: AccountInfo?, uid: String): String =
         p(c).getString("username", null)?.takeIf { it.isNotBlank() }

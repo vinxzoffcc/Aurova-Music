@@ -185,8 +185,8 @@ fun CrashReportSheet() {
             Spacer(Modifier.height(8.dp))
             Text(
                 tr(
-                    "Sorry about that. Send a report so it can be fixed? It opens a GitHub issue you can read and edit first. No account details are included.",
-                    "Bunun için üzgünüz. Düzeltilebilmesi için rapor gönderilsin mi? Önce okuyup düzenleyebileceğiniz bir GitHub sayfası açılır. Hesap bilgileri eklenmez.",
+                    "Sorry about that. Send a report so it can be fixed? It opens your mail app so you can read and edit it first. No account details are included.",
+                    "Bunun için üzgünüz. Düzeltilebilmesi için rapor gönderilsin mi? Önce okuyup düzenleyebileceğiniz bir e-posta sayfası açılır. Hesap bilgileri eklenmez.",
                 ),
                 style = AppTheme.type.subhead, color = c.secondaryLabel,
             )

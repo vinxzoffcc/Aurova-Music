@@ -829,7 +829,7 @@ private fun PageActions(page: BrowsePage, backdrop: GlassBackdrop, tint: Color, 
                     overlay.prompt(
                         PromptSpec(
                             title = "Delete “${page.title}”?",
-                            message = tr("Type DELETE to confirm. This removes it from your YouTube Music account.", "Onaylamak için DELETE yazın. Bu, listeyi YouTube Music hesabınızdan kaldırır."),
+                            message = tr("Type DELETE to confirm. This removes it from your account.", "Onaylamak için DELETE yazın. Bu, listeyi Aurova hesabınızdan kaldırır."),
                             placeholder = "DELETE",
                             confirm = tr("Delete", "Sil"),
                             destructive = true,

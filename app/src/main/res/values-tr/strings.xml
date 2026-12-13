@@ -14,7 +14,7 @@
     <!-- Account / Settings -->
     <string name="settings_title">Hesap</string>
     <string name="settings_language">Dil</string>
-    <string name="settings_language_desc">Uygulama arayüzü ve YouTube Music içerik dili.</string>
+    <string name="settings_language_desc">Uygulama arayüzü ve Aurova içerik dili.</string>
     <string name="settings_language_system">Sistem Varsayılanı</string>
     <string name="settings_language_tr">Türkçe</string>
     <string name="settings_language_en">English</string>

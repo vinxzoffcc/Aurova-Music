@@ -2,7 +2,6 @@ package com.aurova.music.island
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.provider.Settings
 
 /** Dynamic Island settings, stored on the device. */
 object IslandPrefs {
@@ -52,7 +51,11 @@ object IslandPrefs {
     fun setSize(c: Context, idx: Int) { putInt(c, "width", SIZES[idx].first); putInt(c, "height", SIZES[idx].second) }
     fun sizeIndex(c: Context) = SIZES.indexOfFirst { it.first == width(c) && it.second == height(c) }
     fun reset(c: Context) = prefs(c).edit().clear().apply()
-    fun hasPermission(c: Context) = Settings.canDrawOverlays(c)
+    /** True while the Island accessibility service is switched on (it hosts the island window). */
+    @Suppress("UNUSED_PARAMETER")
+    fun hasPermission(c: Context) = IslandAccessService.instance != null
+    /** Briefly expand the island when a new song starts. */
+    fun peek(c: Context) = b(c, "peek", true)
 
     /** Background and text colours (ARGB) for a style; [avg] is the cover's average colour. */
     fun palette(style: Int, dark: Boolean, avg: Int): Pair<Int, Int> {
