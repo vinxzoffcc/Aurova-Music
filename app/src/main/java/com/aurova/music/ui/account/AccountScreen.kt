@@ -877,8 +877,9 @@ private fun WideButton(label: String, destructive: Boolean = false, onClick: () 
 }
 
 /**
- * Google sign-in inside a WebView. Once the flow lands back on music.youtube.com
- * with a session cookie, the cookie is handed to AuthStore and we close.
+ * Google sign-in inside a WebView.
+ * Opens the account chooser first, then as soon as a YouTube session cookie exists
+ * we save it and close — so the user never stays stuck on the music.youtube.com website.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -909,7 +910,7 @@ fun LoginScreen(onDone: () -> Unit) {
             Modifier.fillMaxWidth().statusBarsPadding(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BackRow(tr("Cancel", "İptal"), onDone)
+            BackRow(tr("Cancel", "Batal"), onDone)
             Spacer(Modifier.weight(1f))
             if (loading) {
                 CircularProgressIndicator(
@@ -929,22 +930,59 @@ fun LoginScreen(onDone: () -> Unit) {
                     settings.domStorageEnabled = true
                     // Google refuses sign-in from user agents marked as a WebView ("; wv").
                     settings.userAgentString = settings.userAgentString.replace("; wv", "")
+
+                    fun tryFinish(fromUrl: String?) {
+                        if (finished) return
+                        // Session cookies are set on .youtube.com — check both hosts.
+                        val cookie = listOf(
+                            cookies.getCookie("https://music.youtube.com"),
+                            cookies.getCookie("https://www.youtube.com"),
+                            cookies.getCookie("https://youtube.com"),
+                        ).firstOrNull { it != null && "SAPISID" in it } ?: return
+                        // Only finish once Google has redirected toward YouTube / YTM,
+                        // so we don't close while the user is still picking an account.
+                        val u = fromUrl.orEmpty()
+                        val onYoutube = u.contains("youtube.com") || u.contains("music.youtube.com")
+                        if (!onYoutube) return
+                        finished = true
+                        cookies.flush()
+                        // Prefer the music.youtube.com cookie string when present.
+                        val best = cookies.getCookie("https://music.youtube.com")
+                            ?.takeIf { "SAPISID" in it } ?: cookie
+                        if (connection.auth.login(best)) {
+                            Toast.makeText(context, tr("Signed in", "Sudah masuk"), Toast.LENGTH_SHORT).show()
+                        }
+                        onDone()
+                    }
+
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                             loading = true
+                            tryFinish(url)
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
                             loading = false
-                            if (finished || url == null || !url.startsWith("https://music.youtube.com")) return
-                            val cookie = cookies.getCookie("https://music.youtube.com") ?: return
-                            if ("SAPISID" !in cookie) return
-                            finished = true
-                            cookies.flush()
-                            if (connection.auth.login(cookie)) {
-                                Toast.makeText(context, tr("Signed in", "Giriş yapıldı"), Toast.LENGTH_SHORT).show()
-                            }
-                            onDone()
+                            tryFinish(url)
+                        }
+
+                        @Deprecated("Deprecated in Java")
+                        override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean {
+                            tryFinish(url)
+                            return false
+                        }
+
+                        override fun shouldOverrideUrlLoading(
+                            view: WebView,
+                            request: android.webkit.WebResourceRequest,
+                        ): Boolean {
+                            tryFinish(request.url?.toString())
+                            return false
+                        }
+
+                        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                            super.doUpdateVisitedHistory(view, url, isReload)
+                            tryFinish(url)
                         }
                     }
                     loadUrl(LOGIN_URL)
@@ -955,9 +993,14 @@ fun LoginScreen(onDone: () -> Unit) {
     }
 }
 
+/** Account chooser first (Pilih akun), then continue into YouTube Music. */
 private const val LOGIN_URL =
-    "https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=" +
-        "https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F"
+    "https://accounts.google.com/AccountChooser" +
+        "?service=youtube" +
+        "&continue=" +
+        "https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue" +
+        "%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F" +
+        "&hl=id"
 
 /** Names of the lyrics translation languages, in Turkish. */
 private val TRANSLATE_LANG_TR = mapOf(
