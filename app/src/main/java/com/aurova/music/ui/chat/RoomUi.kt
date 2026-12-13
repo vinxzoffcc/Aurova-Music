@@ -164,11 +164,16 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun ActiveRoomsList(rooms: List<ActiveRoom>, onJoin: (String) -> Unit) {
+fun ActiveRoomsList(rooms: List<ActiveRoom>, loading: Boolean = false, onJoin: (String) -> Unit) {
     val c = AppTheme.colors
     Column(Modifier.padding(horizontal = Gutter)) {
-        Text(tr("Active rooms", "Ruang aktif"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(bottom = 8.dp, top = 6.dp))
-        if (rooms.isEmpty()) Text(tr("No active rooms right now. Open one!", "Belum ada ruang aktif. Buka satu yuk!"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
+        Row(Modifier.padding(bottom = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (rooms.isNotEmpty()) androidx.compose.ui.graphics.Color(0xFF30D158) else c.tertiaryLabel))
+            Spacer(Modifier.size(8.dp))
+            Text(tr("Active rooms", "Ruang aktif") + if (rooms.isNotEmpty()) " · ${rooms.size}" else "", style = AppTheme.type.subhead, color = c.secondaryLabel)
+        }
+        if (loading) Text(tr("Looking for active rooms…", "Mencari ruang aktif…"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
+        else if (rooms.isEmpty()) Text(tr("No active rooms right now. Open one!", "Belum ada ruang aktif. Buka satu yuk!"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
         rooms.forEach { r ->
             Row(Modifier.fillMaxWidth().bounceClick(0.97f) { onJoin(r.code) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(62.dp).clip(RoundedCornerShape(16.dp)).background(c.fill)) {

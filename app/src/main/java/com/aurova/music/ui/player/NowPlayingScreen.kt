@@ -244,6 +244,12 @@ fun NowPlayingScreen(
     val shareLyrics: (List<String>, Long?) -> Unit = { lines, startMs ->
         shareScope.launch { runCatching { LyricsShare.share(shareContext, current, lines, startMs) } }
     }
+    val hostView = androidx.compose.ui.platform.LocalView.current
+    val keepOn = remember { com.aurova.music.data.ExtraPrefs.keepScreenOn(shareContext) }
+    androidx.compose.runtime.DisposableEffect(keepOn, isPlaying, shown) {
+        hostView.keepScreenOn = keepOn && isPlaying && shown
+        onDispose { hostView.keepScreenOn = false }
+    }
     val palette = rememberArtworkPalette(current.thumbnailUrl)
     val topColor = palette.top
 

@@ -101,6 +101,9 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     var snap by remember { mutableStateOf<com.aurova.music.data.RoomSnapshot?>(null) }
     var active by remember { mutableStateOf<List<com.aurova.music.data.ActiveRoom>>(emptyList()) }
     var mine by remember { mutableStateOf<List<com.aurova.music.data.MyRoom>>(emptyList()) }
+    // Opening a chat or room shows a short connecting animation instead of jumping straight in.
+    var connecting by remember { mutableStateOf(false) }
+    var activeLoaded by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     var showReq by remember { mutableStateOf(false) }
     var showKick by remember { mutableStateOf(false) }
@@ -109,6 +112,9 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     val isRoom = room?.startsWith("r_") == true
     val isHost = snap?.meta?.host == uid
 
+    LaunchedEffect(room) {
+        if (room != null) { connecting = true; delay(1900); connecting = false } else connecting = false
+    }
     // Room loop: sync playback, ping, read members and requests.
     LaunchedEffect(room, loggedIn) {
         snap = null
@@ -128,7 +134,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     // Active rooms list.
     LaunchedEffect(room, loggedIn) {
         while (loggedIn && room == null) {
-            com.aurova.music.data.RoomRepo.active().onSuccess { active = it }
+            com.aurova.music.data.RoomRepo.active().onSuccess { active = it }; activeLoaded = true
             com.aurova.music.data.RoomRepo.myRooms(ctx, uid).onSuccess { mine = it }
             delay(8_000)
         }
@@ -226,9 +232,11 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
                         mine = mine.filter { it.code != r.code }
                         scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, r.code) }
                     })
-                    ActiveRoomsList(active.filter { a -> mine.none { it.code == a.code } }) { code -> room = "r_$code" }
+                    ActiveRoomsList(active.filter { a -> mine.none { it.code == a.code } }, loading = !activeLoaded) { code -> room = "r_$code" }
                     Spacer(Modifier.height(30.dp))
                 }
+            } else if (connecting || (isRoom && snap == null)) {
+                ConnectLoader(room = isRoom, modifier = Modifier.weight(1f))
             } else if (isRoom) {
                 if (!imeOpen) RoomPanel(
                     snap, isHost, connection, uid, onProfile = { id, n -> viewName = n; viewUid = id },

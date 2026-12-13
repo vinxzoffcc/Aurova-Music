@@ -110,7 +110,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 when (section) {
                     "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
                     "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
-                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
+                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "extra" -> tr("More", "Lainnya"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
                 },
                 withStatusBar = false,
             )
@@ -400,6 +400,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
             }
         }
+
+        if (part == 2 && section == "extra") SettingsGroup(tr("MORE", "LAINNYA")) { ExtraSettings() }
 
         if (show("auto")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
             val autoResume by connection.settings.autoResume.collectAsStateWithLifecycle()

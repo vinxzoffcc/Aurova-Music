@@ -19,7 +19,7 @@ object IslandPrefs {
     fun putBool(c: Context, k: String, v: Boolean) = prefs(c).edit().putBoolean(k, v).apply()
 
     fun enabled(c: Context) = b(c, "enabled", false)
-    fun style(c: Context) = i(c, "style", BLACK)
+    fun style(c: Context) = i(c, "style", BLUR)
     fun preset(c: Context) = i(c, "preset", 0)          // -1 = none
     fun width(c: Context) = i(c, "width", 180)
     fun height(c: Context) = i(c, "height", 36)

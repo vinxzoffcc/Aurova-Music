@@ -1,6 +1,7 @@
 package com.aurova.music.ui.chat
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -240,5 +241,56 @@ fun SwipeToReply(onReply: () -> Unit, content: @Composable () -> Unit) {
                 )
             },
         ) { content() }
+    }
+}
+
+/** Shown while a chat/room is being opened, so entering never feels like an abrupt jump. */
+@androidx.compose.runtime.Composable
+fun ConnectLoader(room: Boolean, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+    val c = com.aurova.music.ui.theme.AppTheme.colors
+    val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "conn")
+    val spin by inf.animateFloat(
+        0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "spin",
+    )
+    val pulse by inf.animateFloat(
+        0.92f, 1.08f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900), androidx.compose.animation.core.RepeatMode.Reverse),
+        label = "pulse",
+    )
+    val steps = if (room) listOf(
+        com.aurova.music.ui.theme.tr("Connecting to room…", "Menyambung ke ruang…"),
+        com.aurova.music.ui.theme.tr("Syncing the song…", "Menyamakan lagu…"),
+        com.aurova.music.ui.theme.tr("Almost in…", "Hampir masuk…"),
+    ) else listOf(
+        com.aurova.music.ui.theme.tr("Connecting to chat…", "Menyambung ke obrolan…"),
+        com.aurova.music.ui.theme.tr("Loading messages…", "Memuat pesan…"),
+        com.aurova.music.ui.theme.tr("Almost in…", "Hampir masuk…"),
+    )
+    var step by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (step < steps.lastIndex) { kotlinx.coroutines.delay(650); step++ }
+    }
+    val amber = androidx.compose.ui.graphics.Color(0xFFFFB020)
+    androidx.compose.foundation.layout.Column(
+        modifier.fillMaxSize(),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(72.dp)) {
+            val sw = 5.dp.toPx()
+            val r = (size.minDimension - sw) / 2f * pulse
+            val tl = androidx.compose.ui.geometry.Offset(size.width / 2 - r, size.height / 2 - r)
+            drawCircle(c.fill, radius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(sw))
+            drawArc(
+                amber, spin, 95f, false, tl, androidx.compose.ui.geometry.Size(r * 2, r * 2),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(sw, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(18.dp))
+        androidx.compose.animation.AnimatedContent(steps[step], label = "stepTxt") { s ->
+            androidx.compose.material3.Text(s, style = com.aurova.music.ui.theme.AppTheme.type.subhead, color = c.secondaryLabel)
+        }
     }
 }

@@ -96,6 +96,11 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
 
+        player.skipSilenceEnabled = com.aurova.music.data.ExtraPrefs.skipSilence(this)
+        extraListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
+            if (k == com.aurova.music.data.ExtraPrefs.SKIP_SILENCE) player.skipSilenceEnabled = com.aurova.music.data.ExtraPrefs.skipSilence(this)
+        }
+        com.aurova.music.data.ExtraPrefs.prefs(this).registerOnSharedPreferenceChangeListener(extraListener!!)
         player.addListener(RecoveryListener(player))
         registerNoisyHandling(player)
         fx.attach(player.audioSessionId)
@@ -381,6 +386,8 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             handler.postDelayed(noisyPauseCheck, NOISY_GRACE_MS)
         }
     }
+
+    private var extraListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     private fun registerNoisyHandling(player: ExoPlayer) {
         noisyPlayer = player

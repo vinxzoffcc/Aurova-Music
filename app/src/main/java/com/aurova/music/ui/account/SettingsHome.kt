@@ -3,7 +3,11 @@ package com.aurova.music.ui.account
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +58,51 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
     val name = ProfileStore.name(ctx, account)
     val user = ProfileStore.claimedUsername(ctx)
 
+    // --- search
+    var query by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    Row(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.elevated).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.size(10.dp))
+        androidx.compose.foundation.text.BasicTextField(
+            query, { query = it }, singleLine = true, modifier = Modifier.weight(1f),
+            textStyle = AppTheme.type.body.copy(color = c.label),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Color(0xFFFFB020)),
+            decorationBox = { inner -> Box { if (query.isEmpty()) Text(tr("Search settings", "Cari pengaturan"), style = AppTheme.type.body, color = c.tertiaryLabel); inner() } },
+        )
+        if (query.isNotEmpty()) Icon(Icons.Rounded.Close, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp).clickable { query = "" })
+    }
+    Spacer(Modifier.height(14.dp))
+    class Entry(val title: String, val keys: String, val target: String, val icon: ImageVector)
+    val entries = listOf(
+        Entry(tr("Appearance", "Tampilan"), "color glass language theme warna bahasa kaca", "look", Icons.Rounded.Palette),
+        Entry(tr("Playback", "Pemutaran"), "offline cache crossfade download unduh", "play", Icons.Rounded.PlayCircle),
+        Entry(tr("Sound", "Suara"), "equalizer quality kualitas sound check", "sound", Icons.Rounded.GraphicEq),
+        Entry(tr("Lyrics", "Lirik"), "lock screen terjemahan translate layar kunci", "lyrics", Icons.Rounded.Lyrics),
+        Entry("Dynamic Island", "kapsul capsule accessibility aksesibilitas", "@island", Icons.Rounded.PhoneAndroid),
+        Entry(tr("Profile and chat", "Profil dan obrolan"), "username nama foto name photo", "@profile", Icons.Rounded.Edit),
+        Entry(tr("Automatic", "Otomatis"), "auto resume bluetooth", "auto", Icons.Rounded.AutoMode),
+        Entry(tr("Backup", "Cadangan"), "restore pulihkan", "backup", Icons.Rounded.CloudUpload),
+        Entry(tr("More", "Lainnya"), "skip silence hening layar screen cache", "extra", Icons.Rounded.Tune),
+        Entry(tr("Report a problem", "Laporkan masalah"), "bug lapor", "help", Icons.Rounded.BugReport),
+        Entry(tr("About Aurova", "Tentang Aurova"), "version update versi", "about", Icons.Rounded.Info),
+    )
+    if (query.isNotBlank()) {
+        val q = query.trim().lowercase()
+        val hits = entries.filter { (it.title + " " + it.keys).lowercase().contains(q) }
+        Group(tr("Results", "Hasil")) {
+            if (hits.isEmpty()) Text(tr("Nothing found", "Tidak ditemukan"), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(16.dp))
+            hits.forEachIndexed { i, h ->
+                Row2(h.icon, Color(0xFF0A84FF), h.title, "", last = i == hits.lastIndex) {
+                    when (h.target) { "@island" -> onIsland(); "@profile" -> onOpen("profile"); else -> onSection(h.target) }
+                }
+            }
+        }
+        return
+    }
+
     // --- profile card
     Row(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(28.dp))
@@ -97,7 +146,8 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         Row2(Icons.Rounded.PhoneAndroid, Color(0xFF0A84FF), "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
         Row2(Icons.Rounded.Edit, Color(0xFF30B0C7), tr("Profile and chat", "Profil dan obrolan"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
         Row2(Icons.Rounded.AutoMode, Color(0xFF8E8E93), tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { onSection("auto") }
-        Row2(Icons.Rounded.CloudUpload, Color(0xFF34C759), tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data lu"), last = true) { onSection("backup") }
+        Row2(Icons.Rounded.CloudUpload, Color(0xFF34C759), tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data lu")) { onSection("backup") }
+        Row2(Icons.Rounded.Tune, Color(0xFFAF52DE), tr("More", "Lainnya"), tr("Skip silence, keep screen on, clear cache", "Lewati hening, layar nyala, bersihkan cache"), last = true) { onSection("extra") }
     }
     Spacer(Modifier.height(16.dp))
     Group(tr("Support", "Dukungan")) {
