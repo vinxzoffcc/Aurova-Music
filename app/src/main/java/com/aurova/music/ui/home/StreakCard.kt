@@ -70,7 +70,8 @@ fun Flame(lit: Boolean, size: androidx.compose.ui.unit.Dp, animate: Boolean = tr
     ) {
         val w = this.size.width; val h = this.size.height
         fun flame(sx: Float, sy2: Float, ox: Float, oy: Float) = Path().apply {
-            fun x(v: Float) = ox + v * sx * w; fun y(v: Float) = oy + v * sy2 * h
+            fun x(v: Float) = ox + v * sx * w
+            fun y(v: Float) = oy + v * sy2 * h
             moveTo(x(0.5f), y(0.02f))
             cubicTo(x(0.55f), y(0.25f), x(0.92f), y(0.40f), x(0.88f), y(0.68f))
             cubicTo(x(0.85f), y(0.90f), x(0.68f), y(0.98f), x(0.5f), y(0.98f))
