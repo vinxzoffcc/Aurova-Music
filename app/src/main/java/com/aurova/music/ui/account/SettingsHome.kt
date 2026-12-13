@@ -94,7 +94,7 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
     // --- grouped rows
     Spacer(Modifier.height(20.dp))
     Group(tr("Features", "Fitur")) {
-        Row2(Icons.Rounded.PhoneAndroid, Color(0xFF0A84FF), "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onIsland)
+        Row2(Icons.Rounded.PhoneAndroid, Color(0xFF0A84FF), "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
         Row2(Icons.Rounded.Edit, Color(0xFF30B0C7), tr("Profile and chat", "Profil dan obrolan"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
         Row2(Icons.Rounded.AutoMode, Color(0xFF8E8E93), tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { onSection("auto") }
         Row2(Icons.Rounded.CloudUpload, Color(0xFF34C759), tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data lu"), last = true) { onSection("backup") }

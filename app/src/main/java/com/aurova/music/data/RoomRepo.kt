@@ -151,10 +151,11 @@ object RoomRepo {
     }
 
     /** Take a room off my list (leaving it for good, being removed, or after it was deleted). */
-    suspend fun forget(c: Context, uid: String, code: String) = io {
+    suspend fun forget(c: Context, uid: String, code: String) = io { forgetNow(c, uid, code) }
+
+    private fun forgetNow(c: Context, uid: String, code: String) {
         writeLocal(c, localMine(c).filter { it.code != code })
         runCatching { ChatRepo.request("$B/mine/${key(uid)}/${key(code)}.json", "DELETE", null) }
-        Unit
     }
 
     /** My whole list with live state. A room that no longer exists is dropped; a network failure keeps it as it was. */
@@ -172,10 +173,10 @@ object RoomRepo {
         for (r in all) {
             val body = runCatching { ChatRepo.request("$B/rooms/${key(r.code)}.json", "GET", null) }.getOrNull()
             if (body == null) { out.add(r); continue }
-            if (body == "null" || body.isBlank()) { forget(c, uid, r.code); continue }       // really deleted
+            if (body == "null" || body.isBlank()) { forgetNow(c, uid, r.code); continue }       // really deleted
             val o = JSONObject(body)
             val meta = o.optJSONObject("meta")
-            if (meta == null) { forget(c, uid, r.code); continue }
+            if (meta == null) { forgetNow(c, uid, r.code); continue }
             val live = o.optJSONObject("members")?.let { ms -> ms.keys().asSequence().count { now - ms.getJSONObject(it).optLong("ts") < 90_000 } } ?: 0
             val st = o.optJSONObject("state")
             out.add(MyRoom(r.code, meta.optString("name").ifBlank { r.name }, meta.optString("host") == uid, meta.optString("hn"), live,
