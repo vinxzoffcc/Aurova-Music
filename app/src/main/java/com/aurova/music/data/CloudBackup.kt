@@ -79,6 +79,7 @@ object CloudBackup {
             val f = File(c.cacheDir, "cloud-restore.json"); f.writeBytes(raw)
             Backup.restore(c, Uri.fromFile(f)).getOrThrow()
             f.delete()
+            Unit
         }
     }
 }
