@@ -64,7 +64,7 @@ jobs:
         run: |
           VER="0.4.${{ github.run_number }}"
           APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
-          cp "$APK" "Aurova-$VER.apk"
+          cp "$APK" "Aurova.apk"
           PREV="$(git tag --list 'v0.4.*' --sort=-version:refname | head -n 1 || true)"
           PREV_SIZE=0
           if [ -n "$PREV" ]; then
@@ -73,7 +73,7 @@ jobs:
           else
             git ls-files | sed 's/^/A\t/' > changes.txt
           fi
-          python3 - "Aurova-$VER.apk" "$PREV_SIZE" <<'PY'
+          python3 - "Aurova.apk" "$PREV_SIZE" <<'PY'
           import os, re, sys
           apk, prev = sys.argv[1], int(sys.argv[2] or 0)
           rules = [
@@ -122,4 +122,4 @@ jobs:
           open("notes.md", "w").write("\n".join(out) + "\n")
           print("\n".join(out))
           PY
-          gh release create "v$VER" "Aurova-$VER.apk" --title "Aurova $VER" --notes-file notes.md --target "${{ github.sha }}"
+          gh release create "v$VER" "Aurova.apk" --title "Aurova $VER" --notes-file notes.md --target "${{ github.sha }}"
