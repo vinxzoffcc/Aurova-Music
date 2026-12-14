@@ -865,6 +865,11 @@ class PlayerConnection @Inject constructor(
     /** Reads a public Spotify playlist/album link, finds each song and saves it as a playlist. */
     fun importSpotify(link: String, onCreated: (String) -> Unit = {}) {
         scope.launch {
+            if (!auth.isLoggedIn.value) {
+                val m = tr("Connect your music account first (You \u2192 Connect account), playlists are saved there.", "Hubungkan akun musik dulu (Kamu \u2192 Hubungkan akun), playlist disimpan di situ.")
+                importProgress.value = ImportProgress(4, message = m)
+                return@launch toast(m)
+            }
             importProgress.value = ImportProgress(0, message = tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
             val data = com.aurova.music.data.SpotifyImport.load(link).getOrNull()
             if (data == null) {

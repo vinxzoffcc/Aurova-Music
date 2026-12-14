@@ -279,7 +279,7 @@ fun GoogleGate(onDone: () -> Unit) {
         return null
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-        Text(tr("Join the chat", "Gabung ke obrolan"), style = AppTheme.type.title2, color = c.label)
+        Text(tr("Sign in to Aurova", "Masuk ke Aurova"), style = AppTheme.type.title2, color = c.label)
         Spacer(Modifier.size(8.dp))
         Text(tr("Pick your Google account, then choose a username.", "Pilih akun Google lu, lalu tentukan username."), style = AppTheme.type.subhead, color = c.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(22.dp))
