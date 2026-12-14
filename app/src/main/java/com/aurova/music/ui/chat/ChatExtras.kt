@@ -273,6 +273,23 @@ fun GoogleGate(onDone: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf<String?>(null) }
+    var credErr by remember { mutableStateOf("") }
+    val legacy = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        busy = false
+        try {
+            val acc = com.google.android.gms.auth.api.signin.GoogleSignIn.getSignedInAccountFromIntent(r.data)
+                .getResult(com.google.android.gms.common.api.ApiException::class.java)
+            val mail = acc.email ?: ""
+            if (mail.isNotBlank()) {
+                ProfileStore.setGoogle(ctx, mail, acc.displayName ?: mail.substringBefore('@'), acc.photoUrl?.toString())
+                onDone()
+            }
+        } catch (e: com.google.android.gms.common.api.ApiException) {
+            if (e.statusCode != 12501) err = credErr + "\n\nKode " + e.statusCode + " " + com.google.android.gms.auth.api.signin.GoogleSignInStatusCodes.getStatusCodeString(e.statusCode) +
+                "\n\nPackage: " + ctx.packageName + "\nSHA-1: " + signingSha1(ctx)
+        }
+    }
     fun activity(): android.app.Activity? {
         var x: android.content.Context? = ctx
         while (x is android.content.ContextWrapper) { if (x is android.app.Activity) return x; x = x.baseContext }
@@ -291,8 +308,12 @@ fun GoogleGate(onDone: () -> Unit) {
                         .onSuccess { ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone() }
                         .onFailure { e ->
                             android.util.Log.w("Aurova", "Google sign-in failed", e)
-                            val cancelled = e.javaClass.simpleName.contains("Cancellation")
-                            android.widget.Toast.makeText(ctx, if (cancelled) tr("Sign-in cancelled", "Masuk dibatalkan") else e.javaClass.simpleName + ": " + (e.message ?: "").take(100) + "\n" + ctx.packageName + "\nSHA-1 " + signingSha1(ctx), android.widget.Toast.LENGTH_LONG).show()
+                            if (e.javaClass.simpleName.contains("Cancellation")) return@onFailure
+                            credErr = e.javaClass.simpleName + ": " + (e.message ?: "").take(160)
+                            val gso = com.google.android.gms.auth.api.signin.GoogleSignInOptions.Builder(com.google.android.gms.auth.api.signin.GoogleSignInOptions.DEFAULT_SIGN_IN)
+                                .requestEmail().requestIdToken(com.aurova.music.data.GoogleConfig.WEB_CLIENT_ID).build()
+                            val cl = com.google.android.gms.auth.api.signin.GoogleSignIn.getClient(a, gso)
+                            cl.signOut().addOnCompleteListener { busy = true; legacy.launch(cl.signInIntent) }
                         }
                     busy = false
                 } }
@@ -301,6 +322,19 @@ fun GoogleGate(onDone: () -> Unit) {
         ) { Text(if (busy) tr("Opening…", "Membuka…") else tr("Sign in with Google", "Masuk dengan Google"), style = AppTheme.type.headline, color = Color(0xFF1C1C1E)) }
         Spacer(Modifier.size(14.dp))
         Text(tr("Skip", "Lewati"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.bounceClick(0.95f) { onDone() }.padding(8.dp))
+    }
+    err?.let { m ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { err = null }) {
+            Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xFF1C1C1E)).padding(20.dp)) {
+                Text(tr("Sign-in failed", "Login gagal"), style = AppTheme.type.headline, color = Color.White)
+                Spacer(Modifier.size(10.dp))
+                Text(m, style = AppTheme.type.footnote, color = Color(0xFFD0D0D5))
+                Spacer(Modifier.size(14.dp))
+                Box(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White).bounceClick(0.96f) { err = null }.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text("OK", style = AppTheme.type.headline, color = Color(0xFF1C1C1E))
+                }
+            }
+        }
     }
 }
 
