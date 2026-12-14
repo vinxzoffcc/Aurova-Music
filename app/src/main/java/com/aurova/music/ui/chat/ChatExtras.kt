@@ -292,7 +292,7 @@ fun GoogleGate(onDone: () -> Unit) {
                         .onFailure { e ->
                             android.util.Log.w("Aurova", "Google sign-in failed", e)
                             val cancelled = e.javaClass.simpleName.contains("Cancellation")
-                            android.widget.Toast.makeText(ctx, if (cancelled) tr("Sign-in cancelled", "Masuk dibatalkan") else e.javaClass.simpleName + ": " + (e.message ?: "").take(140), android.widget.Toast.LENGTH_LONG).show()
+                            android.widget.Toast.makeText(ctx, if (cancelled) tr("Sign-in cancelled", "Masuk dibatalkan") else e.javaClass.simpleName + ": " + (e.message ?: "").take(100) + "\n" + ctx.packageName + "\nSHA-1 " + signingSha1(ctx), android.widget.Toast.LENGTH_LONG).show()
                         }
                     busy = false
                 } }
@@ -303,3 +303,10 @@ fun GoogleGate(onDone: () -> Unit) {
         Text(tr("Skip", "Lewati"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.bounceClick(0.95f) { onDone() }.padding(8.dp))
     }
 }
+
+/** SHA-1 of the certificate this APK was signed with, the value Google compares with the Android client. */
+private fun signingSha1(c: android.content.Context): String = runCatching {
+    val info = c.packageManager.getPackageInfo(c.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+    val sig = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return@runCatching "?"
+    java.security.MessageDigest.getInstance("SHA-1").digest(sig.toByteArray()).joinToString(":") { "%02X".format(it) }
+}.getOrDefault("?")
