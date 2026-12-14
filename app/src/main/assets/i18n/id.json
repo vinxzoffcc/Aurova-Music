@@ -753,5 +753,13 @@
  "Entering chat…": "Masuk ke obrolan…",
  "Sample song": "Lagu contoh",
  "A lyric line plays here": "Baris lirik berjalan di sini",
- "Warm": "Hangat"
+ "Warm": "Hangat",
+ "You're in": "Udah masuk",
+ "Connect your music account to get your own Home, Library and Liked Songs. Your email is filled in already, you only type the password.": "Hubungkan akun musik biar Beranda, Pustaka, dan Lagu Disukai lu muncul. Email udah keisi, lu tinggal masukin sandi.",
+ "Connect": "Hubungkan",
+ "Connect your account to get your own Home, Library and Liked Songs.": "Hubungkan akun biar Beranda, Pustaka, dan Lagu Disukai lu muncul.",
+ "Connect account": "Hubungkan akun",
+ "Use another Google account": "Pakai akun Google lain",
+ "Sign in to get your personal home, playlists, albums, artists and liked songs.": "Masuk buat dapetin beranda, playlist, album, artis, dan lagu disukai lu.",
+ "Aurova is free software under the GPL-3.0 license, with no warranty of any kind. \\u00A9 2026 Jaky. Other copyright holders are listed in the LICENSE and NOTICE files of the source code.": "Aurova adalah perangkat lunak bebas berlisensi GPL-3.0, tanpa jaminan apa pun. \\u00A9 2026 Jaky. Hak cipta pihak lain tercantum di berkas LICENSE dan NOTICE pada kode sumber."
 }

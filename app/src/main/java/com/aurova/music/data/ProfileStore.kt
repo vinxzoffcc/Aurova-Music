@@ -54,6 +54,7 @@ object ProfileStore {
     fun setGoogle(c: Context, email: String, name: String, photo: String?) =
         p(c).edit().putString("gEmail", email).putString("gName", name).putString("gPhoto", photo).apply()
     fun googleEmail(c: Context): String? = p(c).getString("gEmail", null)?.takeIf { it.isNotBlank() }
+    fun googlePhoto(c: Context): String? = p(c).getString("gPhoto", null)?.takeIf { it.isNotBlank() }
     fun googleName(c: Context): String? = p(c).getString("gName", null)?.takeIf { it.isNotBlank() }
 
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v.trim().take(32)).apply()

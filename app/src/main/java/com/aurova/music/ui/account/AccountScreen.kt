@@ -121,44 +121,69 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
         Spacer(Modifier.height(24.dp))
 
-        if (part != 2) Column(
-            Modifier.fillMaxWidth().padding(horizontal = Gutter),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.size(96.dp).clip(CircleShape).background(c.fill),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.Person, null, tint = c.secondaryLabel, modifier = Modifier.size(56.dp))
-                account?.photoUrl?.let {
-                    AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                }
+        if (part != 2) {
+            val pctx = androidx.compose.ui.platform.LocalContext.current
+            // Re-read the profile now and then, so it updates right after signing in or renaming.
+            val gEmail by androidx.compose.runtime.produceState<String?>(com.aurova.music.data.ProfileStore.googleEmail(pctx)) {
+                while (true) { value = com.aurova.music.data.ProfileStore.googleEmail(pctx); kotlinx.coroutines.delay(800) }
             }
-            Spacer(Modifier.height(14.dp))
+            val shownName by androidx.compose.runtime.produceState(com.aurova.music.data.ProfileStore.name(pctx, account)) {
+                while (true) { value = com.aurova.music.data.ProfileStore.name(pctx, account); kotlinx.coroutines.delay(800) }
+            }
+            val shownUser by androidx.compose.runtime.produceState(com.aurova.music.data.ProfileStore.claimedUsername(pctx)) {
+                while (true) { value = com.aurova.music.data.ProfileStore.claimedUsername(pctx); kotlinx.coroutines.delay(800) }
+            }
+            val shownPhoto = com.aurova.music.data.ProfileStore.photo(pctx, account)
+                ?: com.aurova.music.data.ProfileStore.googlePhoto(pctx)
+            val known = gEmail != null || shownUser != null || loggedIn
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = Gutter),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(
+                    Modifier.size(96.dp).clip(CircleShape).background(c.fill),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.Person, null, tint = c.secondaryLabel, modifier = Modifier.size(56.dp))
+                    shownPhoto?.let {
+                        AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
 
-            if (loggedIn) {
-                Text(account?.name ?: tr("Signed in", "Giriş yapıldı"), style = AppTheme.type.title2, color = c.label)
-                account?.handle?.let { Text(it, style = AppTheme.type.subhead, color = c.secondaryLabel) }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("Home, Library and Liked Songs come from your account. Favoriting a song also likes it there.", "Ana Sayfa, Kitaplık ve Beğenilen Şarkılar Aurova hesabınızdan gelir. Bir şarkıyı favorilere eklemek onu orada da beğenir."),
-                    style = AppTheme.type.footnote,
-                    color = c.secondaryLabel,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(28.dp))
-                WideButton(tr("Sign Out", "Çıkış Yap"), destructive = true) { auth.logout() }
-            } else {
-                Text(tr("Not signed in", "Giriş yapılmadı"), style = AppTheme.type.title2, color = c.label)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    tr("Sign in with your Google account to get your personal home, playlists, albums, artists and liked songs.", "Kişisel Aurova ana sayfanız, çalma listeleriniz, albümleriniz, sanatçılarınız ve beğendiğiniz şarkılar için Google hesabınızla giriş yapın."),
-                    style = AppTheme.type.footnote,
-                    color = c.secondaryLabel,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(28.dp))
-                WideButton(tr("Sign in with Google", "Google ile Giriş Yap"), onClick = onSignIn)
+                if (known) {
+                    Text(shownName, style = AppTheme.type.title2, color = c.label)
+                    shownUser?.let { Text("@$it", style = AppTheme.type.subhead, color = c.secondaryLabel) }
+                    gEmail?.let { Text(it, style = AppTheme.type.footnote, color = c.tertiaryLabel) }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (loggedIn) tr("Home, Library and Liked Songs come from your account. Favoriting a song also likes it there.", "Beranda, Pustaka, dan Lagu Disukai berasal dari akun lu. Memfavoritkan lagu juga menyukainya di sana.")
+                        else tr("Connect your account to get your own Home, Library and Liked Songs.", "Hubungkan akun biar Beranda, Pustaka, dan Lagu Disukai lu muncul."),
+                        style = AppTheme.type.footnote,
+                        color = c.secondaryLabel,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(24.dp))
+                    if (loggedIn) WideButton(tr("Sign Out", "Keluar"), destructive = true) { auth.logout() }
+                    else WideButton(tr("Connect account", "Hubungkan akun"), onClick = onSignIn)
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        tr("Use another Google account", "Pakai akun Google lain"),
+                        style = AppTheme.type.subhead, color = c.accent,
+                        modifier = Modifier.bounceClick(0.95f) { com.aurova.music.data.ProfileStore.setGoogle(pctx, "", "", null); onSignIn() }.padding(8.dp),
+                    )
+                } else {
+                    Text(tr("Not signed in", "Belum masuk"), style = AppTheme.type.title2, color = c.label)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr("Sign in to get your personal home, playlists, albums, artists and liked songs.", "Masuk buat dapetin beranda, playlist, album, artis, dan lagu disukai lu."),
+                        style = AppTheme.type.footnote,
+                        color = c.secondaryLabel,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(28.dp))
+                    WideButton(tr("Sign in with Google", "Masuk dengan Google"), onClick = onSignIn)
+                }
             }
         }
 
@@ -169,33 +194,9 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
         if (part == 1) {
             Spacer(Modifier.height(24.dp))
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val streak = remember { com.aurova.music.data.Streak.count(ctx) }
-            val week = remember { com.aurova.music.data.Streak.weekFlags(ctx) }
-            Column(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.LocalFireDepartment, null, tint = Color(0xFFFF9F0A), modifier = Modifier.size(34.dp))
-                    Spacer(Modifier.size(10.dp))
-                    Column {
-                        Text("$streak " + tr("day streak", "hari berturut-turut"), style = AppTheme.type.headline, color = c.label)
-                        Text(tr("Open Aurova every day to keep it going.", "Buka Aurova tiap hari biar terus nyala."), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    week.forEach { on ->
-                        Box(
-                            Modifier.size(32.dp).clip(CircleShape).background(if (on) Color(0xFFFF9F0A) else Color.White.copy(alpha = 0.1f)),
-                            contentAlignment = Alignment.Center,
-                        ) { if (on) Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(18.dp)) }
-                    }
-                }
-            }
             Spacer(Modifier.height(16.dp))
             Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp)) {
-                if (loggedIn) SettingsNavRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo and stats", "Nama, username, foto dan statistik")) { onOpen("profile") }
+                SettingsNavRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo and stats", "Nama, username, foto dan statistik")) { onOpen("profile") }
                 SettingsNavRow(Icons.Rounded.Forum, tr("Listen Together", "Dengar Bersama"), tr("Chat and share songs with other users", "Ngobrol dan bagikan lagu ke pengguna lain"), onChat)
                 SettingsNavRow(Icons.Rounded.Insights, "Replay", tr("Your month in music", "Rekap musik bulanan kamu")) { onOpen("replay") }
                 SettingsNavRow(Icons.Rounded.DownloadDone, tr("Downloaded", "Unduhan"), tr("Songs you can play offline", "Lagu yang bisa diputar tanpa internet")) { onOpen("library/songs/downloads") }
@@ -886,8 +887,17 @@ private fun WideButton(label: String, destructive: Boolean = false, onClick: () 
 fun LoginScreen(onDone: () -> Unit) {
     val connection = LocalPlayerConnection.current ?: return
     val context = LocalContext.current
-    var loading by remember { mutableStateOf(true) }
+    var loading by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
+    var stage by remember {
+        mutableStateOf(
+            when {
+                com.aurova.music.data.GoogleLogin.available() && com.aurova.music.data.ProfileStore.googleEmail(context) == null -> 0
+                com.aurova.music.data.ProfileStore.claimed(context) == null -> 1
+                else -> 2
+            },
+        )
+    }
     val c = AppTheme.colors
 
     // Its own full-screen window above the app: the tab bar can't cover it, and the glass
@@ -919,7 +929,7 @@ fun LoginScreen(onDone: () -> Unit) {
                 )
             }
         }
-        AndroidView(
+        if (stage < 3) LoginSteps(stage, { stage = it }, onDone) else AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
@@ -985,7 +995,7 @@ fun LoginScreen(onDone: () -> Unit) {
                             tryFinish(url)
                         }
                     }
-                    loadUrl(LOGIN_URL)
+                    loadUrl(loginUrl(com.aurova.music.data.ProfileStore.googleEmail(ctx)))
                 }
             },
         )
@@ -993,10 +1003,11 @@ fun LoginScreen(onDone: () -> Unit) {
     }
 }
 
-/** Account chooser first (Pilih akun), then continue into YouTube Music. */
-private const val LOGIN_URL =
-    "https://accounts.google.com/AccountChooser" +
+/** The email picked in Google's account sheet is passed along, so only the password is left to type. */
+private fun loginUrl(email: String?): String =
+    "https://accounts.google.com/ServiceLogin" +
         "?service=youtube" +
+        (if (email != null) "&Email=" + java.net.URLEncoder.encode(email, "UTF-8") + "&login_hint=" + java.net.URLEncoder.encode(email, "UTF-8") else "") +
         "&continue=" +
         "https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue" +
         "%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F" +
