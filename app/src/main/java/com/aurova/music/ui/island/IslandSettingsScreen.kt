@@ -93,7 +93,6 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     var granted by remember { mutableStateOf(IslandPrefs.hasPermission(ctx)) }
-    var sub by rememberSaveable { mutableStateOf("") }
     val owner = LocalLifecycleOwner.current
 
     DisposableEffect(owner) {
@@ -103,19 +102,14 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
         IslandPrefs.prefs(ctx).registerOnSharedPreferenceChangeListener(l)
         onDispose { owner.lifecycle.removeObserver(obs); IslandPrefs.prefs(ctx).unregisterOnSharedPreferenceChangeListener(l) }
     }
-    BackHandler(enabled = sub.isNotEmpty()) { sub = "" }
     val tickRead = tick   // reading it makes the page recompose when a setting changes
 
-    val title = when (sub) {
-        "color" -> tr("Color and light", "Warna dan cahaya"); "capsule" -> tr("Capsule", "Kapsul"); "card" -> tr("Card", "Kartu")
-        "place" -> tr("Position and size", "Letak dan ukuran"); "touch" -> tr("Touch", "Sentuhan")
-        else -> tr("Dynamic Island and widget", "Dynamic Island dan widget")
-    }
+    val title = tr("Dynamic Island", "Dynamic Island")
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
             Box(
-                Modifier.align(Alignment.CenterStart).size(48.dp).bounceClick(0.88f) { if (sub.isNotEmpty()) sub = "" else onBack() }
+                Modifier.align(Alignment.CenterStart).size(48.dp).bounceClick(0.88f) { onBack() }
                     .glassChip(Color.White.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Geri"), tint = c.label, modifier = Modifier.size(24.dp)) }
@@ -123,14 +117,7 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
         }
         Preview(ctx, tickRead)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
-            when (sub) {
-                "color" -> ColorPage(ctx, tickRead)
-                "capsule" -> CapsulePage(ctx, tickRead)
-                "card" -> CardPage(ctx, tickRead)
-                "place" -> PlacePage(ctx, tickRead)
-                "touch" -> TouchPage(ctx, tickRead)
-                else -> MainPage(ctx, granted, tickRead) { sub = it }
-            }
+            MainPage(ctx, granted, tickRead)
             Spacer(Modifier.height(150.dp))
         }
     }
@@ -294,108 +281,99 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
 }
 
 // ============================================================== pages
-@Composable
-private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int, open: (String) -> Unit) {
-    val c = AppTheme.colors
-    val style = IslandPrefs.style(ctx); val preset = IslandPrefs.preset(ctx)
-    fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    fun pickStyle(s: Int) {
-        IslandPrefs.prefs(ctx).edit().putInt("style", s).putInt("preset", -1).apply()
-    }
+private class Theme(val style: Int, val name: String, val a: Color, val b: Color)
 
-    Text(tr("Tap the capsule to open the card.", "Ketuk kapsul untuk membuka kartu."), style = AppTheme.type.subhead, color = c.secondaryLabel,
-        modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))
+/** Big theme card: a swatch of the look, its name, and a tick. Different from a plain radio grid. */
+@Composable private fun ThemeCard(t: Theme, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier.height(96.dp).clip(shape).background(Brush.linearGradient(listOf(t.a, t.b)))
+            .border(if (selected) 2.dp else 0.8.dp, if (selected) Color.White else Color.White.copy(alpha = 0.18f), shape)
+            .bounceClick(0.95f, onClick).padding(12.dp),
+    ) {
+        Box(
+            Modifier.align(Alignment.TopStart).size(width = 54.dp, height = 18.dp).clip(CircleShape)
+                .background(Color.Black.copy(alpha = if (t.style == IslandPrefs.WHITE) 0.12f else 0.35f))
+                .border(0.6.dp, Color.White.copy(alpha = 0.3f), CircleShape),
+        )
+        Text(t.name, style = AppTheme.type.headline, color = if (t.style == IslandPrefs.WHITE) Color(0xFF1C1C1E) else Color.White, modifier = Modifier.align(Alignment.BottomStart))
+        if (selected) Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int) {
+    val c = AppTheme.colors
+    val style = IslandPrefs.style(ctx)
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    // --- status
     Card {
-        SwitchRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Music shows on top of every app", "Lagu tampil di atas semua aplikasi"), IslandPrefs.enabled(ctx)) {
+        SwitchRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", if (granted) tr("Active on top of every app", "Aktif di atas semua aplikasi") else tr("Needs one-time permission", "Butuh izin sekali aja"), IslandPrefs.enabled(ctx)) {
             IslandPrefs.setEnabled(ctx, it); if (it && !IslandPrefs.hasPermission(ctx)) askPermission()
         }
-        Row(Modifier.fillMaxWidth().bounceClick(0.98f) { askPermission() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconBox(Icons.Rounded.Shield); Spacer(Modifier.width(14.dp))
-            Text(tr("Accessibility service", "Layanan Aksesibilitas"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-            Text(if (granted) tr("On", "Aktif") else tr("Turn on", "Aktifkan"), style = AppTheme.type.body, color = c.secondaryLabel)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
+    }
+    if (!granted) Column(
+        Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Orange.copy(alpha = 0.16f))
+            .bounceClick(0.98f) { askPermission() }.padding(14.dp),
+    ) {
+        Text(tr("Turn it on", "Aktifkan sekarang"), style = AppTheme.type.headline, color = Orange)
+        Text(
+            tr("Settings > Accessibility > Installed apps > Aurova Island. It only draws the island, it never reads your screen.",
+                "Pengaturan > Aksesibilitas > Aplikasi terpasang > Aurova Island. Cuma buat menggambar island, layar lu nggak dibaca."),
+            style = AppTheme.type.footnote, color = c.secondaryLabel,
+        )
+    }
+
+    // --- tabs
+    Spacer(Modifier.height(14.dp))
+    val tabs = listOf(tr("Theme", "Tema"), tr("Capsule", "Kapsul"), tr("Card", "Kartu"), tr("Motion", "Gerak"))
+    Row(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).padding(4.dp),
+    ) {
+        tabs.forEachIndexed { i, n ->
+            Box(
+                Modifier.weight(1f).clip(CircleShape).background(if (i == tab) Color.White.copy(alpha = 0.2f) else Color.Transparent)
+                    .bounceClick(0.95f) { tab = i }.padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(n, style = AppTheme.type.subhead, color = c.label, maxLines = 1) }
         }
     }
 
-    if (!granted) Text(
-        tr("To show the island: Settings > Accessibility > Installed apps > Aurova Island > turn it on. It only draws the island, it never reads your screen.",
-            "Biar island tampil: Pengaturan > Aksesibilitas > Aplikasi terpasang > Aurova Island > aktifkan. Cuma buat menggambar island, layar lu nggak dibaca."),
-        style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp),
-    )
-    Header(tr("Style", "Gaya"))
-    Card {
-        Column(Modifier.padding(16.dp)) {
-            Text(tr("Solid", "Polos"), style = AppTheme.type.subhead, color = c.secondaryLabel)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                StyleTile(IslandPrefs.BLACK, tr("Black", "Hitam"), style == IslandPrefs.BLACK && preset < 0) { pickStyle(IslandPrefs.BLACK) }
-                StyleTile(IslandPrefs.WHITE, tr("White", "Putih"), style == IslandPrefs.WHITE && preset < 0) { pickStyle(IslandPrefs.WHITE) }
-                StyleTile(IslandPrefs.AUTO, tr("Automatic", "Otomatis"), style == IslandPrefs.AUTO) { pickStyle(IslandPrefs.AUTO) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(tr("Glass", "Kaca"), style = AppTheme.type.subhead, color = c.secondaryLabel)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StyleTile(IslandPrefs.BLUR, tr("Frosted", "Buram"), style == IslandPrefs.BLUR && preset < 0) { pickStyle(IslandPrefs.BLUR) }
-                StyleTile(IslandPrefs.CLEAR, tr("Clear", "Bening"), style == IslandPrefs.CLEAR && preset < 0) { pickStyle(IslandPrefs.CLEAR) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(tr("Color", "Warna"), style = AppTheme.type.subhead, color = c.secondaryLabel)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                StyleTile(IslandPrefs.COVER, tr("Cover", "Sampul"), style == IslandPrefs.COVER) { pickStyle(IslandPrefs.COVER) }
-                StyleTile(IslandPrefs.GRADIENT, tr("Gradient", "Gradasi"), style == IslandPrefs.GRADIENT && preset < 0) { pickStyle(IslandPrefs.GRADIENT) }
-            }
-        }
-    }
-
-    Header(tr("Ready to use", "Siap pakai"))
-    Card {
-        val names = listOf(tr("Night", "Malam"), tr("Day", "Siang"), tr("Dew", "Embun"), tr("Crystal", "Kristal"), tr("Dusk", "Senja"))
-        Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            names.forEachIndexed { i, n ->
-                Column(Modifier.width(60.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier.fillMaxWidth().height(50.dp).bounceClick(0.9f) { IslandPrefs.putInt(ctx, "style", IslandPrefs.PRESET_STYLES[i]); IslandPrefs.putInt(ctx, "preset", i) }
-                            .clip(RoundedCornerShape(15.dp)).background(Color(0xFF0E1013))
-                            .border(if (preset == i) 2.dp else 1.dp, if (preset == i) Color.White else Color.White.copy(alpha = 0.15f), RoundedCornerShape(15.dp)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val (bg, _) = IslandPrefs.palette(IslandPrefs.PRESET_STYLES[i], true, 0xFF2A5C8A.toInt())
-                        Box(Modifier.size(width = 40.dp, height = 14.dp).clip(CircleShape).background(Color(bg)).border(0.6.dp, Color.White.copy(alpha = 0.25f), CircleShape))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(n, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.size(22.dp).clip(CircleShape).background(if (preset == i) Color.White else Color.Transparent).border(1.5.dp, Color.White.copy(alpha = 0.5f), CircleShape), contentAlignment = Alignment.Center) {
-                        if (preset == i) Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(15.dp))
-                    }
+    when (tab) {
+        0 -> {
+            val themes = listOf(
+                Theme(IslandPrefs.BLUR, tr("Dew", "Embun"), Color(0xFF4B5D7A), Color(0xFF1C1C1E)),
+                Theme(IslandPrefs.CLEAR, tr("Crystal", "Kristal"), Color(0xFF5AC8FA), Color(0xFF1E3A5F)),
+                Theme(IslandPrefs.BLACK, tr("Night", "Malam"), Color(0xFF1C1C1E), Color(0xFF000000)),
+                Theme(IslandPrefs.WHITE, tr("Day", "Siang"), Color(0xFFF2F2F7), Color(0xFFC7C7CC)),
+                Theme(IslandPrefs.GRADIENT, tr("Dusk", "Senja"), Color(0xFFFF9F0A), Color(0xFF8E3FD6)),
+                Theme(IslandPrefs.COVER, tr("From cover", "Dari sampul"), Color(0xFF30D158), Color(0xFF0A5C6B)),
+                Theme(IslandPrefs.AUTO, tr("Follow phone", "Ikut HP"), Color(0xFF000000), Color(0xFFF2F2F7)),
+            )
+            Header(tr("Pick a look", "Pilih tampilan"))
+            themes.chunked(2).forEach { row ->
+                Row(Modifier.padding(horizontal = Gutter, vertical = 5.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { t -> ThemeCard(t, style == t.style, Modifier.weight(1f)) { IslandPrefs.prefs(ctx).edit().putInt("style", t.style).putInt("preset", -1).apply() } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+            ColorPage(ctx, tick = 0)
+            Header(tr("Cover shape", "Bentuk sampul"))
+            Card { Segments(Icons.Rounded.Image, tr("Cover", "Sampul"), listOf(tr("Square", "Kotak"), tr("Round", "Bulat")), if (IslandPrefs.coverRound(ctx)) 1 else 0) { IslandPrefs.putInt(ctx, "coverShape", it) } }
         }
-    }
-
-    Header(tr("Settings", "Atur"))
-    Card {
-        NavRow(Icons.Rounded.Palette, tr("Color and light", "Warna dan cahaya")) { open("color") }
-        NavRow(Icons.Rounded.PhoneAndroid, tr("Capsule", "Kapsul")) { open("capsule") }
-        NavRow(Icons.Rounded.ViewAgenda, tr("Card", "Kartu")) { open("card") }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp).bounceClick(0.98f) { IslandPrefs.putInt(ctx, "coverShape", if (IslandPrefs.coverRound(ctx)) 0 else 1) }, verticalAlignment = Alignment.CenterVertically) {
-            IconBox(Icons.Rounded.Image); Spacer(Modifier.width(14.dp))
-            Text(tr("Cover", "Sampul"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-            Box(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.12f)).padding(horizontal = 16.dp, vertical = 9.dp)) {
-                Text(if (IslandPrefs.coverRound(ctx)) tr("Round", "Bulat") else tr("Square", "Kotak"), style = AppTheme.type.subhead, color = c.label)
-            }
+        1 -> { CapsulePage(ctx, tick = 0); PlacePage(ctx, tick = 0) }
+        2 -> {
+            CardPage(ctx, tick = 0)
+            Header(tr("On a new song", "Saat lagu baru"))
+            Card { SwitchRow(Icons.Rounded.GraphicEq, tr("Peek", "Intip sebentar"), tr("The island opens briefly when a song starts", "Island terbuka sebentar saat lagu mulai"), IslandPrefs.peek(ctx)) { IslandPrefs.putBool(ctx, "peek", it) } }
         }
-        val sizeNames = listOf(tr("Small", "Kecil"), tr("Medium", "Sedang"), tr("Large", "Besar"), tr("Jumbo", "Jumbo"))
-        NavRow(Icons.Rounded.Place, tr("Position and size", "Letak dan ukuran"), sizeNames.getOrElse(IslandPrefs.sizeIndex(ctx)) { tr("Custom", "Khusus") }) { open("place") }
-        NavRow(Icons.Rounded.TouchApp, tr("Touch", "Sentuhan"), listOf(tr("Open card", "Buka kartu"), tr("Play / pause", "Putar / jeda"), tr("Next song", "Lagu berikutnya"))[IslandPrefs.tap(ctx).coerceIn(0, 2)]) { open("touch") }
+        else -> TouchPage(ctx, tick = 0)
     }
-
-    Spacer(Modifier.height(18.dp))
-    Card { Row(Modifier.fillMaxWidth().bounceClick(0.98f) { IslandPrefs.reset(ctx) }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconBox(Icons.Rounded.Restore); Spacer(Modifier.width(14.dp)); Text(tr("Reset Dynamic Island", "Atur ulang Dynamic Island"), style = AppTheme.type.body, color = c.label)
-    } }
 
     Header("Widget")
     Card {
@@ -407,6 +385,10 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
             }
         }
     }
+    Spacer(Modifier.height(14.dp))
+    Card { Row(Modifier.fillMaxWidth().bounceClick(0.98f) { IslandPrefs.reset(ctx) }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBox(Icons.Rounded.Restore); Spacer(Modifier.width(14.dp)); Text(tr("Reset Dynamic Island", "Atur ulang Dynamic Island"), style = AppTheme.type.body, color = c.label)
+    } }
 }
 
 @Composable private fun ColorPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {

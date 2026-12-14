@@ -115,6 +115,7 @@ fun FeedScreen(
     ) {
     ScreenScaffold(title, trailing = { AccountButton() }) {
         if (style == FeedStyle.Home) item(key = "streak") { StreakCard() }
+        if (style == FeedStyle.Home) item(key = "together") { TogetherCard() }
         if (online && !healthy) {
             item(key = "health") {
                 EmptyState(
@@ -131,7 +132,7 @@ fun FeedScreen(
             val auto = connection.downloads.autoIds.value
             val mine = downloaded.filter { it.id !in auto }
             val mix = (downloaded.filter { it.id in auto } + cachedNow.filter { c -> mine.none { it.id == c.id } }).distinctBy { it.id }
-            if (mix.isNotEmpty()) item(key = "offline-mix") { SongShelf(tr("Offline Mix", "Çevrimdışı Miks"), mix, play) }
+            if (mix.isNotEmpty()) item(key = "offline-mix") { SongShelf(tr("Saved offline", "Tersimpan offline"), mix, play) }
             if (mine.isNotEmpty()) item(key = "offline-downloads") { SongShelf(tr("Downloaded", "İndirilenler"), mine, play) }
         }
         if (onChip != null && state.chips.isNotEmpty() && online) {

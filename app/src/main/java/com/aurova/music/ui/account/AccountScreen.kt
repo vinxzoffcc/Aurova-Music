@@ -135,7 +135,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
             val shownPhoto = com.aurova.music.data.ProfileStore.photo(pctx, account)
                 ?: com.aurova.music.data.ProfileStore.googlePhoto(pctx)
-            val known = gEmail != null || shownUser != null || loggedIn
+            val known = gEmail != null || loggedIn
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = Gutter),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -157,15 +157,17 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     gEmail?.let { Text(it, style = AppTheme.type.footnote, color = c.tertiaryLabel) }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (loggedIn) tr("Home, Library and Liked Songs come from your account. Favoriting a song also likes it there.", "Beranda, Pustaka, dan Lagu Disukai berasal dari akun lu. Memfavoritkan lagu juga menyukainya di sana.")
-                        else tr("Connect your account to get your own Home, Library and Liked Songs.", "Hubungkan akun biar Beranda, Pustaka, dan Lagu Disukai lu muncul."),
+                        if (loggedIn) tr("Your music account is connected: Home, Library and Liked Songs are yours.", "Akun musik tersambung: Beranda, Pustaka, dan Lagu Disukai punya lu.")
+                        else tr("Signed in. A personal Home and Library are optional, see Settings > Music account.", "Sudah masuk. Beranda dan Pustaka pribadi itu opsional, lihat Pengaturan > Akun musik."),
                         style = AppTheme.type.footnote,
                         color = c.secondaryLabel,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(24.dp))
-                    if (loggedIn) WideButton(tr("Sign Out", "Keluar"), destructive = true) { auth.logout() }
-                    else WideButton(tr("Connect account", "Hubungkan akun"), onClick = onSignIn)
+                    WideButton(tr("Sign out", "Keluar"), destructive = true) {
+                        if (loggedIn) auth.logout()
+                        com.aurova.music.data.ProfileStore.setGoogle(pctx, "", "", null)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(
                         tr("Use another Google account", "Pakai akun Google lain"),
@@ -196,8 +198,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Spacer(Modifier.height(24.dp))
             Spacer(Modifier.height(16.dp))
             Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp)) {
-                SettingsNavRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo and stats", "Nama, username, foto dan statistik")) { onOpen("profile") }
-                SettingsNavRow(Icons.Rounded.Forum, tr("Listen Together", "Dengar Bersama"), tr("Chat and share songs with other users", "Ngobrol dan bagikan lagu ke pengguna lain"), onChat)
                 SettingsNavRow(Icons.Rounded.Insights, "Replay", tr("Your month in music", "Rekap musik bulanan kamu")) { onOpen("replay") }
                 SettingsNavRow(Icons.Rounded.DownloadDone, tr("Downloaded", "Unduhan"), tr("Songs you can play offline", "Lagu yang bisa diputar tanpa internet")) { onOpen("library/songs/downloads") }
             }
@@ -893,7 +893,7 @@ fun LoginScreen(onDone: () -> Unit) {
         mutableStateOf(
             when {
                 com.aurova.music.data.GoogleLogin.available() && com.aurova.music.data.ProfileStore.googleEmail(context) == null -> 0
-                else -> 2
+                else -> 3
             },
         )
     }

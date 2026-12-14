@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -53,6 +54,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -954,7 +959,7 @@ private fun LandscapeHeader(
         }
         Spacer(Modifier.width(12.dp))
         extra()
-        CircleButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline, tr("Favorite", "Favori"), onClick = onFavorite)
+        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
     }
 }
 
@@ -982,25 +987,30 @@ private fun LandscapeFlyingCover(url: String?, modifier: Modifier, artModifier: 
 
 @Composable
 private fun BigArtwork(url: String?, isPlaying: Boolean, modifier: Modifier, artModifier: Modifier) {
-    // Apple's signature: artwork shrinks back when paused, springs forward on play.
+    // Aurova: a big soft-cornered cover with a glow in its own colour; it breathes back when paused.
     val scale by animateFloatAsState(
-        if (isPlaying) 1f else 0.78f,
-        spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessLow),
+        if (isPlaying) 1f else 0.82f,
+        spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
         label = "artScale",
     )
-    Box(modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+    val glow = LocalTint.current
+    Box(modifier.fillMaxWidth().padding(vertical = 22.dp), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .aspectRatio(1f)
                 .graphicsLayer { scaleX = scale; scaleY = scale }
                 .shadow(
-                    elevation = 28.dp,
-                    shape = RoundedCornerShape(12.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color.Black.copy(alpha = 0.6f),
+                    elevation = 34.dp,
+                    shape = RoundedCornerShape(30.dp),
+                    ambientColor = glow.copy(alpha = 0.55f),
+                    spotColor = glow.copy(alpha = 0.8f),
                 ),
         ) {
-            Artwork(url, artModifier.fillMaxSize(), corner = 12.dp)
+            Artwork(url, artModifier.fillMaxSize(), corner = 30.dp)
+            Box(
+                Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp))
+                    .border(0.8.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp)),
+            )
         }
     }
 }
@@ -1018,14 +1028,14 @@ private fun TitleRow(
         Column(Modifier.weight(1f)) {
             Text(
                 song.title,
-                style = AppTheme.type.title3.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp),
+                style = AppTheme.type.title3.copy(fontWeight = FontWeight.ExtraBold, fontSize = 25.sp),
                 color = Color.White,
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(initialDelayMillis = 2500),
             )
             Text(
                 song.artists,
-                style = AppTheme.type.title3.copy(fontWeight = FontWeight.Normal, fontSize = 22.sp),
+                style = AppTheme.type.title3.copy(fontWeight = FontWeight.Medium, fontSize = 18.sp),
                 color = LocalTint.current,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1033,7 +1043,7 @@ private fun TitleRow(
             )
         }
         Spacer(Modifier.width(12.dp))
-        CircleButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline, tr("Favorite", "Favori"), onClick = onFavorite)
+        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
         Spacer(Modifier.width(12.dp))
         trailing()
     }
@@ -1056,7 +1066,7 @@ private fun CompactHeader(
         }
         Spacer(Modifier.width(12.dp))
         extra()
-        CircleButton(if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline, tr("Favorite", "Favori"), onClick = onFavorite)
+        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
     }
 }
 
@@ -1209,46 +1219,32 @@ private fun Transport(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Landscape uses a smaller set, in proportion with the row of icons under it.
         val compact = LocalCompactControls.current
-        val side = if (compact) 42.dp else 54.dp
-        val main = if (compact) 56.dp else 74.dp
-        TransportButton(Icons.Rounded.FastRewind, tr("Previous", "Önceki"), side, onPrevious)
+        val side = if (compact) 52.dp else 64.dp
+        val main = if (compact) 68.dp else 88.dp
+        TransportButton(Icons.Rounded.SkipPrevious, tr("Previous", "Sebelumnya"), side, filled = false, onClick = onPrevious)
         TransportButton(
             if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-            if (isPlaying) tr("Pause", "Duraklat") else tr("Play", "Çal"),
-            main,
-            onToggle,
+            if (isPlaying) tr("Pause", "Jeda") else tr("Play", "Putar"),
+            main, filled = true, onClick = onToggle,
         )
-        TransportButton(Icons.Rounded.FastForward, tr("Next", "Sonraki"), side, onNext)
+        TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, onClick = onNext)
     }
 }
 
+/** Aurova controls: frosted glass circles around skip, and a solid white play button that squishes on press. */
 @Composable
-private fun TransportButton(icon: ImageVector, description: String, size: Dp, onClick: () -> Unit) {
-    var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(if (pressed) 0.82f else 1f, label = "tp")
-    val bg by animateColorAsState(if (pressed) Color.White.copy(alpha = 0.12f) else Color.Transparent, label = "tpbg")
+private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, onClick: () -> Unit) {
+    val base = Modifier.size(size)
     Box(
-        Modifier
-            .size(size + if (LocalCompactControls.current) 18.dp else 26.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        tryAwaitRelease()
-                        pressed = false
-                    },
-                    onTap = { onClick() },
-                )
-            },
+        (if (filled) base.clip(CircleShape).background(Color.White)
+        else base.glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f))
+            .bounceClick(pressedScale = 0.86f, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            icon, description, tint = Color.White,
-            modifier = Modifier.size(size).graphicsLayer { scaleX = scale; scaleY = scale },
+            icon, description, tint = if (filled) Color(0xFF111114) else Color.White,
+            modifier = Modifier.size(size * if (filled) 0.5f else 0.46f),
         )
     }
 }

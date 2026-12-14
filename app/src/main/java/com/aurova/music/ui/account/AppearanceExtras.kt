@@ -138,5 +138,9 @@ fun SoundExtras() {
             tr("Open the player and tap Sound studio for presets (Clear, Warm, Bass…) and a 5-band equalizer.", "Buka pemutar lalu ketuk Studio suara buat preset (Berrak, Hangat, Bass…) dan equalizer 5 band."),
             style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
+        Text(
+            tr("Best quality available: 256 kbps (Premium Audio). True lossless is not offered by the song source, so Aurova picks the best stream it can get.", "Kualitas tertinggi yang tersedia: 256 kbps (Premium Audio). Lossless asli nggak disediakan sumber lagunya, jadi Aurova ambil stream terbaik yang bisa didapat."),
+            style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
     }
 }

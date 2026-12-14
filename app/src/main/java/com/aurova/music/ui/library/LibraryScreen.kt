@@ -162,14 +162,6 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
         add(PinCard(tr("Replay", "Replay"), tr("Your month in music", "Aylık müzik özeti"), replayArt, Icons.Rounded.Insights, PinOrange) { onOpenList("replay") })
         if (loggedIn) add(PinCard(tr("Liked Songs", "Beğenilen Şarkılar"), tr("Your likes", "Yang kamu suka"), emptyList(), Icons.Rounded.Favorite, PinPink) { nav.openCollection("VLLM") })
         add(PinCard(tr("Downloaded", "İndirilenler"), songCount(downloaded.size), downloaded.art(), Icons.Rounded.DownloadDone, PinGreen, offline = true) { onOpenList("downloads") })
-        if (smartOn || offlineMix.isNotEmpty()) {
-            val planned = (offlineMix + mixPlan).distinctBy { it.id }.size
-            add(PinCard(
-                tr("Offline Mix", "Çevrimdışı Miks"),
-                if (planned > offlineMix.size) "${offlineMix.size} / ${songCount(planned)} \u00B7 Auto" else "${songCount(offlineMix.size)} \u00B7 Auto",
-                offlineMix.art(), Icons.Rounded.AutoAwesome, PinPurple, offline = true,
-            ) { onOpenList("offline") })
-        }
     }
 
     val overlay = LocalOverlay.current

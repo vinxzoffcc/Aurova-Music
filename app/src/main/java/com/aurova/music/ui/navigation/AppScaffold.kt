@@ -267,6 +267,16 @@ fun AppScaffold(connection: PlayerConnection) {
             }
         }
     }
+    LaunchedEffect(Unit) {
+        PendingNav.openChat.collect { go ->
+            if (go) {
+                PendingNav.openChat.value = false
+                nowPlayingOpen = false
+                pagerState.animateScrollToPage(Tab.You.ordinal, animationSpec = TabSpring)
+                controllers[Tab.You.ordinal].navigate("chat") { launchSingleTop = true }
+            }
+        }
+    }
     // Room invite link: open the chat (it joins the room itself).
     LaunchedEffect(Unit) {
         PendingNav.room.collect { code ->
@@ -290,7 +300,7 @@ fun AppScaffold(connection: PlayerConnection) {
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(8_000)
-        runCatching { connection.library.saveStats(); com.aurova.music.data.CloudBackup.maybeRun(appCtx) }
+        runCatching { connection.library.saveStats() }
     }
     val overlay = remember { OverlayController() }
     val menus = remember(navActions, overlay) { MenuFactory(connection, navActions, overlay) }
@@ -569,6 +579,9 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
         }
         composable("login") {
             Page { LoginScreen(onDone = { controller.popBackStack() }) }
+        }
+        composable("musicaccount") {
+            Page { com.aurova.music.ui.account.MusicAccountScreen(onBack = { controller.popBackStack() }, onConnect = { controller.navigate("login") }) }
         }
     }
 }
@@ -1048,4 +1061,6 @@ object PendingNav {
     val openSearch = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** A room invite link was opened: the code to join (consumed by the chat screen). */
     val room = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Home asked to open "Dengar Bersama". */
+    val openChat = kotlinx.coroutines.flow.MutableStateFlow(false)
 }

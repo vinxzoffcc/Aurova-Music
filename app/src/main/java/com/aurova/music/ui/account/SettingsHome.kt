@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.BugReport
@@ -85,9 +86,8 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         Entry(tr("Lyrics", "Lirik"), "lock screen terjemahan translate layar kunci", "lyrics", Icons.Rounded.Lyrics),
         Entry("Dynamic Island", "kapsul capsule accessibility aksesibilitas", "@island", Icons.Rounded.PhoneAndroid),
         Entry(tr("Profile and chat", "Profil dan obrolan"), "profil chat username foto", "@profile", Icons.Rounded.Edit),
-        Entry(tr("Automatic", "Otomatis"), "resume notifikasi rilis", "auto", Icons.Rounded.AutoMode),
         Entry(tr("Backup", "Cadangan"), "backup restore cloud cadangan", "backup", Icons.Rounded.CloudUpload),
-        Entry(tr("More", "Lainnya"), "skip silence cache layar", "extra", Icons.Rounded.Tune),
+        Entry(tr("Music account", "Akun musik"), "youtube beranda pustaka hubungkan akun", "@music", Icons.Rounded.LibraryMusic),
         Entry(tr("Report a problem", "Laporkan masalah"), "bug report masalah", "help", Icons.Rounded.BugReport),
         Entry(tr("About Aurova", "Tentang Aurova"), "versi about", "about", Icons.Rounded.Info),
         Entry(tr("Streak", "Streak"), "streak api flame", "streak", Icons.Rounded.LocalFireDepartment),
@@ -101,7 +101,7 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
             }
             hits.forEachIndexed { i, h ->
                 SettingRow(h.icon, h.title, "", last = i == hits.lastIndex) {
-                    when (h.target) { "@island" -> onIsland(); "@profile" -> onOpen("profile"); else -> onSection(h.target) }
+                    when (h.target) { "@island" -> onIsland(); "@profile" -> onOpen("profile"); "@music" -> onOpen("musicaccount"); else -> onSection(h.target) }
                 }
             }
         }
@@ -132,25 +132,17 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 
-    // --- main sections as list rows (same style as Features)
+    // --- one aligned list: settings and features share the same rows
     Spacer(Modifier.height(18.dp))
     Group(tr("Settings", "Pengaturan")) {
-        SettingRow(Icons.Rounded.Palette, tr("Appearance", "Tampilan"), tr("Color, glass, language", "Warna, kaca, bahasa")) { onSection("look") }
+        SettingRow(Icons.Rounded.Palette, tr("Appearance", "Tampilan"), tr("Color, glass, motion, language", "Warna, kaca, gerakan, bahasa")) { onSection("look") }
         SettingRow(Icons.Rounded.PlayCircle, tr("Playback", "Pemutaran"), tr("Offline, cache, crossfade", "Offline, cache, crossfade")) { onSection("play") }
-        SettingRow(Icons.Rounded.GraphicEq, tr("Sound", "Suara"), tr("Equalizer and quality", "Equalizer dan kualitas")) { onSection("sound") }
-        SettingRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Lock screen, translation", "Layar kunci, terjemahan"), last = true) { onSection("lyrics") }
-    }
-
-    Spacer(Modifier.height(16.dp))
-    Group(tr("Features", "Fitur")) {
+        SettingRow(Icons.Rounded.GraphicEq, tr("Sound", "Suara"), tr("Quality, equalizer, volume", "Kualitas, equalizer, volume")) { onSection("sound") }
+        SettingRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Size, style, translation", "Ukuran, gaya, terjemahan")) { onSection("lyrics") }
         SettingRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
-        SettingRow(Icons.Rounded.Edit, tr("Profile and chat", "Profil dan obrolan"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
-        SettingRow(Icons.Rounded.AutoMode, tr("Automatic", "Otomatis"), tr("Auto resume, new release alerts", "Lanjut otomatis, notifikasi rilis baru")) { onSection("auto") }
-        SettingRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Save or restore your data", "Simpan atau pulihkan data kamu")) { onSection("backup") }
-        SettingRow(Icons.Rounded.Tune, tr("More", "Lainnya"), tr("Skip silence, keep screen on, clear cache", "Lewati hening, layar nyala, bersihkan cache"), last = true) { onSection("extra") }
-    }
-    Spacer(Modifier.height(16.dp))
-    Group(tr("Support", "Dukungan")) {
+        SettingRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
+        SettingRow(Icons.Rounded.LibraryMusic, tr("Music account", "Akun musik"), tr("Optional: your own Home and Library", "Opsional: Beranda dan Pustaka pribadi")) { onOpen("musicaccount") }
+        SettingRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Back up and restore in one tap", "Cadangkan dan pulihkan sekali tap")) { onSection("backup") }
         SettingRow(Icons.Rounded.BugReport, tr("Report a problem", "Laporkan masalah"), tr("Text and screenshots", "Teks dan tangkapan layar")) { onSection("help") }
         SettingRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, updates, support", "Versi, pembaruan, dukungan"), last = true) { onSection("about") }
     }

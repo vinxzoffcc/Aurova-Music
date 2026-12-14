@@ -43,19 +43,16 @@ import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
 import kotlinx.coroutines.launch
 
-/** Settings › Cadangan: automatic online backup (no files to manage). */
+/** Settings › Cadangan: one tap to back up, one tap to restore. No files, codes or typing. */
 @Composable
 fun CloudBackupSection(connection: PlayerConnection) {
     val c = AppTheme.colors
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val user = ProfileStore.identity(ctx)
-    var on by remember { mutableStateOf(CloudBackup.enabled(ctx)) }
+    val signedIn = CloudBackup.key(ctx) != null
     var last by remember { mutableStateOf(CloudBackup.lastAt(ctx)) }
-    var busy by remember { mutableStateOf(false) }
-    var showCode by remember { mutableStateOf(false) }
-    var ru by remember { mutableStateOf("") }
-    var rc by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(0) }
+    var confirm by remember { mutableStateOf(false) }
     fun toast(s: String) = android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_LONG).show()
 
     Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(26.dp))
@@ -67,59 +64,56 @@ fun CloudBackupSection(connection: PlayerConnection) {
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(tr("Automatic backup", "Cadangan otomatis"), style = AppTheme.type.headline, color = c.label)
+                Text(tr("Backup", "Cadangan"), style = AppTheme.type.headline, color = c.label)
                 Text(
                     when {
-                        user == null -> tr("Sign in with Google first (Profile)", "Login Google dulu (Profil)")
-                        !on -> tr("Off", "Mati")
+                        !signedIn -> tr("Sign in with Google first (You tab)", "Login Google dulu (tab Kamu)")
                         last > 0 -> tr("Last backup ", "Cadangan terakhir ") + android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
-                        else -> tr("Will back up by itself", "Akan dicadangkan sendiri")
+                        else -> tr("No backup yet", "Belum ada cadangan")
                     },
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
             }
-            Switch(on, { on = it; CloudBackup.setEnabled(ctx, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            tr("Favorites, stats, history and settings are saved online under your account, no files needed.",
-                "Favorit, statistik, riwayat, dan pengaturan disimpan online atas akun lu, tanpa file."),
+            tr("Favorites, stats, history and settings are saved online to your Google account. Nothing to type, no files.",
+                "Favorit, statistik, riwayat, dan pengaturan disimpan online ke akun Google lu. Nggak ada yang diketik, nggak ada file."),
             style = AppTheme.type.footnote, color = c.secondaryLabel,
         )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Pill(if (busy) tr("Backing up…", "Mencadangkan…") else tr("Back up now", "Cadangkan sekarang"), Modifier.weight(1f)) {
-                if (user == null) { toast(tr("Sign in with Google first", "Login Google dulu")); return@Pill }
-                if (!busy) { busy = true; connection.library.saveStats()
+            Pill(if (busy == 1) tr("Backing up…", "Mencadangkan…") else tr("Back up", "Cadangkan"), Modifier.weight(1f)) {
+                if (!signedIn) { toast(tr("Sign in with Google first", "Login Google dulu")); return@Pill }
+                if (busy == 0) { busy = 1; connection.library.saveStats()
                     scope.launch {
                         CloudBackup.backup(ctx).onSuccess { last = CloudBackup.lastAt(ctx); toast(tr("Backed up", "Berhasil dicadangkan")) }
                             .onFailure { toast(tr("Couldn't back up. Check your connection.", "Gagal mencadangkan. Cek koneksi.")) }
-                        busy = false
+                        busy = 0
                     }
                 }
             }
-            Pill(tr("Recovery code", "Kode pemulihan"), Modifier.weight(1f)) { showCode = !showCode }
-        }
-        if (showCode) {
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(CloudBackup.codePretty(ctx), style = AppTheme.type.title2, color = c.label)
-                Text(tr("Keep it. A new phone needs your email (or username) and this code.", "Simpan ya. HP baru butuh email (atau username) dan kode ini."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+            Pill(if (busy == 2) tr("Restoring…", "Memulihkan…") else tr("Restore", "Pulihkan"), Modifier.weight(1f)) {
+                if (!signedIn) { toast(tr("Sign in with Google first", "Login Google dulu")); return@Pill }
+                if (busy == 0) confirm = true
             }
         }
-    }
-
-    Spacer(Modifier.height(18.dp))
-    Text(tr("RESTORE ON A NEW PHONE", "PULIHKAN DI HP BARU"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = Gutter + 14.dp, bottom = 6.dp))
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.elevated).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field(ru, tr("Email or username", "Email atau username")) { ru = it }
-        Field(rc, tr("Recovery code", "Kode pemulihan")) { rc = it }
-        Pill(tr("Restore", "Pulihkan"), Modifier.fillMaxWidth()) {
-            if (ru.isBlank() || rc.isBlank()) { toast(tr("Fill in both", "Isi dua-duanya")); return@Pill }
-            scope.launch {
-                CloudBackup.restore(ctx, ru, rc)
-                    .onSuccess { com.aurova.music.data.Backup.restart(ctx) }
-                    .onFailure { toast(tr("Not found, or the code is wrong", "Tidak ketemu, atau kodenya salah")) }
+        if (confirm) {
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(14.dp)) {
+                Text(tr("Replace the data on this phone with your last backup?", "Ganti data di HP ini dengan cadangan terakhir?"), style = AppTheme.type.subhead, color = c.label)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill(tr("Cancel", "Batal"), Modifier.weight(1f)) { confirm = false }
+                    Pill(tr("Restore", "Pulihkan"), Modifier.weight(1f)) {
+                        confirm = false; busy = 2
+                        scope.launch {
+                            CloudBackup.restore(ctx)
+                                .onSuccess { com.aurova.music.data.Backup.restart(ctx) }
+                                .onFailure { toast(tr("No backup found for this account", "Belum ada cadangan untuk akun ini")); busy = 0 }
+                        }
+                    }
+                }
             }
         }
     }
@@ -130,14 +124,5 @@ private fun Pill(label: String, modifier: Modifier, onClick: () -> Unit) {
     val c = AppTheme.colors
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.12f)).border(0.6.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp)).bounceClick(0.95f, onClick).padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
         Text(label, style = AppTheme.type.subhead, color = c.label)
-    }
-}
-
-@Composable
-private fun Field(value: String, hint: String, onChange: (String) -> Unit) {
-    val c = AppTheme.colors
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill).padding(horizontal = 14.dp, vertical = 12.dp)) {
-        if (value.isEmpty()) Text(hint, style = AppTheme.type.body, color = c.tertiaryLabel)
-        BasicTextField(value, onChange, singleLine = true, textStyle = AppTheme.type.body.copy(color = c.label), cursorBrush = SolidColor(Color(0xFFFFB020)), modifier = Modifier.fillMaxWidth())
     }
 }

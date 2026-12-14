@@ -866,7 +866,7 @@ class PlayerConnection @Inject constructor(
     fun importSpotify(link: String, onCreated: (String) -> Unit = {}) {
         scope.launch {
             if (!auth.isLoggedIn.value) {
-                val m = tr("Connect your music account first (You \u2192 Connect account), playlists are saved there.", "Hubungkan akun musik dulu (Kamu \u2192 Hubungkan akun), playlist disimpan di situ.")
+                val m = tr("Connect a music account first (Settings \u2192 Music account), playlists are saved there.", "Hubungkan akun musik dulu (Pengaturan \u2192 Akun musik), playlist disimpan di situ.")
                 importProgress.value = ImportProgress(4, message = m)
                 return@launch toast(m)
             }
