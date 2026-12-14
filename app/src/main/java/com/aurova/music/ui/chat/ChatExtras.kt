@@ -289,7 +289,11 @@ fun GoogleGate(onDone: () -> Unit) {
                 if (!busy) { busy = true; scope.launch {
                     com.aurova.music.data.GoogleLogin.signIn(a)
                         .onSuccess { ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone() }
-                        .onFailure { android.widget.Toast.makeText(ctx, tr("Sign-in cancelled", "Masuk dibatalkan"), android.widget.Toast.LENGTH_SHORT).show() }
+                        .onFailure { e ->
+                            android.util.Log.w("Aurova", "Google sign-in failed", e)
+                            val cancelled = e.javaClass.simpleName.contains("Cancellation")
+                            android.widget.Toast.makeText(ctx, if (cancelled) tr("Sign-in cancelled", "Masuk dibatalkan") else e.javaClass.simpleName + ": " + (e.message ?: "").take(140), android.widget.Toast.LENGTH_LONG).show()
+                        }
                     busy = false
                 } }
             }.padding(vertical = 15.dp),
