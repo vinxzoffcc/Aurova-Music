@@ -195,8 +195,6 @@ fun GoogleGate(onDone: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
         Text(tr("Sign in to Aurova", "Masuk ke Aurova"), style = AppTheme.type.title2, color = c.label)
-        Spacer(Modifier.size(8.dp))
-        Text(tr("Pick your Google account. Your name and username come from it, and you can change them in Settings.", "Pilih akun Google lu. Nama dan username diambil dari situ, bisa diubah di Pengaturan."), style = AppTheme.type.subhead, color = c.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(22.dp))
         Box(
             Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.CircleShape).background(Color.White).bounceClick(0.96f) {

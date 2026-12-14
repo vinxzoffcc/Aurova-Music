@@ -204,6 +204,35 @@ fun RoomPanel(
     val pos by connection.positionMs.collectAsStateWithLifecycle()
     val dur by connection.durationMs.collectAsStateWithLifecycle()
     Column(Modifier.padding(horizontal = Gutter)) {
+        if ((snap?.members?.size ?: 0) <= 1) {
+            val me = snap?.members?.firstOrNull()
+            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(
+                    Modifier.size(width = 220.dp, height = 112.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = 0.07f)),
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AvatarImage(me?.photo, me?.name ?: "A", 62.dp)
+                    Box(Modifier.width(18.dp).height(2.dp).background(Color.White.copy(alpha = 0.35f)))
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(Color.White))
+                    Box(Modifier.width(18.dp).height(2.dp).background(Color.White.copy(alpha = 0.35f)))
+                    Box(
+                        Modifier.size(62.dp).clip(CircleShape).border(2.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Add, null, tint = Color.White.copy(alpha = 0.5f)) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text(tr("Waiting for friends to join", "Menunggu teman bergabung"), style = AppTheme.type.headline, color = c.label)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier.bounceClick(0.95f, onInvite).clip(RoundedCornerShape(1000.dp)).background(c.label).padding(horizontal = 26.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Rounded.Add, null, tint = c.background, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text(tr("Invite friends", "Undang teman"), style = AppTheme.type.body, color = c.background)
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(78.dp).clip(RoundedCornerShape(16.dp)).background(c.fill)) {
                 song?.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }

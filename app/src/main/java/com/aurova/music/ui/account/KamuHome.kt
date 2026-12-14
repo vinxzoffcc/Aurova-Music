@@ -81,7 +81,6 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
     Spacer(Modifier.height(16.dp))
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Gutter), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Chip(Icons.Rounded.Forum, tr("Listen Together", "Dengar Bersama")) { onChat() }
-        Chip(Icons.Rounded.Insights, "Replay") { onOpen("replay") }
     }
 
     // --- today + streak
@@ -91,7 +90,8 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
     Column(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape)
             .background(Brush.linearGradient(listOf(Color(0xFFFF453A).copy(alpha = 0.18f), c.elevated)))
-            .border(0.8.dp, Color.White.copy(alpha = 0.08f), shape).padding(18.dp),
+            .border(0.8.dp, Color.White.copy(alpha = 0.08f), shape)
+            .bounceClick(0.98f) { onOpen("library/songs/recents") }.padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

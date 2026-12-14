@@ -122,7 +122,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         if (rc == null || !loggedIn) return@LaunchedEffect
         runRoomLoop(
             rc, uid, com.aurova.music.data.ProfileStore.name(ctx, account),
-            if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl, connection,
+            if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else (com.aurova.music.data.ProfileStore.googlePhoto(ctx) ?: account?.photoUrl), connection,
             onSnap = { snap = it },
             onGone = { kicked ->
                 scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, rc) }
@@ -212,9 +212,9 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
             GoogleGate { googled = true }
         } else {
             val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
-            val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl
+            val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else (com.aurova.music.data.ProfileStore.googlePhoto(ctx) ?: account?.photoUrl)
             if (room == null) {
-                Segmented(listOf(tr("Rooms", "Ruang"), tr("Public chat", "Obrolan umum")), tab) { i ->
+                Segmented(listOf(tr("Meetup", "Titik Temu"), tr("Public chat", "Obrolan umum")), tab) { i ->
                     tab = i; if (i == 1) room = "umum"
                 }
                 Text(
@@ -224,7 +224,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
                 )
                 Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     RoomPicker(
-                        defaultName = tr("Room of ", "Ruang ") + myName,
+                        defaultName = tr("Meetup of ", "Titik Temu ") + myName,
                         onCreate = ::createRoom, onEnter = { room = it },
                     )
                     Spacer(Modifier.height(16.dp))
@@ -311,7 +311,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         val rname = snap?.meta?.name.orEmpty()
         RoomQrDialog(rc, onSendPublic = {
             scope.launch {
-                ChatRepo.send("umum", uid, com.aurova.music.data.ProfileStore.name(ctx, account), if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl, "", roomCode = rc, roomName = rname.ifBlank { rc })
+                ChatRepo.send("umum", uid, com.aurova.music.data.ProfileStore.name(ctx, account), if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else (com.aurova.music.data.ProfileStore.googlePhoto(ctx) ?: account?.photoUrl), "", roomCode = rc, roomName = rname.ifBlank { rc })
                 android.widget.Toast.makeText(ctx, tr("Sent to Public chat", "Terkirim ke Obrolan umum"), android.widget.Toast.LENGTH_SHORT).show()
             }
             showQr = false
@@ -402,7 +402,7 @@ private fun RoomPicker(defaultName: String, onCreate: (String, Boolean, Boolean,
         Box(
             Modifier.fillMaxWidth().bounceClick(0.95f) { create = true }.clip(RoundedCornerShape(1000.dp)).background(c.label).padding(vertical = 20.dp),
             contentAlignment = Alignment.Center,
-        ) { Text("+  " + tr("Open a room", "Buka ruang"), style = AppTheme.type.body, color = c.background) }
+        ) { Text("+  " + tr("Create a Meetup", "Buat Titik Temu"), style = AppTheme.type.body, color = c.background) }
         Row(
             Modifier.fillMaxWidth().bounceClick(0.95f) { join = true }.glassChip(Color.White.copy(alpha = 0.10f)).padding(vertical = 19.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,

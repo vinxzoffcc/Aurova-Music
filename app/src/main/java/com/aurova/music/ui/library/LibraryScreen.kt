@@ -155,6 +155,11 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             .mapNotNull { connection.library.songFor(it.key)?.thumbnailUrl }.distinct().take(4)
     }
 
+    var myLists by remember { mutableStateOf(emptyList<CollectionItem>()) }
+    androidx.compose.runtime.LaunchedEffect(loggedIn) {
+        myLists = if (loggedIn) connection.myPlaylists().filter { it.type == com.enes.innertube.models.CollectionType.PLAYLIST } else emptyList()
+    }
+
     // Pinned cards: real artwork collages, like Apple Music's pinned items.
     val pins = buildList {
         add(PinCard(tr("Favorite Songs", "Favori Şarkılar"), songCount(favorites.size), favorites.art(), Icons.Rounded.Star, PinRed) { onOpenList("favorites") })
@@ -192,7 +197,9 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
-    fun importFromSpotify() = overlay.prompt(
+    var spotifyPick by remember { mutableStateOf(false) }
+    if (spotifyPick) com.aurova.music.ui.account.SpotifyPicker({ spotifyPick = false }) { id -> nav.openCollection("VL$id") }
+    fun importFromLink() = overlay.prompt(
         PromptSpec(
             title = tr("Import from Spotify", "Impor dari Spotify"),
             message = tr("Paste the link of a public Spotify playlist or album. The songs are matched and saved as a new playlist.", "Tempel link playlist atau album Spotify yang publik. Lagunya dicocokkan lalu disimpan jadi playlist baru."),
@@ -205,6 +212,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
+    fun importFromSpotify() { if (com.aurova.music.data.SpotifyAuth.connected(context)) spotifyPick = true else importFromLink() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.aurova.music.ui.navigation.PendingNav.spotifyImport.collect { go ->
             if (go) { com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = false; importFromSpotify() }
@@ -277,6 +285,9 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             item(key = "pins") {
                 Column(Modifier.padding(top = 8.dp).appear(2)) {
                     shownPins.forEach { pin -> PinRow(pin) }
+                    if (filter != LibFilter.Offline) myLists.forEach { pl ->
+                        PinRow(PinCard(pl.title, pl.subtitle ?: tr("Playlist", "Playlist"), listOfNotNull(pl.thumbnailUrl), Icons.AutoMirrored.Rounded.QueueMusic, PinPurple) { nav.openCollection(pl.browseId) })
+                    }
                 }
             }
         }

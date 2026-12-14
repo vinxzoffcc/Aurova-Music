@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -48,6 +49,9 @@ internal fun QuickChips(connection: PlayerConnection, onCollapse: () -> Unit) {
     }
     var studio by remember { androidx.compose.runtime.mutableStateOf(false) }
     if (studio) SoundStudio(connection) { studio = false }
+    var card by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val nowSong by connection.current.collectAsStateWithLifecycle()
+    if (card) nowSong?.let { SongCardSheet(it) { card = false } }
     androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Chip(Icons.Rounded.Speed, speedText, speed != 1f, Modifier.weight(1f)) {
@@ -62,7 +66,10 @@ internal fun QuickChips(connection: PlayerConnection, onCollapse: () -> Unit) {
             onCollapse(); connection.ambientOpen.value = true
         }
     }
-    Chip(Icons.Rounded.GraphicEq, tr("Sound studio", "Studio suara"), false, Modifier.fillMaxWidth()) { studio = true }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Chip(Icons.Rounded.GraphicEq, tr("Sound studio", "Studio suara"), false, Modifier.weight(1f)) { studio = true }
+        Chip(Icons.Rounded.AutoAwesome, tr("Story card", "Kartu lagu"), false, Modifier.weight(1f)) { card = true }
+    }
     }
 }
 

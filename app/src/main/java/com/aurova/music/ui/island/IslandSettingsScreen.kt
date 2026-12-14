@@ -376,7 +376,6 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
                 Theme(IslandPrefs.WHITE, tr("Day", "Siang"), Color(0xFFFFD6A5), Color(0xFFA0C4FF)),
                 Theme(IslandPrefs.GRADIENT, tr("Dusk", "Senja"), Color(0xFF7B2FF7), Color(0xFFF107A3)),
                 Theme(IslandPrefs.COVER, tr("From cover", "Dari sampul"), Color(0xFF11998E), Color(0xFF38EF7D)),
-                Theme(IslandPrefs.AUTO, tr("Follow phone", "Ikut HP"), Color(0xFF232526), Color(0xFFD7D2CC)),
             )
             Header(tr("Pick a look", "Pilih tampilan"))
             themes.chunked(2).forEach { row ->

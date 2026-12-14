@@ -1,5 +1,6 @@
 package com.aurova.music
 
+import kotlinx.coroutines.launch
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -48,6 +49,16 @@ class MainActivity : ComponentActivity() {
                 com.aurova.music.data.Shortcuts.OFFLINE_MIX -> playerConnection.playOfflineMix()
             }
             intent.removeExtra(com.aurova.music.data.Shortcuts.EXTRA_ACTION)
+        }
+        intent?.data?.takeIf { it.scheme == "aurova" && it.host == "spotify" }?.let { u ->
+            val code = u.getQueryParameter("code")
+            intent.data = null
+            if (code != null) kotlinx.coroutines.MainScope().let { sc -> sc.launch {
+                val ok = com.aurova.music.data.SpotifyAuth.finish(this@MainActivity, code)
+                android.widget.Toast.makeText(this@MainActivity, if (ok) com.aurova.music.ui.theme.tr("Spotify connected", "Spotify tersambung") else com.aurova.music.ui.theme.tr("Spotify sign-in failed", "Masuk Spotify gagal"), android.widget.Toast.LENGTH_LONG).show()
+                if (ok) com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = true
+            } }
+            return
         }
         intent?.data?.toString()?.let { link ->
             com.aurova.music.data.RoomLink.parse(link)?.let { code ->

@@ -115,7 +115,6 @@ fun FeedScreen(
     ) {
     ScreenScaffold(title, trailing = { AccountButton() }) {
         if (style == FeedStyle.Home) item(key = "streak") { StreakCard() }
-        if (style == FeedStyle.Home) item(key = "together") { TogetherCard() }
         if (online && !healthy) {
             item(key = "health") {
                 EmptyState(

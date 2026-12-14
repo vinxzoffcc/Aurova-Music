@@ -863,7 +863,7 @@ class PlayerConnection @Inject constructor(
     fun dismissImportProgress() { importProgress.value = null }
 
     /** Reads a public Spotify playlist/album link, finds each song and saves it as a playlist. */
-    fun importSpotify(link: String, onCreated: (String) -> Unit = {}) {
+    fun importSpotify(link: String, preloaded: com.aurova.music.data.SpotifyImport.Imported? = null, onCreated: (String) -> Unit = {}) {
         scope.launch {
             if (!auth.isLoggedIn.value) {
                 val m = tr("Connect a music account first (Settings \u2192 Music account), playlists are saved there.", "Hubungkan akun musik dulu (Pengaturan \u2192 Akun musik), playlist disimpan di situ.")
@@ -871,7 +871,7 @@ class PlayerConnection @Inject constructor(
                 return@launch toast(m)
             }
             importProgress.value = ImportProgress(0, message = tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
-            val data = com.aurova.music.data.SpotifyImport.load(link).getOrNull()
+            val data = preloaded ?: com.aurova.music.data.SpotifyImport.load(link).getOrNull()
             if (data == null) {
                 val m = tr("Couldn\u2019t read that link. Is the playlist public?", "Link tidak bisa dibaca. Pastikan playlist-nya publik.")
                 importProgress.value = ImportProgress(4, message = m)
@@ -914,6 +914,9 @@ class PlayerConnection @Inject constructor(
             }
         }
     }
+
+    suspend fun myPlaylists(): List<com.enes.innertube.models.CollectionItem> =
+        repository.library("FEmusic_liked_playlists").getOrNull().orEmpty()
 
     fun createPlaylist(title: String, songs: List<SongItem>, onCreated: (String) -> Unit = {}) {
         scope.launch {
