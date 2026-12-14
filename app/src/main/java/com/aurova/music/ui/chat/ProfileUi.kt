@@ -266,7 +266,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         }
         Spacer(Modifier.height(16.dp))
         ProfileGroup {
-            ProfileRow(Icons.AutoMirrored.Rounded.Logout, tr("Sign out", "Keluar"), danger = true, chevron = false, onClick = { connection.auth.logout(); onBack() })
+            ProfileRow(Icons.AutoMirrored.Rounded.Logout, tr("Sign out", "Keluar"), danger = true, chevron = false, onClick = { connection.auth.logout(); com.aurova.music.data.ProfileStore.setGoogle(ctx, "", "", null); onBack() })
             ProfileRow(Icons.Rounded.DeleteOutline, tr("Delete account", "Hapus akun"), danger = true, chevron = false, onClick = { confirmDelete = true })
         }
         Spacer(Modifier.height(140.dp))

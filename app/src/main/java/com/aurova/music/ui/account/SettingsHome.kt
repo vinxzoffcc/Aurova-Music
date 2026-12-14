@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Close
@@ -141,10 +144,34 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         SettingRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Size, style, translation", "Ukuran, gaya, terjemahan")) { onSection("lyrics") }
         SettingRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
         SettingRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
-        SettingRow(Icons.Rounded.LibraryMusic, tr("Music account", "Akun musik"), tr("Optional: your own Home and Library", "Opsional: Beranda dan Pustaka pribadi")) { onOpen("musicaccount") }
-        SettingRow(Icons.Rounded.CloudUpload, tr("Backup", "Cadangan"), tr("Back up and restore in one tap", "Cadangkan dan pulihkan sekali tap")) { onSection("backup") }
+        SettingRow(Icons.Rounded.Storage, "Data", tr("Storage, cache, backup", "Penyimpanan, cache, cadangan")) { onSection("data") }
         SettingRow(Icons.Rounded.BugReport, tr("Report a problem", "Laporkan masalah"), tr("Text and screenshots", "Teks dan tangkapan layar")) { onSection("help") }
         SettingRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, updates, support", "Versi, pembaruan, dukungan"), last = true) { onSection("about") }
+    }
+    Spacer(Modifier.height(18.dp))
+    Group(tr("Music source", "Asal musik")) {
+        val conn = com.aurova.music.playback.LocalPlayerConnection.current
+        val on = conn?.auth?.isLoggedIn?.collectAsState()?.value == true
+        SourceRow(tr("Music account", "Akun musik"), tr("Bring your own library", "Bawa pustaka kamu"), if (on) tr("Connected", "Tersambung") else tr("Sign in", "Masuk"), false) { onOpen("musicaccount") }
+        SourceRow("Spotify", tr("Playlists and covers by link", "Playlist dan sampul lewat tautan"), tr("Import", "Impor"), true) {
+            com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = true
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(title: String, subtitle: String, action: String, spotify: Boolean, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (spotify) SpotifyLogo(46.dp) else MusicSourceLogo(46.dp)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = AppTheme.type.headline, color = c.label)
+            Text(subtitle, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
+        }
+        Box(Modifier.clip(CircleShape).background(Color.White).bounceClick(0.94f, onClick).padding(horizontal = 16.dp, vertical = 9.dp)) {
+            Text(action, style = AppTheme.type.subhead, color = Color(0xFF111114))
+        }
     }
 }
 

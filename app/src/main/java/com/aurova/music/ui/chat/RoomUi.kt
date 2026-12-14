@@ -172,7 +172,7 @@ fun ActiveRoomsList(rooms: List<ActiveRoom>, loading: Boolean = false, onJoin: (
             Spacer(Modifier.size(8.dp))
             Text(tr("Active rooms", "Ruang aktif") + if (rooms.isNotEmpty()) " · ${rooms.size}" else "", style = AppTheme.type.subhead, color = c.secondaryLabel)
         }
-        if (loading) Text(tr("Looking for active rooms…", "Mencari ruang aktif…"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
+        if (loading) Box(Modifier.fillMaxWidth().padding(vertical = 36.dp), contentAlignment = Alignment.Center) { LoaderTile(72.dp) }
         else if (rooms.isEmpty()) Text(tr("No active rooms right now. Open one!", "Belum ada ruang aktif. Buka satu yuk!"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
         rooms.forEach { r ->
             Row(Modifier.fillMaxWidth().bounceClick(0.97f) { onJoin(r.code) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

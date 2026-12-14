@@ -44,7 +44,7 @@ object ProfileStore {
 
     /** A photo picked in the app (small data: picture), else the Google account photo. */
     fun photo(c: Context, account: AccountInfo?): String? =
-        p(c).getString("photo", null)?.takeIf { it.isNotBlank() } ?: account?.photoUrl
+        p(c).getString("photo", null)?.takeIf { it.isNotBlank() } ?: googlePhoto(c) ?: account?.photoUrl
 
     fun hasCustomPhoto(c: Context) = !p(c).getString("photo", null).isNullOrBlank()
     fun showStats(c: Context) = p(c).getBoolean("stats", true)

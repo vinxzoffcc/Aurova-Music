@@ -283,23 +283,46 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
 // ============================================================== pages
 private class Theme(val style: Int, val name: String, val a: Color, val b: Color)
 
-/** Big theme card: a swatch of the look, its name, and a tick. Different from a plain radio grid. */
+/** Theme card: a wallpaper swatch with a mini island drawn in that theme, its name, and a tick. */
 @Composable private fun ThemeCard(t: Theme, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val c = AppTheme.colors
     val shape = RoundedCornerShape(22.dp)
-    Box(
-        modifier.height(96.dp).clip(shape).background(Brush.linearGradient(listOf(t.a, t.b)))
+    val light = t.style == IslandPrefs.WHITE
+    val ink = if (light) Color(0xFF1C1C1E) else Color.White
+    val pill: Brush = when (t.style) {
+        IslandPrefs.BLACK -> Brush.verticalGradient(listOf(Color(0xFF0B0B0D), Color(0xFF000000)))
+        IslandPrefs.WHITE -> Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE9E9EE)))
+        IslandPrefs.CLEAR -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f)))
+        IslandPrefs.BLUR -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.38f), Color(0xFF3A3A40).copy(alpha = 0.55f)))
+        IslandPrefs.GRADIENT -> Brush.horizontalGradient(listOf(Color(0xFFFF9F0A), Color(0xFFBF5AF2)))
+        IslandPrefs.COVER -> Brush.horizontalGradient(listOf(Color(0xFF0A5C6B), Color(0xFF30D158)))
+        else -> Brush.horizontalGradient(listOf(Color(0xFF000000), Color(0xFFF2F2F7)))
+    }
+    Column(
+        modifier.clip(shape).background(Brush.linearGradient(listOf(t.a, t.b)))
             .border(if (selected) 2.dp else 0.8.dp, if (selected) Color.White else Color.White.copy(alpha = 0.18f), shape)
-            .bounceClick(0.95f, onClick).padding(12.dp),
+            .bounceClick(0.95f, onClick).padding(10.dp),
     ) {
-        Box(
-            Modifier.align(Alignment.TopStart).size(width = 54.dp, height = 18.dp).clip(CircleShape)
-                .background(Color.Black.copy(alpha = if (t.style == IslandPrefs.WHITE) 0.12f else 0.35f))
-                .border(0.6.dp, Color.White.copy(alpha = 0.3f), CircleShape),
-        )
-        Text(t.name, style = AppTheme.type.headline, color = if (t.style == IslandPrefs.WHITE) Color(0xFF1C1C1E) else Color.White, modifier = Modifier.align(Alignment.BottomStart))
-        if (selected) Box(Modifier.align(Alignment.TopEnd).size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(16.dp))
+        Box {
+            Row(
+                Modifier.fillMaxWidth().height(50.dp).clip(RoundedCornerShape(18.dp)).background(pill)
+                    .border(0.7.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(ink.copy(alpha = 0.28f)))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Box(Modifier.fillMaxWidth(0.7f).height(6.dp).clip(CircleShape).background(ink.copy(alpha = 0.85f)))
+                    Spacer(Modifier.height(5.dp))
+                    Box(Modifier.fillMaxWidth(0.45f).height(5.dp).clip(CircleShape).background(ink.copy(alpha = 0.45f)))
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t.name, style = AppTheme.type.headline, color = if (light) Color(0xFF1C1C1E) else Color.White, modifier = Modifier.weight(1f), maxLines = 1)
+            if (selected) Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Check, null, tint = Color.Black, modifier = Modifier.size(15.dp))
+            }
         }
     }
 }
@@ -347,13 +370,13 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
     when (tab) {
         0 -> {
             val themes = listOf(
-                Theme(IslandPrefs.BLUR, tr("Dew", "Embun"), Color(0xFF4B5D7A), Color(0xFF1C1C1E)),
-                Theme(IslandPrefs.CLEAR, tr("Crystal", "Kristal"), Color(0xFF5AC8FA), Color(0xFF1E3A5F)),
-                Theme(IslandPrefs.BLACK, tr("Night", "Malam"), Color(0xFF1C1C1E), Color(0xFF000000)),
-                Theme(IslandPrefs.WHITE, tr("Day", "Siang"), Color(0xFFF2F2F7), Color(0xFFC7C7CC)),
-                Theme(IslandPrefs.GRADIENT, tr("Dusk", "Senja"), Color(0xFFFF9F0A), Color(0xFF8E3FD6)),
-                Theme(IslandPrefs.COVER, tr("From cover", "Dari sampul"), Color(0xFF30D158), Color(0xFF0A5C6B)),
-                Theme(IslandPrefs.AUTO, tr("Follow phone", "Ikut HP"), Color(0xFF000000), Color(0xFFF2F2F7)),
+                Theme(IslandPrefs.BLUR, tr("Dew", "Embun"), Color(0xFF6E8DB8), Color(0xFF2A2F45)),
+                Theme(IslandPrefs.CLEAR, tr("Crystal", "Kristal"), Color(0xFF5AC8FA), Color(0xFF8E7CFF)),
+                Theme(IslandPrefs.BLACK, tr("Night", "Malam"), Color(0xFF3A3A55), Color(0xFF1A1A28)),
+                Theme(IslandPrefs.WHITE, tr("Day", "Siang"), Color(0xFFFFD6A5), Color(0xFFA0C4FF)),
+                Theme(IslandPrefs.GRADIENT, tr("Dusk", "Senja"), Color(0xFF7B2FF7), Color(0xFFF107A3)),
+                Theme(IslandPrefs.COVER, tr("From cover", "Dari sampul"), Color(0xFF11998E), Color(0xFF38EF7D)),
+                Theme(IslandPrefs.AUTO, tr("Follow phone", "Ikut HP"), Color(0xFF232526), Color(0xFFD7D2CC)),
             )
             Header(tr("Pick a look", "Pilih tampilan"))
             themes.chunked(2).forEach { row ->

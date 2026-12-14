@@ -155,10 +155,7 @@ fun ConnectLoader(room: Boolean, modifier: androidx.compose.ui.Modifier = androi
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        androidx.compose.material3.LinearProgressIndicator(
-            modifier = androidx.compose.ui.Modifier.width(160.dp).height(4.dp).clip(androidx.compose.foundation.shape.CircleShape),
-            color = androidx.compose.ui.graphics.Color(0xFFFFB020), trackColor = c.fill,
-        )
+        LoaderTile(84.dp)
         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.size(12.dp))
         androidx.compose.material3.Text(
             if (room) com.aurova.music.ui.theme.tr("Entering room…", "Masuk ke ruang…") else com.aurova.music.ui.theme.tr("Entering chat…", "Masuk ke obrolan…"),

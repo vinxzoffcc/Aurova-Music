@@ -111,7 +111,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 when (section) {
                     "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
                     "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
-                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "extra" -> tr("More", "Lainnya"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
+                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "data" -> "Data"; "extra" -> tr("More", "Lainnya"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
                 },
                 withStatusBar = false,
             )
@@ -121,7 +121,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
         Spacer(Modifier.height(24.dp))
 
-        if (part != 2) {
+        if (part == 0) {
             val pctx = androidx.compose.ui.platform.LocalContext.current
             // Re-read the profile now and then, so it updates right after signing in or renaming.
             val gEmail by androidx.compose.runtime.produceState<String?>(com.aurova.music.data.ProfileStore.googleEmail(pctx)) {
@@ -195,12 +195,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Spacer(Modifier.height(140.dp)); return@Column
         }
         if (part == 1) {
-            Spacer(Modifier.height(24.dp))
-            Spacer(Modifier.height(16.dp))
-            Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(vertical = 4.dp)) {
-                SettingsNavRow(Icons.Rounded.Insights, "Replay", tr("Your month in music", "Rekap musik bulanan kamu")) { onOpen("replay") }
-                SettingsNavRow(Icons.Rounded.DownloadDone, tr("Downloaded", "Unduhan"), tr("Songs you can play offline", "Lagu yang bisa diputar tanpa internet")) { onOpen("library/songs/downloads") }
-            }
+            KamuHome(account, onOpen = onOpen, onChat = onChat, onSignIn = onSignIn)
             Spacer(Modifier.height(140.dp)); return@Column
         }
         Spacer(Modifier.height(if (part == 2) 8.dp else 36.dp))
@@ -818,6 +813,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
         if (show("backup")) { Spacer(Modifier.height(4.dp)); CloudBackupSection(connection) }
+        if (part == 2 && section == "data") { Spacer(Modifier.height(4.dp)); DataSection(connection) }
         Spacer(Modifier.height(140.dp))
     }
 }

@@ -71,9 +71,34 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SHOW_UPDATE = "show_update"
     }
 
+    private val refreshListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == "highRefresh") applyRefreshRate()
+    }
+
+    /** Asks the screen for its highest refresh rate (same resolution) so scrolling and animation stay smooth on 90/120 Hz panels. */
+    private fun applyRefreshRate() {
+        runCatching {
+            val on = com.aurova.music.data.ExtraPrefs.bool(this, "highRefresh", true)
+            @Suppress("DEPRECATION") val d = windowManager.defaultDisplay
+            val cur = d.mode
+            val best = d.supportedModes
+                .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+                .maxByOrNull { it.refreshRate }
+            val lp = window.attributes
+            lp.preferredDisplayModeId = if (on && best != null) best.modeId else 0
+            window.attributes = lp
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyRefreshRate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.aurova.music.data.ExtraPrefs.prefs(this).registerOnSharedPreferenceChangeListener(refreshListener)
         playerConnection.initialize()
         handleIntent(intent)
         // Keep the system splash (icon on black) up until the in-app launch screen has drawn,

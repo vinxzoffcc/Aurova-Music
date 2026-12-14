@@ -277,6 +277,11 @@ fun AppScaffold(connection: PlayerConnection) {
             }
         }
     }
+    LaunchedEffect(Unit) {
+        PendingNav.spotifyImport.collect { go ->
+            if (go) pagerState.animateScrollToPage(Tab.Library.ordinal, animationSpec = TabSpring)
+        }
+    }
     // Room invite link: open the chat (it joins the room itself).
     LaunchedEffect(Unit) {
         PendingNav.room.collect { code ->
@@ -1063,4 +1068,6 @@ object PendingNav {
     val room = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     /** Home asked to open "Dengar Bersama". */
     val openChat = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Settings asked to start the Spotify playlist import (Library handles it). */
+    val spotifyImport = kotlinx.coroutines.flow.MutableStateFlow(false)
 }

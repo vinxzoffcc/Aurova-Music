@@ -205,6 +205,11 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.aurova.music.ui.navigation.PendingNav.spotifyImport.collect { go ->
+            if (go) { com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = false; importFromSpotify() }
+        }
+    }
     var filter by rememberSaveable { mutableStateOf(LibFilter.All) }
     val progress by connection.importProgress.collectAsStateWithLifecycle()
     val smart = com.aurova.music.data.SmartPlaylists.all(connection.library, downloadMap).filter { it.songs.isNotEmpty() }

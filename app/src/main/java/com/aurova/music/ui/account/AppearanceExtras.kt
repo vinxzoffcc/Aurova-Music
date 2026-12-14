@@ -113,6 +113,7 @@ fun LookExtras() {
     }
     GlassGroup(tr("Home and player", "Beranda dan pemutar")) {
         PrefToggle(ExtraPrefs.STREAK_HOME, tr("Streak on Home", "Streak di Beranda"), tr("The red flame card at the top of Home.", "Kartu api merah di atas Beranda."), true)
+        PrefToggle("highRefresh", tr("High refresh rate", "Refresh rate tinggi"), tr("Smoother scrolling and animation on 90/120 Hz screens.", "Scroll dan animasi lebih halus di layar 90/120 Hz."), true)
         PrefToggle(ExtraPrefs.STREAK_ANIM, tr("Flame animation", "Animasi api"), "", true)
         PrefToggle(ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"), tr("Only while a song is playing.", "Hanya saat lagu diputar."), false)
     }
