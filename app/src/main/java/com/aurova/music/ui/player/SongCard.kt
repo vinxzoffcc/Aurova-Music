@@ -137,7 +137,7 @@ object SongCard {
                     val p = Path().apply { addCircle(cx, cy, r, Path.Direction.CW) }
                     c.clipPath(p); crop(c, cover, RectF(cx - r, cy - r, cx + r, cy + r)); c.restore()
                 } else c.drawCircle(cx, cy, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = main })
-                for (i in 1..5) c.drawCircle(cx, cy, r - i * 55f, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.argb(40, 0, 0, 0) })
+                for (i in 1..5) c.drawCircle(cx, cy, r - i * 55f, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.argb(40, 0, 0, 0) })
                 c.drawCircle(cx, cy, 62f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(12, 12, 14) })
                 c.drawCircle(cx, cy, 16f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 255, 255, 255) })
                 text(title, tp(68f, 800), 110f, 1330f, 860, Layout.Alignment.ALIGN_CENTER, 2)
