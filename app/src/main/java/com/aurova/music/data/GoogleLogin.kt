@@ -9,7 +9,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 /** Fill WEB_CLIENT_ID (public, not a secret) to turn on the "Pilih akun" Google sheet. Empty = the step is skipped. */
 object GoogleConfig {
-    const val WEB_CLIENT_ID = "828886319966-9j05jvmq54l05s395f4i9b47ltmei0b1.apps.googleusercontent.com"
+    const val WEB_CLIENT_ID = "395296643480-6in3fhfrd47c7ea2acsa22hdhhp4a24p.apps.googleusercontent.com"
 }
 
 data class GoogleUser(val email: String, val name: String, val photo: String?)

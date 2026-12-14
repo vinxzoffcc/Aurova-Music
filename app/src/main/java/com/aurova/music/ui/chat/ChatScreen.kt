@@ -76,18 +76,17 @@ import com.enes.innertube.models.SongItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** "Dengar Bersama": public chat and private rooms. Needs a username, not Google. */
+/** "Dengar Bersama": public chat and private rooms. Requires a Google sign-in first — the account is the identity, no username is typed. */
 @Composable
 fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Unit = {}) {
     val c = AppTheme.colors
     val connection = LocalPlayerConnection.current ?: return
     val ctx = LocalContext.current
     val account by connection.auth.account.collectAsStateWithLifecycle()
-    // Chat needs a username (claimed online), not a Google sign-in.
-    var claimed by remember { mutableStateOf(com.aurova.music.data.ProfileStore.claimed(ctx) != null) }
-    val loggedIn = claimed
+    // Public chat and rooms open only after a Google sign-in — the account is the identity, no username is typed.
     var googled by remember { mutableStateOf(!com.aurova.music.data.GoogleLogin.available() || com.aurova.music.data.ProfileStore.googleEmail(ctx) != null) }
-    val uid = remember(claimed) { ChatRepo.userId(ctx, null) }
+    val loggedIn = googled
+    val uid = remember(googled) { ChatRepo.userId(ctx, null) }
     var tab by rememberSaveable { mutableIntStateOf(1) }          // 0 = rooms, 1 = public chat
     var room by rememberSaveable { mutableStateOf<String?>(null) }
     var online by remember { mutableIntStateOf(0) }
@@ -210,8 +209,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         }
 
         if (!loggedIn) {
-            if (!googled) GoogleGate { googled = true }
-            else UsernameGate(com.aurova.music.data.ProfileStore.googleName(ctx) ?: account?.handle ?: account?.name) { claimed = true }
+            GoogleGate { googled = true }
         } else {
             val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
             val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else account?.photoUrl

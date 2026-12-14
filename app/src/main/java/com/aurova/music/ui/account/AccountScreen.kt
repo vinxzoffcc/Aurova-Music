@@ -893,7 +893,6 @@ fun LoginScreen(onDone: () -> Unit) {
         mutableStateOf(
             when {
                 com.aurova.music.data.GoogleLogin.available() && com.aurova.music.data.ProfileStore.googleEmail(context) == null -> 0
-                com.aurova.music.data.ProfileStore.claimed(context) == null -> 1
                 else -> 2
             },
         )

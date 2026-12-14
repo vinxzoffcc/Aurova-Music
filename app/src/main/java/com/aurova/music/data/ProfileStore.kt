@@ -13,7 +13,7 @@ object ProfileStore {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("profile", Context.MODE_PRIVATE)
 
     fun name(c: Context, account: AccountInfo?): String =
-        p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: claimedUsername(c) ?: account?.name ?: "Aurova"
+        p(c).getString("name", null)?.takeIf { it.isNotBlank() } ?: claimedUsername(c) ?: googleName(c) ?: account?.name ?: "Aurova"
 
     /** Canonical form of a username: lowercase letters, digits and "_" only (dots are display-only). */
     fun canon(v: String) = v.lowercase().filter { it in 'a'..'z' || it in '0'..'9' || it == '_' }
@@ -36,7 +36,11 @@ object ProfileStore {
     fun username(c: Context, account: AccountInfo?, uid: String): String =
         p(c).getString("username", null)?.takeIf { it.isNotBlank() }
             ?: account?.handle?.lowercase()?.filter { it.isLetterOrDigit() || it == '_' || it == '.' }?.takeIf { it.isNotBlank() }
+            ?: googleEmail(c)?.substringBefore('@')?.lowercase()?.filter { it.isLetterOrDigit() || it == '_' || it == '.' }?.takeIf { it.isNotBlank() }
             ?: ("user" + uid.takeLast(4))
+
+    /** The key my online data is saved under: the claimed username, else the Google email in canon form (so a new phone can rebuild it by typing the email). */
+    fun identity(c: Context): String? = claimed(c) ?: googleEmail(c)?.let { canon(it) }?.takeIf { it.length >= 3 }
 
     /** A photo picked in the app (small data: picture), else the Google account photo. */
     fun photo(c: Context, account: AccountInfo?): String? =
@@ -51,8 +55,13 @@ object ProfileStore {
         return System.currentTimeMillis().also { sp.edit().putLong("joined", it).apply() }
     }
 
-    fun setGoogle(c: Context, email: String, name: String, photo: String?) =
-        p(c).edit().putString("gEmail", email).putString("gName", name).putString("gPhoto", photo).apply()
+    fun setGoogle(c: Context, email: String, name: String, photo: String?) {
+        val e = p(c).edit()
+        e.putString("gEmail", email).putString("gName", name).putString("gPhoto", photo)
+        // The Google account is the chat identity: a stable id, fixed the first time, so the same account keeps the same profile on a new phone.
+        if (uid(c) == null) e.putString("uid", "g_" + canon(email.substringBefore('@')).take(20))
+        e.apply()
+    }
     fun googleEmail(c: Context): String? = p(c).getString("gEmail", null)?.takeIf { it.isNotBlank() }
     fun googlePhoto(c: Context): String? = p(c).getString("gPhoto", null)?.takeIf { it.isNotBlank() }
     fun googleName(c: Context): String? = p(c).getString("gName", null)?.takeIf { it.isNotBlank() }

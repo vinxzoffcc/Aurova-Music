@@ -58,7 +58,7 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
     val c = AppTheme.colors
     val ctx = LocalContext.current
     val name = ProfileStore.name(ctx, account)
-    val user = ProfileStore.claimedUsername(ctx)
+    val user = ProfileStore.claimedUsername(ctx) ?: ProfileStore.googleEmail(ctx)?.substringBefore('@')?.lowercase()
 
     // --- search
     var query by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }

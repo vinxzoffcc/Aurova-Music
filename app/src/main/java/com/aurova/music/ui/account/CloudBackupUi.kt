@@ -49,7 +49,7 @@ fun CloudBackupSection(connection: PlayerConnection) {
     val c = AppTheme.colors
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    val user = ProfileStore.claimedUsername(ctx)
+    val user = ProfileStore.identity(ctx)
     var on by remember { mutableStateOf(CloudBackup.enabled(ctx)) }
     var last by remember { mutableStateOf(CloudBackup.lastAt(ctx)) }
     var busy by remember { mutableStateOf(false) }
@@ -70,7 +70,7 @@ fun CloudBackupSection(connection: PlayerConnection) {
                 Text(tr("Automatic backup", "Cadangan otomatis"), style = AppTheme.type.headline, color = c.label)
                 Text(
                     when {
-                        user == null -> tr("Create a username first (Profile and chat)", "Buat username dulu (Profil dan obrolan)")
+                        user == null -> tr("Sign in with Google first (Profile)", "Login Google dulu (Profil)")
                         !on -> tr("Off", "Mati")
                         last > 0 -> tr("Last backup ", "Cadangan terakhir ") + android.text.format.DateUtils.getRelativeTimeSpanString(last, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS)
                         else -> tr("Will back up by itself", "Akan dicadangkan sendiri")
@@ -82,14 +82,14 @@ fun CloudBackupSection(connection: PlayerConnection) {
         }
         Spacer(Modifier.height(10.dp))
         Text(
-            tr("Favorites, stats, history and settings are saved online under your username, no files needed.",
-                "Favorit, statistik, riwayat, dan pengaturan disimpan online atas username lu, tanpa file."),
+            tr("Favorites, stats, history and settings are saved online under your account, no files needed.",
+                "Favorit, statistik, riwayat, dan pengaturan disimpan online atas akun lu, tanpa file."),
             style = AppTheme.type.footnote, color = c.secondaryLabel,
         )
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Pill(if (busy) tr("Backing up…", "Mencadangkan…") else tr("Back up now", "Cadangkan sekarang"), Modifier.weight(1f)) {
-                if (user == null) { toast(tr("Create a username first", "Buat username dulu")); return@Pill }
+                if (user == null) { toast(tr("Sign in with Google first", "Login Google dulu")); return@Pill }
                 if (!busy) { busy = true; connection.library.saveStats()
                     scope.launch {
                         CloudBackup.backup(ctx).onSuccess { last = CloudBackup.lastAt(ctx); toast(tr("Backed up", "Berhasil dicadangkan")) }
@@ -104,7 +104,7 @@ fun CloudBackupSection(connection: PlayerConnection) {
             Spacer(Modifier.height(12.dp))
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(CloudBackup.codePretty(ctx), style = AppTheme.type.title2, color = c.label)
-                Text(tr("Keep it. A new phone needs your username and this code.", "Simpan ya. HP baru butuh username dan kode ini."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                Text(tr("Keep it. A new phone needs your email (or username) and this code.", "Simpan ya. HP baru butuh email (atau username) dan kode ini."), style = AppTheme.type.footnote, color = c.secondaryLabel)
             }
         }
     }
@@ -112,7 +112,7 @@ fun CloudBackupSection(connection: PlayerConnection) {
     Spacer(Modifier.height(18.dp))
     Text(tr("RESTORE ON A NEW PHONE", "PULIHKAN DI HP BARU"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = Gutter + 14.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(c.elevated).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Field(ru, tr("Username", "Username")) { ru = it }
+        Field(ru, tr("Email or username", "Email atau username")) { ru = it }
         Field(rc, tr("Recovery code", "Kode pemulihan")) { rc = it }
         Pill(tr("Restore", "Pulihkan"), Modifier.fillMaxWidth()) {
             if (ru.isBlank() || rc.isBlank()) { toast(tr("Fill in both", "Isi dua-duanya")); return@Pill }

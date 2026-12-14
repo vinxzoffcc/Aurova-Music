@@ -21,19 +21,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.aurova.music.data.ProfileStore
 import com.aurova.music.ui.chat.GoogleGate
-import com.aurova.music.ui.chat.UsernameGate
 import com.aurova.music.ui.components.bounceClick
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
 
-/** Sign-in: 0 pick Google account, 1 choose username, then done. Stage 2 (optional music account) is only opened from "Connect account". */
+/** Sign-in: 0 pick a Google account, then done. Stage 2 (optional music account) is only opened from "Connect account". */
 @Composable
 fun LoginSteps(stage: Int, onStage: (Int) -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val c = AppTheme.colors
     when (stage) {
-        0 -> GoogleGate { if (ProfileStore.claimed(ctx) == null) onStage(1) else onDone() }
-        1 -> UsernameGate(ProfileStore.googleName(ctx)) { onDone() }
+        0 -> GoogleGate { onDone() }
         else -> Column(
             Modifier.fillMaxSize().padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,

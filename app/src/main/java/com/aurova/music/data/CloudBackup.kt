@@ -14,8 +14,8 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 /**
- * Automatic online backup. Saved under the user's username in the cloud (compressed), refreshed by itself
- * every few hours while the app is used. A new phone restores with the username plus the recovery code.
+ * Automatic online backup. Saved under the user's identity (claimed username or Google email) in the cloud (compressed),
+ * refreshed by itself every few hours while the app is used. A new phone restores with the email plus the recovery code.
  */
 object CloudBackup {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("cloud_backup", Context.MODE_PRIVATE)
@@ -48,7 +48,7 @@ object CloudBackup {
 
     suspend fun backup(c: Context): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val user = ProfileStore.claimed(c) ?: error("no username")
+            val user = ProfileStore.identity(c) ?: error("no identity")
             val f = File(c.cacheDir, "cloud-backup.json")
             Backup.export(c, Uri.fromFile(f)).getOrThrow()
             val raw = f.readBytes(); f.delete()
@@ -62,7 +62,7 @@ object CloudBackup {
 
     /** Called when the app opens: refreshes the backup if it is older than a few hours. */
     suspend fun maybeRun(c: Context) {
-        if (!enabled(c) || ProfileStore.claimed(c) == null) return
+        if (!enabled(c) || ProfileStore.identity(c) == null) return
         if (System.currentTimeMillis() - lastAt(c) < SIX_HOURS) return
         backup(c)
     }

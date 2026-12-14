@@ -28,16 +28,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,116 +44,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.aurova.music.data.ChatRepo
 import com.aurova.music.data.MyRoom
 import com.aurova.music.data.ProfileStore
 import com.aurova.music.ui.components.Gutter
 import com.aurova.music.ui.components.bounceClick
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val Amber = Color(0xFFFFB020)
-
-/** First-time chat sign-up: pick a username (no Google, no guest). The name is claimed online so nobody else can use it. */
-@Composable
-fun UsernameGate(suggestion: String?, onDone: () -> Unit) {
-    val c = AppTheme.colors
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var name by remember { mutableStateOf(ProfileStore.canon(suggestion.orEmpty()).take(16)) }
-    // 0 empty, 1 checking, 2 free, 3 taken, 4 invalid, 5 offline
-    var state by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf(false) }
-    LaunchedEffect(name) {
-        if (name.isEmpty()) { state = 0; return@LaunchedEffect }
-        if (!ChatRepo.validUsername(name)) { state = 4; return@LaunchedEffect }
-        state = 1
-        delay(450)
-        ChatRepo.usernameAvailable(ctx, name).onSuccess { state = if (it) 2 else 3 }.onFailure { state = 5 }
-    }
-    val ok = state == 2 && !busy
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = Gutter + 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        Box(
-            Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Amber, Color(0xFFFF5A7A)))),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(name.firstOrNull()?.uppercase() ?: "@", style = AppTheme.type.title1, color = Color(0xFF1A1100))
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(tr("Create your username", "Buat username lu"), style = AppTheme.type.title2, color = c.label)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            tr("It shows in the public chat and rooms. No Google account needed.", "Dipakai di obrolan umum dan ruang. Nggak perlu akun Google."),
-            style = AppTheme.type.footnote, color = c.secondaryLabel, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(22.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.fill)
-                .border(1.dp, when (state) { 2 -> Color(0xFF30D158); 3, 4 -> Color(0xFFFF453A); else -> Color.Transparent }.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("@", style = AppTheme.type.body, color = c.secondaryLabel)
-            Spacer(Modifier.size(4.dp))
-            BasicTextField(
-                value = name,
-                onValueChange = { v -> name = v.lowercase().filter { ch -> ch in 'a'..'z' || ch in '0'..'9' || ch == '.' || ch == '_' }.take(16) },
-                singleLine = true, cursorBrush = SolidColor(c.label), textStyle = AppTheme.type.body.copy(color = c.label),
-                modifier = Modifier.weight(1f),
-                decorationBox = { inner ->
-                    if (name.isEmpty()) Text("username", style = AppTheme.type.body, color = c.tertiaryLabel)
-                    inner()
-                },
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            when (state) {
-                1 -> tr("Checking…", "Mengecek…")
-                2 -> tr("Available", "Tersedia")
-                3 -> tr("Already taken", "Username sudah dipakai")
-                4 -> tr("3 to 16 characters: a-z, 0-9, dot, underscore", "3 sampai 16 karakter: a-z, 0-9, titik, garis bawah")
-                5 -> tr("No connection", "Tidak ada koneksi")
-                else -> " "
-            },
-            style = AppTheme.type.footnote,
-            color = when (state) { 2 -> Color(0xFF30D158); 3, 4, 5 -> Color(0xFFFF453A); else -> c.secondaryLabel },
-        )
-        Spacer(Modifier.height(18.dp))
-        Box(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                .background(if (ok) Amber else c.fill)
-                .then(if (ok) Modifier.bounceClick(0.95f) {
-                    busy = true
-                    scope.launch {
-                        val r = ChatRepo.claimUsername(ctx, name)
-                        busy = false
-                        if (r.getOrNull() == true) { ProfileStore.setClaim(ctx, name); onDone() }
-                        else state = if (r.isSuccess) 3 else 5
-                    }
-                } else Modifier)
-                .padding(vertical = 17.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                if (busy) tr("Creating…", "Membuat…") else tr("Start chatting", "Mulai ngobrol"),
-                style = AppTheme.type.body, color = if (ok) Color(0xFF1A1100) else c.tertiaryLabel,
-            )
-        }
-    }
-}
 
 /** Rooms I made or joined. They stay here until I delete (host) or leave (member) them. */
 @Composable
@@ -266,7 +167,7 @@ fun ConnectLoader(room: Boolean, modifier: androidx.compose.ui.Modifier = androi
     }
 }
 
-/** First step of chat sign-up when Google sign-in is configured: Google's own account chooser. */
+/** Required gate for public chat and rooms: Google's own account chooser. There is no username step and no guest mode. */
 @androidx.compose.runtime.Composable
 fun GoogleGate(onDone: () -> Unit) {
     val c = AppTheme.colors
@@ -298,7 +199,7 @@ fun GoogleGate(onDone: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
         Text(tr("Sign in to Aurova", "Masuk ke Aurova"), style = AppTheme.type.title2, color = c.label)
         Spacer(Modifier.size(8.dp))
-        Text(tr("Pick your Google account, then choose a username.", "Pilih akun Google lu, lalu tentukan username."), style = AppTheme.type.subhead, color = c.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(tr("Pick your Google account to join the public chat and rooms.", "Pilih akun Google lu buat masuk ke obrolan umum dan ruang."), style = AppTheme.type.subhead, color = c.secondaryLabel, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.size(22.dp))
         Box(
             Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.CircleShape).background(Color.White).bounceClick(0.96f) {
@@ -320,8 +221,6 @@ fun GoogleGate(onDone: () -> Unit) {
             }.padding(vertical = 15.dp),
             contentAlignment = Alignment.Center,
         ) { Text(if (busy) tr("Opening…", "Membuka…") else tr("Sign in with Google", "Masuk dengan Google"), style = AppTheme.type.headline, color = Color(0xFF1C1C1E)) }
-        Spacer(Modifier.size(14.dp))
-        Text(tr("Skip", "Lewati"), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.bounceClick(0.95f) { onDone() }.padding(8.dp))
     }
     err?.let { m ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { err = null }) {
