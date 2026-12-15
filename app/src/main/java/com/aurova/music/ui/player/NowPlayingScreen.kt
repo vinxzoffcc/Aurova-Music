@@ -825,7 +825,8 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                             groups = listOf(pls.map { p ->
                                 MenuAction(p.name, Icons.Rounded.QueueMusic) { com.aurova.music.data.LocalPlaylists.add(p.id, listOf(song)) }
                             }),
-                        )
+                        ),
+                        at,
                     )
                 },
                 MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { onCollapse(); connection.ambientOpen.value = true },
