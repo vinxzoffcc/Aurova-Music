@@ -212,7 +212,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             },
         )
     )
-    fun importFromSpotify() { if (com.aurova.music.data.SpotifyAuth.connected(context)) spotifyPick = true else importFromLink() }
+    fun importFromSpotify() { if (com.aurova.music.data.SpotifyAuth.available && com.aurova.music.data.SpotifyAuth.connected(context)) spotifyPick = true else importFromLink() }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         com.aurova.music.ui.navigation.PendingNav.spotifyImport.collect { go ->
             if (go) { com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = false; importFromSpotify() }

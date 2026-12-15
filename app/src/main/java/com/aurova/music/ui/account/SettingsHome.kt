@@ -153,16 +153,6 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         val conn = com.aurova.music.playback.LocalPlayerConnection.current
         val on = conn?.auth?.isLoggedIn?.collectAsState()?.value == true
         SourceRow(tr("Music account", "Akun musik"), tr("Bring your own library", "Bawa pustaka kamu"), if (on) tr("Connected", "Tersambung") else tr("Sign in", "Masuk"), false) { onOpen("musicaccount") }
-        val sCtx = LocalContext.current
-        val sOn = com.aurova.music.data.SpotifyAuth.available && com.aurova.music.data.SpotifyAuth.connected(sCtx)
-        SourceRow(
-            "Spotify",
-            if (com.aurova.music.data.SpotifyAuth.available) tr("Sign in and bring your playlists", "Masuk dan bawa playlist kamu") else tr("Playlists and covers by link", "Playlist dan sampul lewat tautan"),
-            if (sOn || !com.aurova.music.data.SpotifyAuth.available) tr("Import", "Impor") else tr("Connect", "Sambungkan"), true,
-        ) {
-            if (com.aurova.music.data.SpotifyAuth.available && !sOn) com.aurova.music.data.SpotifyAuth.start(sCtx)
-            else com.aurova.music.ui.navigation.PendingNav.spotifyImport.value = true
-        }
     }
 }
 

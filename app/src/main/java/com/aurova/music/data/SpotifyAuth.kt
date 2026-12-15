@@ -25,7 +25,9 @@ object SpotifyAuth {
 
     data class Pl(val id: String, val name: String, val count: Int)
 
-    val available get() = CLIENT_ID.isNotBlank()
+    /** Off until the app owner has Premium (Spotify returns 403 otherwise). Link import is used instead. */
+    const val ENABLED = false
+    val available get() = ENABLED && CLIENT_ID.isNotBlank()
     private fun p(c: Context) = c.getSharedPreferences("spotify_auth", Context.MODE_PRIVATE)
     fun connected(c: Context) = !p(c).getString("refresh", null).isNullOrBlank()
     fun disconnect(c: Context) = p(c).edit().clear().apply()
