@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
@@ -478,7 +479,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         Segments(Icons.Rounded.TouchApp, tr("Hold", "Tahan"), listOf(tr("Move", "Pindahkan"), tr("Hide", "Sembunyikan")), IslandPrefs.hold(ctx)) { IslandPrefs.putInt(ctx, "hold", it) }
         SliderRow(Icons.Rounded.Timer, tr("Close by itself after", "Tutup sendiri setelah"), "${IslandPrefs.autoClose(ctx)} " + tr("sec", "dtk"), IslandPrefs.autoClose(ctx).toFloat(), 2f..15f) { IslandPrefs.putInt(ctx, "autoClose", it.toInt()) }
         SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) { IslandPrefs.putBool(ctx, "haptic", it) }
-        SwitchRow(Icons.Rounded.BatteryChargingFull, tr("Charging pill", "Info di-cas"), checked = IslandPrefs.chargePill(ctx)) { IslandPrefs.putBool(ctx, "chargePill", it) }
+        SwitchRow(Icons.Rounded.Bolt, tr("Charging pill", "Info di-cas"), checked = IslandPrefs.chargePill(ctx)) { IslandPrefs.putBool(ctx, "chargePill", it) }
     }
     Text(tr("Swipe the capsule up to hide it. Swipe the card up to close it.", "Usap kapsul ke atas untuk menyembunyikan. Usap kartu ke atas untuk menutup."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
 }
