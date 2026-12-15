@@ -430,6 +430,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     val toastCtx = androidx.compose.ui.platform.LocalContext.current
     var cooldownEnd by remember { mutableStateOf(0L) }
     var emojiOpen by remember { mutableStateOf(false) }
+    var stickerTab by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(0L) }
     LaunchedEffect(cooldownEnd) {
         while (System.currentTimeMillis() < cooldownEnd) { clock = System.currentTimeMillis(); delay(60) }
@@ -497,7 +498,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
                                 Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        Text(m.text, style = AppTheme.type.body, color = c.label, modifier = Modifier.padding(horizontal = 4.dp))
+                        ChatBody(m.text, c.label)
                         }
                     }
                 }
@@ -542,13 +543,18 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }
         }
     }
-    if (emojiOpen) Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+    if (emojiOpen) Column(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(260.dp).clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(8.dp),
     ) {
-        listOf("😀", "😂", "🥹", "❤️", "🔥", "👍", "😭", "🙏").forEach { e ->
-            Text(e, style = AppTheme.type.title2, modifier = Modifier.bounceClick(0.85f) { input = (input + e).take(500) })
+        Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+            MiniTab(tr("Emoji", "Emoji"), !stickerTab) { stickerTab = false }
+            MiniTab(tr("Stickers", "Stiker"), stickerTab) { stickerTab = true }
         }
+        Spacer(Modifier.height(6.dp))
+        if (stickerTab) StickerGrid(Modifier.weight(1f)) { d ->
+            emojiOpen = false
+            scope.launch { ChatRepo.send(room, uid, myName, myPhoto, d); refreshNow() }
+        } else EmojiGrid(Modifier.weight(1f)) { e -> input = (input + e).take(500) }
     }
     Row(
         Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth()
