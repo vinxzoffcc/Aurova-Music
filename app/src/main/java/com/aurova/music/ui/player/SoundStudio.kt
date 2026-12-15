@@ -1,5 +1,7 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -103,7 +105,7 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
                     Text(title, style = AppTheme.type.body, color = Color.White)
                     Text(sub, style = AppTheme.type.footnote, color = Color.White.copy(alpha = 0.6f))
                 }
-                Switch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
+                GlassSwitch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
             }
             Opt(tr("Even volume", "Volume rata"), tr("Every song plays at the same loudness.", "Semua lagu diputar di kekerasan yang sama."), soundCheck) { connection.settings.setSoundCheck(it) }
             Opt(tr("Skip silence", "Lewati hening"), tr("Cuts quiet gaps in songs.", "Memotong jeda sunyi di lagu."), skip) { skip = it; ExtraPrefs.set(ctx, ExtraPrefs.SKIP_SILENCE, it) }

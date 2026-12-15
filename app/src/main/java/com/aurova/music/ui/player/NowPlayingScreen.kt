@@ -1131,6 +1131,7 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
     )
     Spacer(Modifier.height(4.dp))
     val timeStyle = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    val showTotal = com.aurova.music.data.ExtraPrefs.bool(androidx.compose.ui.platform.LocalContext.current, com.aurova.music.data.ExtraPrefs.SHOW_TOTAL, false)
     Box(Modifier.fillMaxWidth()) {
         Text(formatMs(shown), style = timeStyle, color = Dim, modifier = Modifier.align(Alignment.CenterStart))
         // Like Apple's "Lossless" badge: shows when the stream is Premium quality.
@@ -1152,7 +1153,8 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
             }
         }
         Text(
-            if (durationMs > 0) "-" + formatMs(durationMs - shown) else "--:--",
+            if (durationMs <= 0) "--:--"
+            else if (showTotal) formatMs(durationMs) else "-" + formatMs(durationMs - shown),
             style = timeStyle, color = Dim, modifier = Modifier.align(Alignment.CenterEnd),
         )
     }

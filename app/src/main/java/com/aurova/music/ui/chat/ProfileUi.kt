@@ -1,5 +1,7 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -260,7 +262,7 @@ fun ProfileScreen(onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 RowIcon(Icons.Rounded.BarChart)
                 Text(tr("Show stats on profile", "Tampilkan statistik di profil"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
-                Switch(checked = stats, onCheckedChange = { stats = it; ProfileStore.setShowStats(ctx, it); sync() })
+                GlassSwitch(checked = stats, onCheckedChange = { stats = it; ProfileStore.setShowStats(ctx, it); sync() })
             }
             ProfileRow(Icons.Rounded.Podcasts, tr("View public profile", "Lihat profil publik"), onClick = { sync(); viewing = true })
         }

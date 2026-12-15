@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import androidx.compose.foundation.layout.imePadding
 import com.aurova.music.ui.theme.tr
 import androidx.compose.foundation.horizontalScroll
@@ -223,7 +225,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = dataSaver,
                     onCheckedChange = connection.settings::setDataSaver,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -245,7 +247,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = smart,
                     onCheckedChange = { on ->
                         connection.settings.setSmartDownloads(on)
@@ -274,7 +276,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         Text(tr("Use Mobile Data", "Mobil Veri Kullan"), style = AppTheme.type.body, color = c.label)
                         Text(tr("Off: the mix only downloads on Wi-Fi.", "Kapalı: miks yalnızca Wi-Fi'da indirilir."), style = AppTheme.type.footnote, color = c.secondaryLabel)
                     }
-                    Switch(
+                    GlassSwitch(
                         checked = cellular,
                         onCheckedChange = { connection.settings.setSmartOnCellular(it); if (it) connection.smart.refresh() },
                         colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -327,7 +329,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = lockLyrics,
                     onCheckedChange = connection.settings::setLockScreenLyrics,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -390,7 +392,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     Text(tr("Sound Check", "Ses Dengeleme"), style = AppTheme.type.body, color = c.label)
                     Text(tr("Plays every song at the same volume, using YouTube’s loudness data.", "YouTube'un ses yüksekliği verisiyle her şarkıyı aynı seviyede çalar."), style = AppTheme.type.footnote, color = c.secondaryLabel)
                 }
-                Switch(
+                GlassSwitch(
                     checked = soundCheck,
                     onCheckedChange = connection.settings::setSoundCheck,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -425,7 +427,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = autoResume,
                     onCheckedChange = {
                         connection.settings.setAutoResume(it)
@@ -457,7 +459,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = alerts,
                     onCheckedChange = connection.settings::setReleaseAlerts,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -468,6 +470,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 2 && section == "about") {
             val aboutCtx = androidx.compose.ui.platform.LocalContext.current
             var showSupport by remember { mutableStateOf(false) }
+            com.aurova.music.ui.components.AuroraBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             AboutHeader(onSupport = { showSupport = true })
             if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
                 Column(
@@ -571,7 +574,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = autoUpdate,
                     onCheckedChange = connection.settings::setAutoUpdateCheck,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -687,7 +690,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = refraction,
                     onCheckedChange = connection.settings::setGlassRefraction,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
@@ -729,7 +732,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
-                Switch(
+                GlassSwitch(
                     checked = premiumOn,
                     onCheckedChange = connection.settings::setPremiumAudio,
                     colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),

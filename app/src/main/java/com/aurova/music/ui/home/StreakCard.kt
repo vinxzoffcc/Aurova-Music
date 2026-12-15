@@ -1,5 +1,7 @@
 package com.aurova.music.ui.home
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import android.content.Intent
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -182,7 +184,7 @@ private fun StreakDialog(now: Int, best: Int, total: Int, week: List<Pair<String
             Spacer(Modifier.height(14.dp))
             @Composable fun Opt(label: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-                Switch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
+                GlassSwitch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
             }
             Opt(tr("Show streak on Home", "Tampilkan streak di Beranda"), home) { home = it; ExtraPrefs.set(ctx, ExtraPrefs.STREAK_HOME, it) }
             Opt(tr("Flame animation", "Animasi api"), anim) { anim = it; ExtraPrefs.set(ctx, ExtraPrefs.STREAK_ANIM, it) }

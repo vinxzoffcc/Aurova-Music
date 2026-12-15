@@ -143,7 +143,6 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         SettingRow(Icons.Rounded.GraphicEq, tr("Sound", "Suara"), tr("Quality, equalizer, volume", "Kualitas, equalizer, volume")) { onSection("sound") }
         SettingRow(Icons.Rounded.Lyrics, tr("Lyrics", "Lirik"), tr("Size, style, translation", "Ukuran, gaya, terjemahan")) { onSection("lyrics") }
         SettingRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
-        SettingRow(Icons.Rounded.Edit, tr("Profile", "Profil"), tr("Name, username, photo, stats", "Nama, username, foto, statistik")) { onOpen("profile") }
         SettingRow(Icons.Rounded.Storage, "Data", tr("Storage, cache, backup", "Penyimpanan, cache, cadangan")) { onSection("data") }
         SettingRow(Icons.Rounded.BugReport, tr("Report a problem", "Laporkan masalah"), tr("Text and screenshots", "Teks dan tangkapan layar")) { onSection("help") }
         SettingRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, updates, support", "Versi, pembaruan, dukungan"), last = true) { onSection("about") }

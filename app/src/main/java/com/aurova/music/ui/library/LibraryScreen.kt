@@ -228,8 +228,6 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             add(QuickAction(Icons.Rounded.MicExternalOn, tr("Artists", "Artis")) { onOpenLibrary(LibraryKind.Artists.route) })
             add(QuickAction(Icons.Rounded.Album, tr("Albums", "Album")) { onOpenLibrary(LibraryKind.Albums.route) })
         }
-        add(QuickAction(Icons.Rounded.LibraryMusic, tr("Import Spotify", "Impor Spotify")) { importFromSpotify() })
-        add(QuickAction(Icons.Rounded.FileDownload, tr("Import link", "Impor tautan")) { importPlaylist() })
     }
     Box(Modifier.fillMaxSize()) {
     ScreenScaffold(tr("Library", "Pustaka"), trailing = {
@@ -257,6 +255,17 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             }
         }
     }) {
+        // Summary: three glass tiles with your counts.
+        item(key = "stats") {
+            LibraryStats(
+                listOf(
+                    tr("Favorites", "Favorit") to favorites.size,
+                    tr("Playlists", "Playlist") to (localLists.size + myLists.size),
+                    tr("Downloaded", "Diunduh") to downloaded.size,
+                ),
+                Modifier.appear(0),
+            )
+        }
         // Quick actions: a scrolling strip of glass pills.
         item(key = "quick") {
             androidx.compose.foundation.lazy.LazyRow(
@@ -369,6 +378,26 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
 private enum class LibFilter(private val en: String, private val id: String) {
     All("All", "Semua"), Collections("Collections", "Koleksi"), Smart("Smart", "Pintar"), Offline("Offline", "Unduhan");
     val label get() = tr(en, id)
+}
+
+/** Three glass tiles that summarize the library. */
+@Composable
+private fun LibraryStats(stats: List<Pair<String, Int>>, modifier: Modifier = Modifier) {
+    val c = AppTheme.colors
+    Row(
+        modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        stats.forEach { (label, n) ->
+            Column(
+                Modifier.weight(1f).glassChip(Color.White.copy(alpha = 0.10f)).padding(vertical = 14.dp, horizontal = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("$n", style = AppTheme.type.title2.copy(fontWeight = FontWeight.Bold), color = c.label, maxLines = 1)
+                Text(label, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
+            }
+        }
+    }
 }
 
 private class QuickAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)

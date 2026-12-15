@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -66,7 +68,7 @@ fun PrefToggle(key: String, title: String, sub: String, default: Boolean) {
             Text(title, style = AppTheme.type.body, color = c.label)
             if (sub.isNotEmpty()) Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
         }
-        Switch(on, { on = it; ExtraPrefs.set(ctx, key, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
+        GlassSwitch(on, { on = it; ExtraPrefs.set(ctx, key, it) }, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
     }
 }
 

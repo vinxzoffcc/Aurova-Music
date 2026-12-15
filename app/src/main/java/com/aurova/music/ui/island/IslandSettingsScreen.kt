@@ -1,5 +1,7 @@
 package com.aurova.music.ui.island
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -211,7 +213,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
             Text(label, style = AppTheme.type.body, color = c.label)
             if (sub.isNotEmpty()) Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        GlassSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 

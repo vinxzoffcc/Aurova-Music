@@ -865,11 +865,6 @@ class PlayerConnection @Inject constructor(
     /** Reads a public Spotify playlist/album link, finds each song and saves it as a playlist. */
     fun importSpotify(link: String, preloaded: com.aurova.music.data.SpotifyImport.Imported? = null, onCreated: (String) -> Unit = {}) {
         scope.launch {
-            if (!auth.isLoggedIn.value) {
-                val m = tr("Connect a music account first (Settings \u2192 Music account), playlists are saved there.", "Hubungkan akun musik dulu (Pengaturan \u2192 Akun musik), playlist disimpan di situ.")
-                importProgress.value = ImportProgress(4, message = m)
-                return@launch toast(m)
-            }
             importProgress.value = ImportProgress(0, message = tr("Reading the Spotify playlist\u2026", "Membaca playlist Spotify\u2026"))
             val data = preloaded ?: com.aurova.music.data.SpotifyImport.load(link).getOrNull()
             if (data == null) {
@@ -902,7 +897,9 @@ class PlayerConnection @Inject constructor(
             }
             importProgress.value = ImportProgress(2, total, total, found = songs.size, missing = missing, name = data.name)
             toast(trd("${songs.size} of $total songs matched", "${songs.size} dari $total lagu cocok"))
-            val id = repository.createPlaylist(data.name, songs.map { it.id }).getOrNull()
+            // No music account: keep the imported playlist on this phone.
+            val id = if (!auth.isLoggedIn.value) "local:" + com.aurova.music.data.LocalPlaylists.create(data.name, songs)
+                else repository.createPlaylist(data.name, songs.map { it.id }).getOrNull()
             if (id != null) {
                 importProgress.value = ImportProgress(3, total, total, found = songs.size, missing = missing, name = data.name)
                 toast(trd("Created \u201C${data.name}\u201D", "\u201C${data.name}\u201D dibuat"))

@@ -136,29 +136,9 @@ fun Modifier.bounceClick(pressedScale: Float = 0.96f, onClick: () -> Unit): Modi
         if (com.aurova.music.data.Motion.ios) androidx.compose.animation.core.spring(dampingRatio = if (pressed) 0.9f else 0.55f, stiffness = (if (pressed) 2000f else 650f) * k)
         else androidx.compose.animation.core.tween(120)
     val scale by animateFloatAsState(if (pressed) pressedScale else 1f, animationSpec = spec, label = "press")
-    // Glass sheen: a soft light blooms where the finger touched, then fades when it lifts.
-    var touch by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
-    val sheen by animateFloatAsState(if (pressed) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(if (pressed) 80 else 420), label = "sheen")
-    // Where the finger went down, read from the press itself: no pointer input, so taps are never taken.
-    androidx.compose.runtime.LaunchedEffect(source) {
-        source.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press) touch = it.pressPosition }
-    }
     this
         .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.9f else 1f }
         .clickable(interactionSource = source, indication = null, onClick = onClick)
-        .drawWithContent {
-            drawContent()
-            if (sheen > 0f && touch.isSpecified) {
-                val r = size.maxDimension * 0.55f
-                drawCircle(
-                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f * sheen), androidx.compose.ui.graphics.Color.Transparent),
-                        center = touch, radius = r,
-                    ),
-                    radius = r, center = touch,
-                )
-            }
-        }
 }
 
 @Composable

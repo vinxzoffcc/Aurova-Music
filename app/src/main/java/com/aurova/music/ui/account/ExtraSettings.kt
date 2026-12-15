@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,7 +42,7 @@ fun ExtraSettings() {
                 Text(title, style = AppTheme.type.body, color = c.label)
                 Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
             }
-            Switch(
+            GlassSwitch(
                 checked = on, onCheckedChange = { on = it; ExtraPrefs.set(ctx, key, it) },
                 colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
             )
@@ -57,6 +59,11 @@ fun ExtraSettings() {
             ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"),
             tr("The screen won't sleep while the player is open and playing.", "Layar tidak mati selama pemutar terbuka dan lagu berjalan."),
             ExtraPrefs.keepScreenOn(ctx),
+        )
+        Toggle(
+            ExtraPrefs.SHOW_TOTAL, tr("Show total time", "Tampilkan total durasi"),
+            tr("Right side of the player shows song length instead of time left.", "Sisi kanan pemutar menampilkan panjang lagu, bukan sisa waktu."),
+            ExtraPrefs.bool(ctx, ExtraPrefs.SHOW_TOTAL, false),
         )
         // Image cache cleaner
         var size by remember { mutableStateOf(runCatching { coil3.SingletonImageLoader.get(ctx).diskCache?.size ?: 0L }.getOrDefault(0L)) }

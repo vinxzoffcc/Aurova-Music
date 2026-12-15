@@ -234,7 +234,8 @@ fun AccountButton() {
         contentAlignment = Alignment.Center,
     ) {
         Icon(Icons.Rounded.Person, "Account", tint = c.secondaryLabel, modifier = Modifier.size(22.dp))
-        account?.photoUrl?.let {
+        val avatarCtx = androidx.compose.ui.platform.LocalContext.current
+        com.aurova.music.data.ProfileStore.photo(avatarCtx, account)?.let {
             AsyncImage(it, "Account", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }

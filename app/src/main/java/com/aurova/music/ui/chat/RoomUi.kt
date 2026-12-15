@@ -1,5 +1,7 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.GlassSwitch
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -159,7 +161,7 @@ fun CreateRoomDialog(defaultName: String, onDismiss: () -> Unit, onCreate: (Stri
 fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = AppTheme.type.body, color = AppTheme.colors.label, modifier = Modifier.weight(1f).padding(end = 10.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        GlassSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
