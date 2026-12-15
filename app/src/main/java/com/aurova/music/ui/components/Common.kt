@@ -139,10 +139,13 @@ fun Modifier.bounceClick(pressedScale: Float = 0.96f, onClick: () -> Unit): Modi
     // Glass sheen: a soft light blooms where the finger touched, then fades when it lifts.
     var touch by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Offset.Unspecified) }
     val sheen by animateFloatAsState(if (pressed) 1f else 0f, animationSpec = androidx.compose.animation.core.tween(if (pressed) 80 else 420), label = "sheen")
+    // Where the finger went down, read from the press itself: no pointer input, so taps are never taken.
+    androidx.compose.runtime.LaunchedEffect(source) {
+        source.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press) touch = it.pressPosition }
+    }
     this
         .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.9f else 1f }
         .clickable(interactionSource = source, indication = null, onClick = onClick)
-        .pointerInput(Unit) { detectTapGestures(onPress = { touch = it; tryAwaitRelease() }) }
         .drawWithContent {
             drawContent()
             if (sheen > 0f && touch.isSpecified) {
