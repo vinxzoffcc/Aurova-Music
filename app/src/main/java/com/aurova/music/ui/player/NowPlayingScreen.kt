@@ -619,14 +619,23 @@ fun NowPlayingScreen(
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
                         // Grab handle: tap to show or hide the volume and extras.
+                        // Drag the handle up to open the sheet, down to close it, or tap it.
                         Box(
                             Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .size(width = 44.dp, height = 5.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.5f))
+                                .width(120.dp)
+                                .height(28.dp)
+                                .draggable(
+                                    orientation = Orientation.Vertical,
+                                    state = rememberDraggableState { delta ->
+                                        if (delta < -6f) sheetOpen = true else if (delta > 6f) sheetOpen = false
+                                    },
+                                )
                                 .clickable { sheetOpen = !sheetOpen },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(Modifier.size(width = 44.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.5f)))
+                        }
                         Spacer(Modifier.height(12.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
                             SongMoreMenu(current, connection, onCollapse)

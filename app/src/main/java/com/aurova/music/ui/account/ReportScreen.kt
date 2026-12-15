@@ -174,8 +174,15 @@ fun ReportForm() {
                             appendLine(text.trim())
                             if (withInfo) { appendLine(); appendLine("—"); appendLine(ProblemReport.deviceInfo(ctx)) }
                         }
-                        runCatching { ProblemReport.email(ctx, "Laporan Aurova · " + catLabel(cat), body, files) }
-                            .onFailure { Toast.makeText(ctx, tr("No mail app found", "E-posta uygulaması bulunamadı"), Toast.LENGTH_SHORT).show() }
+                        val mailed = runCatching { ProblemReport.email(ctx, "Laporan Aurova · " + catLabel(cat), body, files) }.isSuccess
+                        if (!mailed) {
+                            ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                ?.setPrimaryClip(android.content.ClipData.newPlainText("Laporan Aurova", body))
+                            Toast.makeText(ctx, tr("No mail app. The report is copied, send it to us on Telegram.", "Tidak ada aplikasi email. Laporan sudah disalin, kirim ke kami lewat Telegram."), Toast.LENGTH_LONG).show()
+                            runCatching {
+                                ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.aurova.music.data.Contact.TELEGRAM)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
                         sending = false
                     }
                 },

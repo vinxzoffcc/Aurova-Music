@@ -3,6 +3,9 @@ package com.aurova.music.ui.collection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,9 +63,21 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             return@Column
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
-            Spacer(Modifier.height(10.dp))
-            Text(pl.name, style = AppTheme.type.title1, color = c.label, maxLines = 2)
-            Text(trd("${pl.songs.size} songs", "${pl.songs.size} lagu"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(132.dp).clip(RoundedCornerShape(22.dp)).background(c.elevated), contentAlignment = Alignment.Center) {
+                    val art = pl.songs.firstOrNull()?.thumbnailUrl
+                    if (art != null) AsyncImage(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = c.secondaryLabel, modifier = Modifier.size(44.dp))
+                }
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(pl.name, style = AppTheme.type.title2, color = c.label, maxLines = 2)
+                    Spacer(Modifier.height(6.dp))
+                    Text(trd("${pl.songs.size} songs", "${pl.songs.size} lagu"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    Text(tr("Saved on this phone", "Disimpan di perangkat ini"), style = AppTheme.type.footnote, color = c.tertiaryLabel)
+                }
+            }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(
@@ -97,9 +112,15 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             }
             pl.songs.forEachIndexed { i, s ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).clickable { conn?.play(pl.songs, startIndex = i) }) {
-                        Text(s.title, style = AppTheme.type.headline, color = c.label, maxLines = 1)
-                        Text(s.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
+                    Row(Modifier.weight(1f).clickable { conn?.play(pl.songs, startIndex = i) }, verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.elevated)) {
+                            s.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(s.title, style = AppTheme.type.headline, color = c.label, maxLines = 1)
+                            Text(s.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
+                        }
                     }
                     IconButton(onClick = { LocalPlaylists.remove(pl.id, s.id) }) {
                         Icon(Icons.Rounded.Close, null, tint = c.secondaryLabel)

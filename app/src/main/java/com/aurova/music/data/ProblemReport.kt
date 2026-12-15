@@ -71,6 +71,8 @@ object ProblemReport {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
         }
+        // No mail app: the chooser would open empty and look like nothing happened. Say so instead.
+        if (base.resolveActivity(context.packageManager) == null) error("no mail app")
         val chooser = Intent.createChooser(base, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(chooser)
     }
