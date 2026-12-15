@@ -901,5 +901,13 @@
   "Your order": "Susunan kamu",
   "Remove from playlist": "Keluarkan dari playlist",
   "Slipped into the queue": "Diselipkan ke antrean",
-  "Sound settings": "Atur suara"
+  "Sound settings": "Atur suara",
+  "Tap the card to shrink it back to a capsule.": "Ketuk kartu untuk mengecilkan jadi kapsul.",
+  "Color of the equalizer bars on the card": "Warna batang equalizer di kartu",
+  "Shape of the song cover in the card": "Bentuk gambar lagu di kartu",
+  "What shows next to the capsule": "Apa yang tampil di samping kapsul",
+  "Look of the moving equalizer": "Tampilan equalizer yang bergerak",
+  "Overall size of the capsule": "Ukuran keseluruhan kapsul",
+  "What a single tap on the capsule does": "Apa yang terjadi saat kapsul diketuk",
+  "What holding the capsule does": "Apa yang terjadi saat kapsul ditahan"
 }

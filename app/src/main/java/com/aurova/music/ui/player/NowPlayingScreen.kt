@@ -550,6 +550,7 @@ fun NowPlayingScreen(
             Column(
                 Modifier
                     .fillMaxSize()
+                    .zIndex(1f)   // draw the label and title above the cover layer
                     .statusBarsPadding()
                     .navigationBarsPadding(),
             ) {
@@ -559,6 +560,15 @@ fun NowPlayingScreen(
                     style = AppTheme.type.footnote,
                     color = Color.White.copy(alpha = 0.8f),
                     modifier = Modifier.padding(start = 30.dp, top = 10.dp),
+                )
+                // Name of the song that is playing now.
+                Text(
+                    current.title,
+                    style = AppTheme.type.headline,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 30.dp, end = 30.dp, top = 2.dp),
                 )
 
                 AnimatedContent(
@@ -645,6 +655,7 @@ fun NowPlayingScreen(
                             onToggle = connection::togglePlayPause,
                             onNext = connection::skipNext,
                             onSound = { studioOpen = true },
+                            bare = true,
                         )
                         Spacer(Modifier.height(16.dp))
                         Row(
@@ -1245,6 +1256,7 @@ private fun Transport(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onSound: (() -> Unit)? = null,
+    bare: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1252,15 +1264,16 @@ private fun Transport(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val compact = LocalCompactControls.current
-        val side = if (compact) 52.dp else 64.dp
-        val main = if (compact) 68.dp else 88.dp
-        TransportButton(Icons.Rounded.SkipPrevious, tr("Previous", "Sebelumnya"), side, filled = false, onClick = onPrevious)
+        // Smaller than before, like the Auvalys player: skip buttons and play are closer to its size.
+        val side = if (compact) 40.dp else 46.dp
+        val main = if (compact) 54.dp else 64.dp
+        TransportButton(Icons.Rounded.SkipPrevious, tr("Previous", "Sebelumnya"), side, filled = false, bare = bare, onClick = onPrevious)
         TransportButton(
             if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
             if (isPlaying) tr("Pause", "Jeda") else tr("Play", "Putar"),
-            main, filled = true, onClick = onToggle,
+            main, filled = true, bare = bare, onClick = onToggle,
         )
-        TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, onClick = onNext)
+        TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, bare = bare, onClick = onNext)
         if (onSound != null) Box(
             // Same size as the skip buttons, solid white like the Auvalys sliders button.
             Modifier.size(side).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)).bounceClick(pressedScale = 0.86f, onClick = onSound),
@@ -1271,8 +1284,15 @@ private fun Transport(
 
 /** Aurova controls: frosted glass circles around skip, and a solid white play button that squishes on press. */
 @Composable
-private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, onClick: () -> Unit) {
+private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, bare: Boolean = false, onClick: () -> Unit) {
     val base = Modifier.size(size)
+    if (bare) {
+        // Glyph only, no circle behind it.
+        Box(base.bounceClick(pressedScale = 0.86f, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = Color.White, modifier = Modifier.size(size * 0.8f))
+        }
+        return
+    }
     Box(
         (if (filled) base.clip(CircleShape).background(Color.White)
         else base.glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f))

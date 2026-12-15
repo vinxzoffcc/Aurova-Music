@@ -15,6 +15,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -139,11 +140,23 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
     val t by infinite.animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Restart), label = "t")
     val glass = style == IslandPrefs.BLUR || style == IslandPrefs.CLEAR
     val shape = RoundedCornerShape(34.dp)
+    var expanded by remember { mutableStateOf(true) }   // tap the preview: card <-> capsule
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth()) {
     Box(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF1E5AA8), Color(0xFFFFB020), Color(0xFF0E6B5C)))).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1E5AA8), Color(0xFFFFB020), Color(0xFF0E6B5C)))).padding(14.dp)
+            .clickable { expanded = !expanded },
     ) {
-        Column(
+        if (!expanded) Row(
+            Modifier.align(Alignment.Center).clip(CircleShape).background(Color(bg)).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2E6FB5), Color(0xFF0E6B5C)))))
+            Spacer(Modifier.width(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(3) { i -> Box(Modifier.size(width = 3.dp, height = (8 + 4 * i).dp).clip(CircleShape).background(fgc)) }
+            }
+        } else Column(
             Modifier.fillMaxWidth().clip(shape)
                 .background(if (style == IslandPrefs.GRADIENT) Brush.horizontalGradient(listOf(Color(bg), Color.Black)) else Brush.horizontalGradient(listOf(Color(bg), Color(bg))))
                 .then(if (glass) Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent))).border(1.dp, Color.White.copy(alpha = 0.28f), shape) else Modifier)
@@ -184,6 +197,13 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
             }
         }
     }
+    Text(
+        if (expanded) tr("Tap the card to shrink it back to a capsule.", "Ketuk kartu untuk mengecilkan jadi kapsul.")
+        else tr("Tap the capsule to open the card.", "Ketuk kapsul untuk membuka kartu."),
+        style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel,
+        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp),
+    )
+    }
 }
 
 // ============================================================== pieces
@@ -220,12 +240,13 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
     }
 }
 
-@Composable private fun Segments(icon: ImageVector, label: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+@Composable private fun Segments(icon: ImageVector, label: String, options: List<String>, selected: Int, sub: String = "", onSelect: (Int) -> Unit) {
     val c = AppTheme.colors
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         IconBox(icon); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = AppTheme.type.body, color = c.label)
+            if (sub.isNotEmpty()) Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).padding(3.dp)) {
                 options.forEachIndexed { i, o ->
@@ -393,17 +414,17 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            ColorPage(ctx, tick = 0)
+            ColorPage(ctx, tick = tick)
             Header(tr("Cover shape", "Bentuk sampul"))
-            Card { Segments(Icons.Rounded.Image, tr("Cover", "Sampul"), listOf(tr("Square", "Kotak"), tr("Round", "Bulat")), if (IslandPrefs.coverRound(ctx)) 1 else 0) { IslandPrefs.putInt(ctx, "coverShape", it) } }
+            Card { Segments(Icons.Rounded.Image, tr("Cover", "Sampul"), listOf(tr("Square", "Kotak"), tr("Round", "Bulat")), if (IslandPrefs.coverRound(ctx)) 1 else 0, tr("Shape of the song cover in the card", "Bentuk gambar lagu di kartu")) { IslandPrefs.putInt(ctx, "coverShape", it) } }
         }
-        1 -> { CapsulePage(ctx, tick = 0); PlacePage(ctx, tick = 0) }
+        1 -> { CapsulePage(ctx, tick = tick); PlacePage(ctx, tick = tick) }
         2 -> {
-            CardPage(ctx, tick = 0)
+            CardPage(ctx, tick = tick)
             Header(tr("On a new song", "Saat lagu baru"))
             Card { SwitchRow(Icons.Rounded.GraphicEq, tr("Peek", "Intip sebentar"), tr("The island opens briefly when a song starts", "Island terbuka sebentar saat lagu mulai"), IslandPrefs.peek(ctx)) { IslandPrefs.putBool(ctx, "peek", it) } }
         }
-        else -> TouchPage(ctx, tick = 0)
+        else -> TouchPage(ctx, tick = tick)
     }
 
     Header("Widget")
@@ -424,16 +445,16 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
 
 @Composable private fun ColorPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     Header(tr("Equalizer color", "Warna equalizer"))
-    Card { Segments(Icons.Rounded.Palette, tr("Color", "Warna"), listOf(tr("Orange", "Oranye"), tr("White", "Putih"), tr("Cover", "Sampul")), IslandPrefs.eqColor(ctx)) { IslandPrefs.putInt(ctx, "eqColor", it) } }
+    Card { Segments(Icons.Rounded.Palette, tr("Color", "Warna"), listOf(tr("Orange", "Oranye"), tr("White", "Putih"), tr("Cover", "Sampul")), IslandPrefs.eqColor(ctx), tr("Color of the equalizer bars on the card", "Warna batang equalizer di kartu")) { IslandPrefs.putInt(ctx, "eqColor", it) } }
 }
 
 @Composable private fun CapsulePage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     Header(tr("Content", "Isi"))
     Card {
         SwitchRow(Icons.Rounded.Image, tr("Cover", "Sampul"), checked = IslandPrefs.showCover(ctx)) { IslandPrefs.putBool(ctx, "cover", it) }
-        Segments(Icons.Rounded.ViewAgenda, tr("Text", "Teks"), listOf(tr("None", "Tanpa"), tr("Title", "Judul")), IslandPrefs.text(ctx)) { IslandPrefs.putInt(ctx, "text", it) }
+        Segments(Icons.Rounded.ViewAgenda, tr("Text", "Teks"), listOf(tr("None", "Tanpa"), tr("Title", "Judul")), IslandPrefs.text(ctx), tr("What shows next to the capsule", "Apa yang tampil di samping kapsul")) { IslandPrefs.putInt(ctx, "text", it) }
         SwitchRow(Icons.Rounded.GraphicEq, "Equalizer", checked = IslandPrefs.eq(ctx)) { IslandPrefs.putBool(ctx, "eq", it) }
-        Segments(Icons.Rounded.GraphicEq, tr("Equalizer shape", "Bentuk equalizer"), listOf(tr("Bars", "Batang"), tr("Wave", "Gelombang"), tr("Dots", "Titik")), IslandPrefs.eqShape(ctx)) { IslandPrefs.putInt(ctx, "eqShape", it) }
+        Segments(Icons.Rounded.GraphicEq, tr("Equalizer shape", "Bentuk equalizer"), listOf(tr("Bars", "Batang"), tr("Wave", "Gelombang"), tr("Dots", "Titik")), IslandPrefs.eqShape(ctx), tr("Look of the moving equalizer", "Tampilan equalizer yang bergerak")) { IslandPrefs.putInt(ctx, "eqShape", it) }
     }
     Header(tr("Size", "Ukuran"))
     Card {
@@ -470,7 +491,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
     Card {
         SliderRow(Icons.Rounded.Place, tr("Distance from top", "Jarak dari atas"), "${IslandPrefs.offsetY(ctx)} dp", IslandPrefs.offsetY(ctx).toFloat(), -24f..80f) { IslandPrefs.putInt(ctx, "oy", it.toInt()) }
         val idx = IslandPrefs.sizeIndex(ctx)
-        Segments(Icons.Rounded.CropFree, tr("Size", "Ukuran"), listOf(tr("Small", "Kecil"), tr("Medium", "Sedang"), tr("Large", "Besar"), "Jumbo"), idx) { IslandPrefs.setSize(ctx, it) }
+        Segments(Icons.Rounded.CropFree, tr("Size", "Ukuran"), listOf(tr("Small", "Kecil"), tr("Medium", "Sedang"), tr("Large", "Besar"), "Jumbo"), idx, tr("Overall size of the capsule", "Ukuran keseluruhan kapsul")) { IslandPrefs.setSize(ctx, it) }
         NavRow(Icons.Rounded.CropFree, tr("Place on the front camera", "Taruh di kamera depan")) { IslandPrefs.putInt(ctx, "ox", 0); IslandPrefs.putInt(ctx, "oy", -4); IslandPrefs.putBool(ctx, "hug", true) }
         NavRow(Icons.Rounded.Place, tr("Back to center", "Kembali ke tengah")) { IslandPrefs.putInt(ctx, "ox", 0); IslandPrefs.putInt(ctx, "oy", 0); IslandPrefs.putBool(ctx, "hug", false) }
     }
@@ -481,8 +502,8 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
     val c = AppTheme.colors
     Header(tr("Tap and hold", "Ketuk dan tahan"))
     Card {
-        Segments(Icons.Rounded.TouchApp, tr("Tap", "Ketuk"), listOf(tr("Open card", "Buka kartu"), tr("Play/pause", "Putar/jeda"), tr("Next", "Berikutnya")), IslandPrefs.tap(ctx)) { IslandPrefs.putInt(ctx, "tap", it) }
-        Segments(Icons.Rounded.TouchApp, tr("Hold", "Tahan"), listOf(tr("Move", "Pindahkan"), tr("Hide", "Sembunyikan")), IslandPrefs.hold(ctx)) { IslandPrefs.putInt(ctx, "hold", it) }
+        Segments(Icons.Rounded.TouchApp, tr("Tap", "Ketuk"), listOf(tr("Open card", "Buka kartu"), tr("Play/pause", "Putar/jeda"), tr("Next", "Berikutnya")), IslandPrefs.tap(ctx), tr("What a single tap on the capsule does", "Apa yang terjadi saat kapsul diketuk")) { IslandPrefs.putInt(ctx, "tap", it) }
+        Segments(Icons.Rounded.TouchApp, tr("Hold", "Tahan"), listOf(tr("Move", "Pindahkan"), tr("Hide", "Sembunyikan")), IslandPrefs.hold(ctx), tr("What holding the capsule does", "Apa yang terjadi saat kapsul ditahan")) { IslandPrefs.putInt(ctx, "hold", it) }
         SliderRow(Icons.Rounded.Timer, tr("Close by itself after", "Tutup sendiri setelah"), "${IslandPrefs.autoClose(ctx)} " + tr("sec", "dtk"), IslandPrefs.autoClose(ctx).toFloat(), 2f..15f) { IslandPrefs.putInt(ctx, "autoClose", it.toInt()) }
         SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) { IslandPrefs.putBool(ctx, "haptic", it) }
     }

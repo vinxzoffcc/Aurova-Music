@@ -30,7 +30,12 @@ class QualityStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun isPremium(videoId: String) = videoId in _premium.value
 
-    private val _formats = MutableStateFlow<Map<String, String>>(emptyMap())
+    // Stored as "videoId<TAB>label" lines, so the badge survives an app restart.
+    private val _formats = MutableStateFlow(
+        prefs.getStringSet(FORMAT_KEY, emptySet()).orEmpty().mapNotNull { line ->
+            line.split('\t', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        }.toMap(),
+    )
     /** Video id -> label like "Opus · 132 kbps", for the player's quality badge. */
     val formats: StateFlow<Map<String, String>> = _formats.asStateFlow()
 
@@ -41,9 +46,10 @@ class QualityStore @Inject constructor(@ApplicationContext context: Context) {
             mimeType.contains("mp4a", ignoreCase = true) || mimeType.contains("mp4", ignoreCase = true) -> "AAC"
             else -> "Audio"
         }
-        val label = if (bitrate > 0) "$codec · ${bitrate / 1000} kbps" else codec
+        val label = if (bitrate > 0) "$codec • ${bitrate / 1000} kbps" else codec
         if (_formats.value[videoId] == label) return
         _formats.value = _formats.value + (videoId to label)
+        prefs.edit().putStringSet(FORMAT_KEY, _formats.value.map { "${it.key}\t${it.value}" }.toSet()).apply()
     }
 
     private val loudPrefs = prefs
@@ -55,5 +61,5 @@ class QualityStore @Inject constructor(@ApplicationContext context: Context) {
     fun loudness(videoId: String): Float? =
         if (loudPrefs.contains("l_$videoId")) loudPrefs.getFloat("l_$videoId", 0f) else null
 
-    private companion object { const val KEY = "premium_ids" }
+    private companion object { const val KEY = "premium_ids"; const val FORMAT_KEY = "format_labels" }
 }
