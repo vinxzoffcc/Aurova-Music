@@ -73,8 +73,8 @@ fun GlassSwitch(
             .width(51.dp)
             .height(31.dp)
             .clip(CircleShape)
-            .background(track.copy(alpha = if (enabled) 0.6f else 0.3f))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .background(track.copy(alpha = if (enabled) 0.8f else 0.35f))
+            .border(1.5.dp, Color.White.copy(alpha = 0.6f), CircleShape)
             .pointerInput(enabled) {
                 if (!enabled) return@pointerInput
                 detectHorizontalDragGestures(
@@ -105,7 +105,7 @@ fun GlassSwitch(
                 .width(thumbW.dp)
                 .clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.98f), Color.White.copy(alpha = 0.6f))))
-                .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                .border(1.5.dp, Color.White.copy(alpha = 0.9f), CircleShape),
         )
     }
 }

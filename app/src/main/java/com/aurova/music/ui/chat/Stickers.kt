@@ -149,3 +149,10 @@ fun StickerGrid(modifier: Modifier, onSend: (String) -> Unit) {
         }
     }
 }
+
+/** A short one-line preview of a message, for reply bars: stickers show as words, not raw data. */
+fun previewText(text: String): String = when {
+    text.startsWith(Stickers.IMG) -> "Stiker"
+    text.startsWith(Stickers.EMO) -> text.removePrefix(Stickers.EMO)
+    else -> text
+}

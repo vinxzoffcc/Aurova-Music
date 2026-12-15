@@ -2,6 +2,7 @@ package com.aurova.music.ui.player
 
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.widthIn
@@ -627,14 +628,6 @@ fun NowPlayingScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
-                        // Grab handle: just a visual cue now; everything lives in the ⋯ menu.
-                        Box(
-                            Modifier
-                                .align(Alignment.CenterHorizontally)
-                                .size(width = 44.dp, height = 5.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.5f)),
-                        )
                         Spacer(Modifier.height(12.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
                             SongMoreMenu(current, connection, onCollapse, onStudio = { studioOpen = true })
@@ -651,6 +644,7 @@ fun NowPlayingScreen(
                             onPrevious = connection::skipPrevious,
                             onToggle = connection::togglePlayPause,
                             onNext = connection::skipNext,
+                            onSound = { studioOpen = true },
                         )
                         Spacer(Modifier.height(16.dp))
                         Row(
@@ -829,7 +823,9 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                         at,
                     )
                 },
-                MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { onCollapse(); connection.ambientOpen.value = true },
+                MenuAction(tr("Play next", "Putar setelah ini"), Icons.Rounded.QueueMusic) { connection.playNext(song) },
+                MenuAction(tr("Add to end of queue", "Tambah di akhir antrean"), Icons.Rounded.QueueMusic) { connection.addToQueue(song) },
+                MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { connection.ambientOpen.value = true },
                 MenuAction(sleepLabel, Icons.Rounded.Bedtime) {
                     overlay.showMenu(
                         com.aurova.music.ui.components.MenuSpec(
@@ -1250,6 +1246,7 @@ private fun Transport(
     onPrevious: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
+    onSound: (() -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1266,6 +1263,10 @@ private fun Transport(
             main, filled = true, onClick = onToggle,
         )
         TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, onClick = onNext)
+        if (onSound != null) Box(
+            Modifier.size(44.dp).clip(CircleShape).glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f).clickable { onSound() },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color.White, modifier = Modifier.size(20.dp)) }
     }
 }
 

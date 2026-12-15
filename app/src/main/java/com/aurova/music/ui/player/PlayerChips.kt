@@ -63,7 +63,7 @@ internal fun QuickChips(connection: PlayerConnection, onCollapse: () -> Unit) {
             connection.setSleepTimer(SleepSteps[sleepStep])
         }
         Chip(Icons.Rounded.Fullscreen, tr("Ambient", "Ambient"), false, Modifier.weight(1f)) {
-            onCollapse(); connection.ambientOpen.value = true
+            connection.ambientOpen.value = true
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

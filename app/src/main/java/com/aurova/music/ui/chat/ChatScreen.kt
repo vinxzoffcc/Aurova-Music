@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
@@ -486,7 +487,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
                     else {
                         val base = if (mine) Color.White.copy(alpha = 0.16f) else c.elevated
                         val bg by androidx.compose.animation.animateColorAsState(if (flash == m.key) amber.copy(alpha = 0.38f) else base, androidx.compose.animation.core.tween(350), label = "flash")
-                        Column(Modifier.clip(RoundedCornerShape(22.dp)).background(bg).padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        val isSticker = m.text.startsWith(Stickers.EMO) || m.text.startsWith(Stickers.IMG)
+                        Column(
+                            Modifier.clip(RoundedCornerShape(22.dp))
+                                .background(if (isSticker) Color.Transparent else bg)
+                                .padding(horizontal = if (isSticker) 0.dp else 12.dp, vertical = if (isSticker) 0.dp else 10.dp),
+                        ) {
                         if (m.replyName != null) Row(
                             Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))
                                 .then(if (m.replyKey != null) Modifier.clickable { jumpTo(m.replyKey) } else Modifier).padding(end = 10.dp),
@@ -495,7 +501,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
                             Box(Modifier.width(3.dp).height(38.dp).background(c.label.copy(alpha = 0.7f)))
                             Column(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
                                 Text(m.replyName, style = AppTheme.type.footnote, color = c.label, maxLines = 1)
-                                Text(m.replyText.orEmpty(), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(previewText(m.replyText.orEmpty()), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         ChatBody(m.text, c.label)
@@ -536,7 +542,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             Box(Modifier.width(3.dp).height(34.dp).background(amber))
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(tr("Replying to ", "Membalas ") + r.name, style = AppTheme.type.footnote, color = amber, maxLines = 1)
-                Text(r.text.ifBlank { r.songTitle.orEmpty() }, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(previewText(r.text.ifBlank { r.songTitle.orEmpty() }), style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(30.dp).bounceClick(0.85f) { replyTo = null }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
@@ -565,7 +571,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         Box(
             Modifier.size(40.dp).bounceClick(0.85f) { emojiOpen = !emojiOpen }.clip(CircleShape).background(if (current != null) Color.White.copy(alpha = 0.14f) else Color.Transparent),
             contentAlignment = Alignment.Center,
-        ) { Text("😀", style = AppTheme.type.title3, color = c.label) }
+        ) { Icon(Icons.Rounded.EmojiEmotions, null, tint = c.label, modifier = Modifier.size(22.dp)) }
         BasicTextField(
             value = input, onValueChange = { input = it.take(500) }, cursorBrush = SolidColor(c.label),
             textStyle = AppTheme.type.body.copy(color = c.label), modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
