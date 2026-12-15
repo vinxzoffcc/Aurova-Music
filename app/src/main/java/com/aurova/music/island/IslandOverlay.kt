@@ -139,6 +139,97 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         runCatching { wm.addView(pill, params) }.onSuccess { chargeView = pill; main.postDelayed({ removeCharge() }, 2600L) }
     }
 
+    private var bannerView: View? = null
+
+    /**
+     * The island itself grows into a notification: the capsule window stretches from its own size
+     * to a wide card (same spot, same glass), shows the app icon and text, then shrinks back.
+     */
+    private fun showBanner(b: IslandNotifs.Banner) {
+        if (!IslandPrefs.hasPermission(app)) return
+        removeBanner()
+        val startW = capsuleW()
+        val startH = capsuleH()
+        val endW = cardW()
+        val endH = dp(70)
+        val bg = GradientDrawable().apply {
+            setColor(Color.argb(240, 22, 22, 26))
+            setStroke(dp(1), Color.argb(60, 255, 255, 255))
+            cornerRadius = dpf(startH / 2f)
+        }
+        val content = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(16), dp(8))
+            alpha = 0f
+            val icon = ImageView(app).apply {
+                setImageDrawable(runCatching { app.packageManager.getApplicationIcon(b.pkg) }.getOrNull())
+            }
+            addView(icon, LinearLayout.LayoutParams(dp(44), dp(44)))
+            val col = LinearLayout(app).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+            if (b.app != b.title) col.addView(TextView(app).apply {
+                text = b.app; setTextColor(Color.argb(150, 255, 255, 255)); textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            col.addView(TextView(app).apply {
+                text = b.title; setTextColor(Color.WHITE); textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            if (b.text.isNotBlank()) col.addView(TextView(app).apply {
+                text = b.text; setTextColor(Color.argb(200, 255, 255, 255)); textSize = 13f
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            })
+            addView(col, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val container = FrameLayout(app).apply {
+            background = bg
+            clipToOutline = true
+            addView(content, FrameLayout.LayoutParams(-1, -1))
+        }
+        val main0 = lp
+        val params = WindowManager.LayoutParams(
+            startW, startH,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = main0?.gravity ?: (Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            x = main0?.x ?: 0
+            y = main0?.y ?: baseY()
+        }
+        fun morph(toExpanded: Boolean, onEnd: () -> Unit) {
+            val from = if (toExpanded) 0f else 1f
+            val to = if (toExpanded) 1f else 0f
+            ValueAnimator.ofFloat(from, to).apply {
+                duration = if (toExpanded) 420L else 300L
+                interpolator = OvershootInterpolator(if (toExpanded) 0.5f else 0f)
+                addUpdateListener { v ->
+                    val f = v.animatedValue as Float
+                    params.width = (startW + (endW - startW) * f).toInt().coerceAtLeast(1)
+                    params.height = (startH + (endH - startH) * f).toInt().coerceAtLeast(1)
+                    bg.cornerRadius = (params.height / 2f).coerceAtMost(dpf(34f))
+                    content.alpha = ((f - 0.55f) / 0.45f).coerceIn(0f, 1f)
+                    runCatching { wm.updateViewLayout(container, params) }
+                }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) { onEnd() }
+                })
+                start()
+            }
+        }
+        if (runCatching { wm.addView(container, params) }.isSuccess) {
+            bannerView = container
+            morph(true) {}
+            main.postDelayed({ morph(false) { removeBanner() } }, 4500L)
+        }
+    }
+
+    private fun removeBanner() {
+        val v = bannerView ?: return
+        bannerView = null
+        runCatching { wm.removeView(v) }
+    }
+
     private fun removeCharge() {
         val v = chargeView ?: return
         chargeView = null
@@ -198,7 +289,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     fun start() {
         player.addListener(playerListener)
-        IslandNotifs.onPosted = { line -> main.post { if (IslandPrefs.notifPill(app)) showPill(line) } }
+        IslandNotifs.onPosted = { b -> main.post { if (IslandPrefs.notifPill(app)) showBanner(b) } }
         syncBattery()
         runCatching {
             app.registerReceiver(power, android.content.IntentFilter().apply {
@@ -225,6 +316,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         IslandAccessService.listener = null
         runCatching { app.unregisterReceiver(power) }
         IslandNotifs.onPosted = null
+        removeBanner()
         removeBattery()
         removeCharge()
         player.removeListener(playerListener)
