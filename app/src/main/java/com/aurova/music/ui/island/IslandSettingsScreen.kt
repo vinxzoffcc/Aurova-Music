@@ -483,7 +483,6 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) { IslandPrefs.putBool(ctx, "haptic", it) }
         SwitchRow(Icons.Rounded.Bolt, tr("Charging pill", "Info di-cas"), checked = IslandPrefs.chargePill(ctx)) { IslandPrefs.putBool(ctx, "chargePill", it) }
         SwitchRow(Icons.Rounded.Notifications, tr("Notifications", "Notifikasi"), tr("Show new notifications in the island.", "Tampilkan notifikasi baru di island."), checked = IslandPrefs.notifPill(ctx)) { IslandPrefs.putBool(ctx, "notifPill", it) }
-        SwitchRow(Icons.Rounded.Bolt, tr("Battery %", "Persen baterai"), tr("Always show it beside the island.", "Selalu tampil di samping island."), checked = IslandPrefs.batteryAlways(ctx)) { IslandPrefs.putBool(ctx, "batteryAlways", it) }
         NavRow(Icons.Rounded.Settings, tr("Notification access", "Akses notifikasi")) {
             runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }

@@ -60,7 +60,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     /** Battery percent that sits beside the island all the time (like iOS), if the user keeps it on. */
     private fun syncBattery() {
-        val want = IslandPrefs.batteryAlways(app) && IslandPrefs.hasPermission(app)
+        // Only while a song is loaded, so it doesn't sit in the status bar all day.
+        val want = false // battery % removed from the island
         if (!want) { removeBattery(); return }
         if (batteryView != null) return
         // Plain text in the status bar, just left of the battery icon, like iOS.
@@ -74,7 +75,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(58); y = ((statusBarH() - dp(20)) / 2).coerceAtLeast(0) }
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(64); y = dp(7) }
         if (runCatching { wm.addView(tv, params) }.isSuccess) {
             batteryView = tv
             app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.let { updateBattery(it) }

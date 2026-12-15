@@ -133,7 +133,8 @@ fun AurovaTheme(
     glassRefraction: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val c = (if (darkTheme) DarkColors else LightColors).copy(accent = accent)
+    // No coloured accent: the app stays black, white and grey (the accent picker was removed).
+    val c = (if (darkTheme) DarkColors else LightColors).copy(accent = if (darkTheme) Color.White else Color.Black)
     val scheme = if (darkTheme) {
         darkColorScheme(
             primary = c.accent, background = c.background, surface = c.background,
