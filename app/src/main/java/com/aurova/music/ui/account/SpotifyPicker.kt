@@ -43,16 +43,16 @@ fun SpotifyPicker(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
     val conn = LocalPlayerConnection.current ?: return
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var items by remember { mutableStateOf<List<SpotifyAuth.Pl>?>(null) }
-    var failed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
-        SpotifyAuth.playlists(ctx).onSuccess { items = it }.onFailure { failed = true }
+        SpotifyAuth.playlists(ctx).onSuccess { items = it }.onFailure { failed = it.message ?: "error" }
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp)) {
             Text(tr("Your Spotify playlists", "Playlist Spotify kamu"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(12.dp))
             when {
-                failed -> Text(tr("Couldn’t load your playlists. Connect Spotify again.", "Playlist tidak bisa dimuat. Sambungkan Spotify lagi."), style = AppTheme.type.body, color = c.secondaryLabel)
+                failed != null -> Text(tr("Couldn’t load your playlists. ", "Playlist tidak bisa dimuat. ") + failed, style = AppTheme.type.body, color = c.secondaryLabel)
                 items == null -> Text(tr("Loading…", "Memuat…"), style = AppTheme.type.body, color = c.secondaryLabel)
                 items!!.isEmpty() -> Text(tr("No playlists found", "Tidak ada playlist"), style = AppTheme.type.body, color = c.secondaryLabel)
                 else -> Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {

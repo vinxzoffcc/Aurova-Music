@@ -79,8 +79,10 @@ object SpotifyAuth {
     private fun get(c: Context, url: String): JSONObject {
         val con = URL(url).openConnection() as HttpURLConnection
         con.setRequestProperty("Authorization", "Bearer " + token(c)); con.connectTimeout = 15_000; con.readTimeout = 20_000
-        if (con.responseCode !in 200..299) error("http ${con.responseCode}")
-        return JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+        val code = con.responseCode
+        val body = (if (code in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) error("HTTP $code: ${body.take(200)}")
+        return JSONObject(body)
     }
 
     suspend fun playlists(c: Context): Result<List<Pl>> = withContext(Dispatchers.IO) {
@@ -107,21 +109,26 @@ object SpotifyAuth {
     suspend fun tracks(c: Context, pl: Pl): Result<SpotifyImport.Imported> = withContext(Dispatchers.IO) {
         runCatching {
             val list = ArrayList<Pair<String, String>>()
-            var next: String? = if (pl.id == "liked") "https://api.spotify.com/v1/me/tracks?limit=50"
-            else "https://api.spotify.com/v1/playlists/${pl.id}/tracks?limit=100"
-            var pages = 0
-            while (next != null && pages++ < 30) {
-                val j = get(c, next)
-                val a = j.getJSONArray("items")
-                for (i in 0 until a.length()) {
-                    val it = a.optJSONObject(i) ?: continue
-                    val t = it.optJSONObject("track") ?: it.optJSONObject("item") ?: continue
-                    val title = t.optString("name")
-                    val artist = t.optJSONArray("artists")?.optJSONObject(0)?.optString("name").orEmpty()
-                    if (title.isNotBlank()) list.add(title to artist)
+            fun fetch(start: String) {
+                var next: String? = start
+                var pages = 0
+                while (next != null && pages++ < 30) {
+                    val j = get(c, next)
+                    val a = j.getJSONArray("items")
+                    for (i in 0 until a.length()) {
+                        val it = a.optJSONObject(i) ?: continue
+                        val t = it.optJSONObject("track") ?: it.optJSONObject("item") ?: continue
+                        val title = t.optString("name")
+                        val artist = t.optJSONArray("artists")?.optJSONObject(0)?.optString("name").orEmpty()
+                        if (title.isNotBlank()) list.add(title to artist)
+                    }
+                    next = j.optString("next").takeIf { it.isNotBlank() && it != "null" }
                 }
-                next = j.optString("next").takeIf { it.isNotBlank() && it != "null" }
             }
+            if (pl.id == "liked") fetch("https://api.spotify.com/v1/me/tracks?limit=50")
+            else runCatching { fetch("https://api.spotify.com/v1/playlists/${pl.id}/items?limit=100") }
+                .recoverCatching { list.clear(); fetch("https://api.spotify.com/v1/playlists/${pl.id}/tracks?limit=100") }
+                .getOrThrow()
             if (list.isEmpty()) error("empty")
             SpotifyImport.Imported(if (pl.id == "liked") "Liked Songs" else pl.name, list)
         }
