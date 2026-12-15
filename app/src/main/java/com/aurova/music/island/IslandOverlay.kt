@@ -147,11 +147,12 @@ class IslandOverlay(private val app: Application, private val player: Player) {
      */
     private fun showBanner(b: IslandNotifs.Banner) {
         if (!IslandPrefs.hasPermission(app)) return
+        if (!player.isPlaying) return
         removeBanner()
         val startW = capsuleW()
         val startH = capsuleH()
-        val endW = cardW()
-        val endH = dp(70)
+        val endW = (cardW() * 0.82f).toInt()
+        val endH = dp(54)
         val bg = GradientDrawable().apply {
             setColor(Color.argb(240, 22, 22, 26))
             setStroke(dp(1), Color.argb(60, 255, 255, 255))
@@ -243,6 +244,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var cardTitle: TextView? = null
     private var cardArtist: TextView? = null
     private var cardLyric: TextView? = null
+    private var lyricsOn = false
+    private var actRow: LinearLayout? = null
     private var timeNow: TextView? = null
     private var timeLeft: TextView? = null
     private var cardEq: EqView? = null
@@ -256,7 +259,17 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     private val rebuildRun = Runnable { refresh(rebuild = true) }
     // Debounced: the settings screen answers the tap first, the real island follows a beat later.
-    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.removeCallbacks(rebuildRun); main.postDelayed(rebuildRun, 350) }
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        // Moving the island (arrows / slider) lands at once, no need to leave and come back.
+        if (key == "ox" || key == "oy") { main.post { placeNow() }; return@OnSharedPreferenceChangeListener }
+        main.removeCallbacks(rebuildRun); main.postDelayed(rebuildRun, 350)
+    }
+    private fun placeNow() {
+        val p = lp ?: return
+        val v = root ?: return
+        p.x = dp(IslandPrefs.offsetX(app)); p.y = baseY() + dp(IslandPrefs.offsetY(app))
+        runCatching { wm.updateViewLayout(v, p) }
+    }
     private fun fmt(ms: Long): String { val t = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(t / 60, t % 60) }
     private val ticker = object : Runnable {
         override fun run() {
@@ -267,7 +280,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
                     timeNow?.text = fmt(player.currentPosition); timeLeft?.text = "-" + fmt(d - player.currentPosition)
                 }
                 val line = LockScreenLyrics.latest?.removePrefix("♪")?.trim()
-                cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank()) View.GONE else View.VISIBLE }
+                cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank() || !lyricsOn) View.GONE else View.VISIBLE }
             }
             main.postDelayed(this, 400)
         }
@@ -454,9 +467,47 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val (prev, ps) = btn(R.drawable.ic_isl_prev, 46) { player.seekToPreviousMediaItem() }
         val (play, pls) = btn(R.drawable.ic_isl_pause, 56) { if (player.isPlaying) player.pause() else player.play() }
         val (next, ns) = btn(R.drawable.ic_isl_next, 46) { player.seekToNextMediaItem() }
+        fun openApp() { runCatching { app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i -> i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); app.startActivity(i) } } }
+        // Lirik: show or hide the lyric line on the card.
         val lyr = ImageView(app).apply {
-            setImageResource(R.drawable.ic_isl_lyrics); setColorFilter(soft); setPadding(dp(8), dp(8), dp(8), dp(8))
-            setOnClickListener { buzz(this); runCatching { app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i -> i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); app.startActivity(i) } } }
+            setImageResource(R.drawable.ic_isl_lyrics); setColorFilter(if (lyricsOn) fg else soft); setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener {
+                buzz(this)
+                lyricsOn = !lyricsOn
+                setColorFilter(if (lyricsOn) fg else soft)
+                cardLyric?.let { t -> val l = LockScreenLyrics.latest?.removePrefix("♪")?.trim(); t.visibility = if (lyricsOn && !l.isNullOrBlank()) View.VISIBLE else View.GONE }
+                armCollapse()
+            }
+        }
+        // Atur lagu: open the app on the song's options.
+        val atur = ImageView(app).apply {
+            setImageResource(R.drawable.ic_isl_menu); setColorFilter(soft); setPadding(dp(8), dp(8), dp(8), dp(8))
+            setOnClickListener { buzz(this); actRow?.let { r -> r.visibility = if (r.visibility == View.VISIBLE) View.GONE else View.VISIBLE }; armCollapse() }
+        }
+        // Inline song options (under the controls): repeat, shuffle, speed.
+        fun pill(label: String, onTap: (TextView) -> Unit): TextView = TextView(app).apply {
+            text = label; setTextColor(fg); textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(12), dp(6), dp(12), dp(6)); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { cornerRadius = dpf(20f); setColor(Color.argb(40, 255, 255, 255)) }
+            setOnClickListener { buzz(this); onTap(this); armCollapse() }
+        }
+        lateinit var pRepeat: TextView
+        lateinit var pShuffle: TextView
+        lateinit var pSpeed: TextView
+        fun repeatLabel() = when (player.repeatMode) { Player.REPEAT_MODE_ONE -> "Ulangi 1"; Player.REPEAT_MODE_ALL -> "Ulangi semua"; else -> "Ulangi" }
+        pRepeat = pill(repeatLabel()) { t -> player.repeatMode = when (player.repeatMode) { Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE; Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL; else -> Player.REPEAT_MODE_OFF }; t.text = repeatLabel() }
+        pShuffle = pill(if (player.shuffleModeEnabled) "Acak: on" else "Acak: off") { t -> player.shuffleModeEnabled = !player.shuffleModeEnabled; t.text = if (player.shuffleModeEnabled) "Acak: on" else "Acak: off" }
+        val speeds = floatArrayOf(1f, 1.25f, 1.5f, 2f)
+        pSpeed = pill("${player.playbackParameters.speed}x") { t ->
+            val cur = player.playbackParameters.speed
+            val next = speeds[(speeds.indexOfFirst { kotlin.math.abs(it - cur) < 0.01f }.let { if (it < 0) 0 else it } + 1) % speeds.size]
+            player.setPlaybackParameters(androidx.media3.common.PlaybackParameters(next)); t.text = "${next}x"
+        }
+        actRow = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; visibility = View.GONE
+            addView(pRepeat, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            addView(pShuffle, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            addView(pSpeed, LinearLayout.LayoutParams(-2, -2))
         }
         playBtn = play
         val texts = LinearLayout(app).apply {
@@ -484,12 +535,14 @@ class IslandOverlay(private val app: Application, private val player: Player) {
                 addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(30) }) }
             addView(mid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
             addView(lyr, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
+            addView(atur, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         }
         val c = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
             if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         }
         f.addView(c, FrameLayout.LayoutParams(-1, -1))
         bigArt = bArt; cardTitle = cTitle; cardArtist = cArtist; cardLyric = cLyric; progress = bar

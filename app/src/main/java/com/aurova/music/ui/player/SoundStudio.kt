@@ -161,14 +161,14 @@ private fun presetName(id: String): String = when (id) {
 
 /** Colour dot for each style, so the grid reads at a glance. */
 private fun styleColors(id: String): List<Color> = when (id) {
-    "bass" -> listOf(Color(0xFFFF7A59), Color(0xFFB0246B))
-    "vocal" -> listOf(Color(0xFF5CE1E6), Color(0xFF3A7BD5))
-    "treble" -> listOf(Color(0xFFFFE066), Color(0xFFFFB020))
-    "acoustic" -> listOf(Color(0xFF9CCC65), Color(0xFF2E7D32))
-    "electronic" -> listOf(Color(0xFF7C4DFF), Color(0xFF00E5FF))
-    "late" -> listOf(Color(0xFF3949AB), Color(0xFF12102B))
-    "loud" -> listOf(Color(0xFFFF5252), Color(0xFFFF9800))
-    "clear" -> listOf(Color(0xFFE0E0E0), Color(0xFF90A4AE))
-    "warm" -> listOf(Color(0xFFFFAB91), Color(0xFFD84315))
-    else -> listOf(Color(0xFF888888), Color(0xFF444444))
+    "bass" -> listOf(Color(0xFFFFFFFF), Color(0xFF8A8A8A))
+    "vocal" -> listOf(Color(0xFFEDEDED), Color(0xFF6E6E6E))
+    "treble" -> listOf(Color(0xFFFFFFFF), Color(0xFFB0B0B0))
+    "acoustic" -> listOf(Color(0xFFD6D6D6), Color(0xFF7A7A7A))
+    "electronic" -> listOf(Color(0xFFBDBDBD), Color(0xFF4A4A4A))
+    "late" -> listOf(Color(0xFF6B6B6B), Color(0xFF1E1E1E))
+    "loud" -> listOf(Color(0xFFF5F5F5), Color(0xFF555555))
+    "clear" -> listOf(Color(0xFFFAFAFA), Color(0xFFA6A6A6))
+    "warm" -> listOf(Color(0xFFCFCFCF), Color(0xFF5E5E5E))
+    else -> listOf(Color(0xFF8E8E8E), Color(0xFF3C3C3C))
 }

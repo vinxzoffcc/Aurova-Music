@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MusicNote
@@ -88,7 +90,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     val loggedIn = googled
     val uid = remember(googled) { ChatRepo.userId(ctx, null) }
     var tab by rememberSaveable { mutableIntStateOf(1) }          // 0 = rooms, 1 = public chat
-    var room by rememberSaveable { mutableStateOf<String?>(null) }
+    var room by rememberSaveable { mutableStateOf<String?>("umum") }
     var online by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf(false) }
@@ -191,7 +193,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(bottom = if (imeOpen) 0.dp else bottomInset).imePadding()) {
         // Header: glass back button, title, glass "more" button.
         Box(Modifier.fillMaxWidth().padding(horizontal = Gutter, vertical = 12.dp)) {
-            GlassCircle(Modifier.align(Alignment.CenterStart), onClick = { if (room != null) room = null else onBack() }) {
+            GlassCircle(Modifier.align(Alignment.CenterStart), onClick = { if (room != null && room != "umum") room = "umum" else onBack() }) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Geri"), tint = c.label, modifier = Modifier.size(24.dp))
             }
             Text(
@@ -214,27 +216,8 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
             val myName = com.aurova.music.data.ProfileStore.name(ctx, account)
             val myPhoto = if (com.aurova.music.data.ProfileStore.hasCustomPhoto(ctx)) null else (com.aurova.music.data.ProfileStore.googlePhoto(ctx) ?: account?.photoUrl)
             if (room == null) {
-                Segmented(listOf(tr("Meetup", "Titik Temu"), tr("Public chat", "Obrolan umum")), tab) { i ->
-                    tab = i; if (i == 1) room = "umum"
-                }
-                Text(
-                    "$online " + tr("people online", "orang online"),
-                    style = AppTheme.type.subhead, color = c.secondaryLabel,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                    RoomPicker(
-                        defaultName = tr("Meetup of ", "Titik Temu ") + myName,
-                        onCreate = ::createRoom, onEnter = { room = it },
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    MyRoomsList(mine, onOpen = { room = "r_$it" }, onForget = { r ->
-                        mine = mine.filter { it.code != r.code }
-                        scope.launch { com.aurova.music.data.RoomRepo.forget(ctx, uid, r.code) }
-                    })
-                    ActiveRoomsList(active.filter { a -> mine.none { it.code == a.code } }, loading = !activeLoaded) { code -> room = "r_$code" }
-                    Spacer(Modifier.height(30.dp))
-                }
+                // Titik Temu removed: an empty room drops back to the public chat.
+                LaunchedEffect(Unit) { room = "umum" }
             } else if (connecting || (isRoom && snap == null)) {
                 ConnectLoader(room = isRoom, modifier = Modifier.weight(1f))
             } else if (isRoom) {
@@ -425,6 +408,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     val msgs = remember(room) { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var replyTo by remember(room) { mutableStateOf<ChatMessage?>(null) }
+    var cooldownEnd by remember { mutableStateOf(0L) }
+    var clock by remember { mutableStateOf(0L) }
+    LaunchedEffect(cooldownEnd) {
+        while (System.currentTimeMillis() < cooldownEnd) { clock = System.currentTimeMillis(); delay(60) }
+        clock = System.currentTimeMillis()
+    }
+    val cooling = clock < cooldownEnd
     var error by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     var flash by remember(room) { mutableStateOf<String?>(null) }
@@ -456,7 +446,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
     if (error) Text(tr("No connection…", "Tidak ada koneksi…"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter))
 
-    LazyColumn(Modifier.weight(1f).padding(horizontal = Gutter), state = list, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = Gutter), state = list, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items(msgs, key = { it.key }) { m ->
             val mine = m.uid == uid
             SwipeToReply(onReply = { replyTo = m }) {
@@ -492,6 +483,20 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }
             }
         }
+    }
+    val atEnd = !list.canScrollForward
+    androidx.compose.animation.AnimatedVisibility(
+        visible = !atEnd && msgs.isNotEmpty(),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 10.dp),
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(),
+    ) {
+        Box(
+            Modifier.size(40.dp).bounceClick(0.85f) { scope.launch { list.animateScrollToItem((msgs.size - 1).coerceAtLeast(0)) } }
+                .clip(CircleShape).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.label, modifier = Modifier.size(24.dp)) }
+    }
     }
 
     val shown = remember { mutableStateOf<ChatMessage?>(null) }
@@ -539,10 +544,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         Box(
             Modifier.size(42.dp).bounceClick(0.85f) {
                 val t = input.trim()
-                if (t.isNotEmpty()) { input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }, replyKey = rp?.key); refreshNow() } }
+                if (t.isNotEmpty() && !cooling) { cooldownEnd = System.currentTimeMillis() + 5000L; input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }, replyKey = rp?.key); refreshNow() } }
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.ArrowUpward, null, tint = c.label, modifier = Modifier.size(22.dp)) }
+        ) {
+            Icon(Icons.Rounded.ArrowUpward, null, tint = if (cooling) c.tertiaryLabel else c.label, modifier = Modifier.size(22.dp))
+            if (cooling) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val left = ((cooldownEnd - clock).toFloat() / 5000f).coerceIn(0f, 1f)
+                drawArc(color = Color.White.copy(alpha = 0.8f), startAngle = -90f, sweepAngle = 360f * (1f - left), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+            }
+        }
     }
 }
 
