@@ -825,7 +825,7 @@ private fun TabRow(
                     val itemCenter = (i + 0.5f) * itemPx
                     val closeness = (1f - abs(center - itemCenter) / itemPx).coerceIn(0f, 1f)
                     val selected = if (dragging) i == hovered else abs(pagePos - i) < 0.5f
-                    val tint = if (selected) c.accent else c.label
+                    val tint = c.label
                     val magnify = 1f + 0.28f * lift * closeness
                     Column(
                         Modifier
@@ -1044,7 +1044,7 @@ private fun GlassTabRail(
                         val itemCenter = (i + 0.5f) * itemPx
                         val closeness = (1f - abs(center - itemCenter) / itemPx).coerceIn(0f, 1f)
                         val selected = if (dragging) i == hovered else abs(pagePos - i) < 0.5f
-                        val tint = if (selected) c.accent else c.label
+                        val tint = c.label
                         val magnify = 1f + 0.28f * lift * closeness
                         Column(
                             Modifier

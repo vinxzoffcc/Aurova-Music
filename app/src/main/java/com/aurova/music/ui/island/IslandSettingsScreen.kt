@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.KeyboardArrowLeft
@@ -480,6 +482,11 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         SliderRow(Icons.Rounded.Timer, tr("Close by itself after", "Tutup sendiri setelah"), "${IslandPrefs.autoClose(ctx)} " + tr("sec", "dtk"), IslandPrefs.autoClose(ctx).toFloat(), 2f..15f) { IslandPrefs.putInt(ctx, "autoClose", it.toInt()) }
         SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) { IslandPrefs.putBool(ctx, "haptic", it) }
         SwitchRow(Icons.Rounded.Bolt, tr("Charging pill", "Info di-cas"), checked = IslandPrefs.chargePill(ctx)) { IslandPrefs.putBool(ctx, "chargePill", it) }
+        SwitchRow(Icons.Rounded.Notifications, tr("Notifications", "Notifikasi"), tr("Show new notifications in the island.", "Tampilkan notifikasi baru di island."), checked = IslandPrefs.notifPill(ctx)) { IslandPrefs.putBool(ctx, "notifPill", it) }
+        SwitchRow(Icons.Rounded.Bolt, tr("Battery %", "Persen baterai"), tr("Always show it beside the island.", "Selalu tampil di samping island."), checked = IslandPrefs.batteryAlways(ctx)) { IslandPrefs.putBool(ctx, "batteryAlways", it) }
+        NavRow(Icons.Rounded.Settings, tr("Notification access", "Akses notifikasi")) {
+            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
     }
     Text(tr("Swipe the capsule up to hide it. Swipe the card up to close it.", "Usap kapsul ke atas untuk menyembunyikan. Usap kartu ke atas untuk menutup."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
 }

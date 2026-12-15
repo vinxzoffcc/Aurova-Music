@@ -53,6 +53,51 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var coverUrl: String? = null
     private var hiddenFor: String? = null
     private var chargeView: View? = null
+    private var batteryView: TextView? = null
+    private val batteryRx = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: android.content.Intent) { updateBattery(intent) }
+    }
+
+    /** Battery percent that sits beside the island all the time (like iOS), if the user keeps it on. */
+    private fun syncBattery() {
+        val want = IslandPrefs.batteryAlways(app) && IslandPrefs.hasPermission(app)
+        if (!want) { removeBattery(); return }
+        if (batteryView != null) return
+        // Plain text in the status bar, just left of the battery icon, like iOS.
+        val tv = TextView(app).apply {
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = dp(58); y = ((statusBarH() - dp(20)) / 2).coerceAtLeast(0) }
+        if (runCatching { wm.addView(tv, params) }.isSuccess) {
+            batteryView = tv
+            app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))?.let { updateBattery(it) }
+            runCatching { app.registerReceiver(batteryRx, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) }
+        }
+    }
+
+    private fun updateBattery(i: android.content.Intent) {
+        val tv = batteryView ?: return
+        val l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+        val sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+        if (l < 0) return
+        val status = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == android.os.BatteryManager.BATTERY_STATUS_CHARGING || status == android.os.BatteryManager.BATTERY_STATUS_FULL
+        tv.text = (if (charging) "⚡ " else "") + "${l * 100 / sc}%"
+    }
+
+    private fun removeBattery() {
+        val v = batteryView ?: return
+        batteryView = null
+        runCatching { app.unregisterReceiver(batteryRx) }
+        runCatching { wm.removeView(v) }
+    }
 
     /** Plugging or unplugging the charger: a small pill under the island for a moment. */
     private val power = object : android.content.BroadcastReceiver() {
@@ -65,10 +110,16 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     }
 
     private fun flashCharge(plugged: Boolean) {
-        if (!IslandPrefs.chargePill(app) || !IslandPrefs.hasPermission(app)) return
+        if (!IslandPrefs.chargePill(app)) return
         val level = app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
             ?.let { i -> val l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100); if (l < 0) -1 else l * 100 / sc.coerceAtLeast(1) } ?: -1
         val text = if (plugged) (if (level >= 0) "Sedang di-cas · $level%" else "Sedang di-cas") else "Charger dicabut"
+        showPill(text)
+    }
+
+    /** Shows [text] in a small glass pill under the island for a moment. */
+    fun showPill(text: String) {
+        if (!IslandPrefs.hasPermission(app)) return
         removeCharge()
         val pill = TextView(app).apply {
             this.text = text
@@ -146,6 +197,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     fun start() {
         player.addListener(playerListener)
+        IslandNotifs.onPosted = { line -> main.post { if (IslandPrefs.notifPill(app)) showPill(line) } }
+        syncBattery()
         runCatching {
             app.registerReceiver(power, android.content.IntentFilter().apply {
                 addAction(android.content.Intent.ACTION_POWER_CONNECTED)
@@ -170,6 +223,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     fun stop() {
         IslandAccessService.listener = null
         runCatching { app.unregisterReceiver(power) }
+        IslandNotifs.onPosted = null
+        removeBattery()
         removeCharge()
         player.removeListener(playerListener)
         IslandPrefs.prefs(app).unregisterOnSharedPreferenceChangeListener(prefListener)
@@ -213,6 +268,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     }
 
     private fun refresh(rebuild: Boolean = false) {
+        syncBattery()
         if (!basicShow()) { cancelExit(); remove(); return }
         val active = player.isPlaying || player.playbackState == Player.STATE_BUFFERING
         if (!active && !expanded) {

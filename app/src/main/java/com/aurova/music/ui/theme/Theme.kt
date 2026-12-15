@@ -165,13 +165,13 @@ fun AurovaTheme(
 fun chromeGlass(dark: Boolean) = if (dark) {
     // iOS 26 dark glass is a lifted, see-through grey, not a black slab with an outline.
     GlassStyle(
-        tint = Color(0x8A2A2A2E), blur = 16.dp, refraction = 18.dp, band = 22.dp,
-        sheen = 0.05f, rim = 0.42f, edge = Color.White.copy(alpha = 0.045f),
+        tint = Color(0xC8222226), blur = 20.dp, refraction = 22.dp, band = 26.dp,
+        sheen = 0.09f, rim = 0.6f, edge = Color.White.copy(alpha = 0.09f),
     )
 } else {
     GlassStyle(
-        tint = Color(0xC2FBFBFD), blur = 14.dp, refraction = 18.dp, band = 22.dp,
-        sheen = 0.25f, rim = 1f, edge = Color.Black.copy(alpha = 0.10f),
+        tint = Color(0xE0FBFBFD), blur = 18.dp, refraction = 22.dp, band = 26.dp,
+        sheen = 0.3f, rim = 1f, edge = Color.Black.copy(alpha = 0.14f),
     )
 }
 

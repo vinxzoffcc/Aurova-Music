@@ -79,6 +79,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Reads other apps' notifications so the island can show them (only when the user turns it on). -->
+        <service
+            android:name=".island.IslandNotifService"
+            android:exported="true"
+            android:label="Aurova Notifikasi"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Dynamic Island window (accessibility overlay, no draw-over-apps permission). -->
         <service
             android:name=".island.IslandAccessService"
