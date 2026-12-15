@@ -1,9 +1,5 @@
 package com.aurova.music.ui.player
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.widthIn
