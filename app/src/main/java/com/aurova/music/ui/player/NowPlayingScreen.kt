@@ -1,6 +1,8 @@
 package com.aurova.music.ui.player
 
 import com.aurova.music.ui.theme.tr
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.History
@@ -814,6 +816,18 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                 else -> tr("Sleep Timer", "Uyku Zamanlayıcısı") + ": ${((sleepAt!! - System.currentTimeMillis()) / 60_000L + 1).coerceAtLeast(1)} " + tr("min", "dk")
             }
             val extra = listOf(
+                MenuAction(tr("Add to playlist", "Tambah ke playlist"), Icons.Rounded.PlaylistAdd) {
+                    val pls = com.aurova.music.data.LocalPlaylists.all.value
+                    overlay.showMenu(
+                        com.aurova.music.ui.components.MenuSpec(
+                            title = tr("Add to playlist", "Tambah ke playlist"),
+                            subtitle = if (pls.isEmpty()) tr("No playlists yet. Make one in Library.", "Belum ada playlist. Buat di Pustaka.") else null,
+                            groups = listOf(pls.map { p ->
+                                MenuAction(p.name, Icons.Rounded.QueueMusic) { com.aurova.music.data.LocalPlaylists.add(p.id, listOf(song)) }
+                            }),
+                        )
+                    )
+                },
                 MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { onCollapse(); connection.ambientOpen.value = true },
                 MenuAction(sleepLabel, Icons.Rounded.Bedtime) {
                     overlay.showMenu(

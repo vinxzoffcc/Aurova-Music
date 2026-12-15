@@ -426,6 +426,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     val msgs = remember(room) { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var replyTo by remember(room) { mutableStateOf<ChatMessage?>(null) }
+    val toastCtx = androidx.compose.ui.platform.LocalContext.current
     var cooldownEnd by remember { mutableStateOf(0L) }
     var clock by remember { mutableStateOf(0L) }
     LaunchedEffect(cooldownEnd) {
@@ -562,7 +563,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         Box(
             Modifier.size(42.dp).bounceClick(0.85f) {
                 val t = input.trim()
-                if (t.isNotEmpty() && cooling) android.widget.Toast.makeText(ctx, tr("Wait 5 seconds before sending again", "Tunggu 5 detik sebelum kirim lagi"), android.widget.Toast.LENGTH_SHORT).show()
+                if (t.isNotEmpty() && cooling) android.widget.Toast.makeText(toastCtx, tr("Wait 5 seconds before sending again", "Tunggu 5 detik sebelum kirim lagi"), android.widget.Toast.LENGTH_SHORT).show()
                 else if (t.isNotEmpty()) { val now = System.currentTimeMillis(); clock = now; cooldownEnd = now + 5000L; input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }, replyKey = rp?.key); refreshNow() } }
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,

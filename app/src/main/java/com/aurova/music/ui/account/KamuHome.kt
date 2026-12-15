@@ -142,21 +142,37 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
         }
     }
 
-    // --- replay, open on the page
+    // --- statistik, always open on the page
     Spacer(Modifier.height(14.dp))
-    Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF5E5CE6).copy(alpha = 0.55f), Color(0xFF0A84FF).copy(alpha = 0.35f))))
-            .border(0.8.dp, Color.White.copy(alpha = 0.14f), shape)
-            .bounceClick(0.97f) { onOpen("replay") }.padding(20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(tr("LOOK BACK", "KILAS BALIK"), style = AppTheme.type.footnote, color = Color.White.copy(alpha = 0.75f))
-            Text("Replay", style = AppTheme.type.title2, color = Color.White)
-            Text(tr("Your month in music", "Bulanmu dalam musik"), style = AppTheme.type.subhead, color = Color.White.copy(alpha = 0.8f))
+    val listeningMap by (connection?.library?.listening?.collectAsState() ?: remember { mutableStateOf(emptyMap<String, Map<String, Long>>()) })
+    val monthKey = remember { java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date()) }
+    val monthData = listeningMap[monthKey].orEmpty()
+    val monthMin = monthData.values.sum() / 60_000
+    val topMonth = monthData.entries.sortedByDescending { it.value }.take(3)
+        .mapNotNull { (id, ms) -> connection?.library?.songFor(id)?.let { it to ms } }
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape).background(c.elevated).padding(18.dp)) {
+        Text(tr("Statistics", "Statistik"), style = AppTheme.type.title3, color = c.label)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            KamuStat("$monthMin min", tr("This month", "Bulan ini"))
+            KamuStat("${monthData.size}", tr("Songs", "Lagu"))
+            KamuStat(com.aurova.music.ui.theme.trd("$now days", "$now hari"), tr("Streak", "Beruntun"))
         }
-        Icon(Icons.Rounded.Insights, null, tint = Color.White, modifier = Modifier.size(34.dp))
+        if (topMonth.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(tr("TOP THIS MONTH", "TERATAS BULAN INI"), style = AppTheme.type.footnote, color = c.secondaryLabel)
+            Spacer(Modifier.height(6.dp))
+            topMonth.forEachIndexed { i, (song, ms) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}", style = AppTheme.type.headline, color = c.secondaryLabel, modifier = Modifier.width(22.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = AppTheme.type.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("${ms / 60_000} min", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                }
+            }
+        }
     }
 }
 
@@ -171,5 +187,14 @@ private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
         Icon(icon, null, tint = c.label, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(label, style = AppTheme.type.subhead, color = c.label)
+    }
+}
+
+@Composable
+private fun KamuStat(value: String, label: String) {
+    val c = AppTheme.colors
+    Column {
+        Text(value, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = AppTheme.type.caption, color = c.secondaryLabel)
     }
 }
