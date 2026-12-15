@@ -109,7 +109,7 @@ object ChatRepo {
         replyKey: String? = null,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", text.take(500))
+            val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", if (text.startsWith("data:image/webp;base64,")) text.take(200_000) else text.take(500))
                 .put("ts", JSONObject().put(".sv", "timestamp"))
             if (!photo.isNullOrBlank()) j.put("p", photo)
             if (song != null) j.put("sid", song.id).put("st", song.title.take(80)).put("sa", song.artists.take(80))

@@ -92,6 +92,7 @@ class StreamResolver @Inject constructor(
 
         // Whatever is fetched now becomes the stored copy (cache/download): remember its quality.
         quality.mark(id, premium = stream.clientName.contains("Premium"))
+        quality.setFormat(id, stream.mimeType, stream.bitrate)
         stream.loudnessDb?.let { quality.setLoudness(id, it) }
         val headers = if (stream.clientName.contains("Premium")) {
             mapOf("User-Agent" to stream.userAgent, "Origin" to "https://music.youtube.com", "Referer" to "https://music.youtube.com/")

@@ -335,7 +335,8 @@ private class Theme(val style: Int, val name: String, val a: Color, val b: Color
 @Composable
 private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int) {
     val c = AppTheme.colors
-    val style = IslandPrefs.style(ctx)
+    // The picked look is kept here too, so the tick moves the moment a card is tapped.
+    var style by remember(tick) { mutableIntStateOf(IslandPrefs.style(ctx)) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     fun askPermission() = ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
@@ -385,7 +386,10 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
             Header(tr("Pick a look", "Pilih tampilan"))
             themes.chunked(2).forEach { row ->
                 Row(Modifier.padding(horizontal = Gutter, vertical = 5.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { t -> ThemeCard(t, style == t.style, Modifier.weight(1f)) { IslandPrefs.prefs(ctx).edit().putInt("style", t.style).putInt("preset", -1).apply() } }
+                    row.forEach { t -> ThemeCard(t, style == t.style, Modifier.weight(1f)) {
+                        style = t.style
+                        IslandPrefs.prefs(ctx).edit().putInt("style", t.style).putInt("preset", -1).apply()
+                    } }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }

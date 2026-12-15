@@ -30,6 +30,22 @@ class QualityStore @Inject constructor(@ApplicationContext context: Context) {
 
     fun isPremium(videoId: String) = videoId in _premium.value
 
+    private val _formats = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Video id -> label like "Opus · 132 kbps", for the player's quality badge. */
+    val formats: StateFlow<Map<String, String>> = _formats.asStateFlow()
+
+    /** Remember the codec and bitrate of the stream that was just resolved for [videoId]. */
+    fun setFormat(videoId: String, mimeType: String, bitrate: Int) {
+        val codec = when {
+            mimeType.contains("opus", ignoreCase = true) -> "Opus"
+            mimeType.contains("mp4a", ignoreCase = true) || mimeType.contains("mp4", ignoreCase = true) -> "AAC"
+            else -> "Audio"
+        }
+        val label = if (bitrate > 0) "$codec · ${bitrate / 1000} kbps" else codec
+        if (_formats.value[videoId] == label) return
+        _formats.value = _formats.value + (videoId to label)
+    }
+
     private val loudPrefs = prefs
     /** Track loudness (dB vs YouTube's reference), kept so Sound Check works offline too. */
     fun setLoudness(videoId: String, db: Float) {

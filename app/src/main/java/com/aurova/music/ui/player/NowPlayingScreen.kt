@@ -344,7 +344,7 @@ fun NowPlayingScreen(
                 // the queue gives them the whole left side: the cover shrinks and flies up to a
                 // small header above the controls (one moving image, so it reads as one object).
                 LandscapeBackdrop(current.thumbnailUrl, palette)
-                val premiumIds by connection.quality.premiumIds.collectAsStateWithLifecycle()
+                val formats by connection.quality.formats.collectAsStateWithLifecycle()
                 val lyricsButtons: @Composable () -> Unit = {
                     if (lyrics != null) {
                         translateButton()
@@ -451,7 +451,7 @@ fun NowPlayingScreen(
                                     }
                                     Scrubber(
                                         positionMs, durationMs, onSeek = connection::seekTo,
-                                        badge = if (current.id in premiumIds) "256 kbps" else null,
+                                        badge = formats[current.id],
                                         playing = isPlaying,
                                     )
                                     Spacer(Modifier.height(4.dp))
@@ -616,7 +616,7 @@ fun NowPlayingScreen(
                     enter = androidx.compose.animation.expandVertically() + fadeIn(),
                     exit = androidx.compose.animation.shrinkVertically() + fadeOut(),
                 ) {
-                    val premiumIds by connection.quality.premiumIds.collectAsStateWithLifecycle()
+                    val formats by connection.quality.formats.collectAsStateWithLifecycle()
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -635,7 +635,7 @@ fun NowPlayingScreen(
                         Spacer(Modifier.height(14.dp))
                         Scrubber(
                             positionMs, durationMs, onSeek = connection::seekTo,
-                            badge = if (current.id in premiumIds) "256 kbps" else null,
+                            badge = formats[current.id],
                             playing = isPlaying,
                         )
                         Spacer(Modifier.height(14.dp))
@@ -823,8 +823,6 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                         at,
                     )
                 },
-                MenuAction(tr("Play next", "Putar setelah ini"), Icons.Rounded.QueueMusic) { connection.playNext(song) },
-                MenuAction(tr("Add to end of queue", "Tambah di akhir antrean"), Icons.Rounded.QueueMusic) { connection.addToQueue(song) },
                 MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { connection.ambientOpen.value = true },
                 MenuAction(sleepLabel, Icons.Rounded.Bedtime) {
                     overlay.showMenu(
@@ -1264,9 +1262,10 @@ private fun Transport(
         )
         TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, onClick = onNext)
         if (onSound != null) Box(
-            Modifier.size(44.dp).clip(CircleShape).glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f).clickable { onSound() },
+            // Same size as the skip buttons, solid white like the Auvalys sliders button.
+            Modifier.size(side).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)).bounceClick(pressedScale = 0.86f, onClick = onSound),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color.White, modifier = Modifier.size(20.dp)) }
+        ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color(0xFF111114), modifier = Modifier.size(side * 0.42f)) }
     }
 }
 

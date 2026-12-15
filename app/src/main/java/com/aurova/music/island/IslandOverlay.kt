@@ -283,7 +283,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
                     timeNow?.text = fmt(player.currentPosition); timeLeft?.text = "-" + fmt(d - player.currentPosition)
                 }
                 val line = LockScreenLyrics.latest?.removePrefix("♪")?.trim()
-                cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank() || !lyricsOn) View.GONE else View.VISIBLE }
+                cardLyric?.let { it.text = line ?: ""; it.visibility = if (line.isNullOrBlank() || !lyricsOn) View.GONE else View.VISIBLE; resizeCard() }
             }
             main.postDelayed(this, 400)
         }
@@ -405,7 +405,21 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private fun capsuleW() = dp(IslandPrefs.width(app))
     private fun capsuleH() = dp(IslandPrefs.height(app))
     private fun radiusFor(h: Int) = (h / 2f * IslandPrefs.corner(app) / 100f).coerceAtLeast(dpf(6f))
-    private fun cardW() = minOf(app.resources.displayMetrics.widthPixels - dp(24), dp(380))
+    /** Height the expanded card needs right now. The ⋯ row and the lyric line only take room while shown. */
+    private fun measureCardH(): Int {
+        val cd = card ?: return dp(120)
+        cd.measure(View.MeasureSpec.makeMeasureSpec(cardW(), View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        return cd.measuredHeight.coerceAtLeast(dp(60))
+    }
+
+    /** Snap the open card to its content height after a row or the lyric line appears or hides. */
+    private fun resizeCard() {
+        val f = frame ?: return
+        if (!expanded) return
+        f.layoutParams = FrameLayout.LayoutParams(cardW(), measureCardH())
+    }
+
+    private fun cardW() = minOf(app.resources.displayMetrics.widthPixels - dp(16), dp(420))
 
     private fun statusBarH(): Int {
         val id = app.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -451,8 +465,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         // ---- expanded card (like the Auvalys card: cover, texts, equalizer, progress, controls)
         val soft = Color.argb(150, Color.red(fg), Color.green(fg), Color.blue(fg))
         val bArt = ImageView(app).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(Color.DKGRAY) } }
-        val cTitle = TextView(app).apply { setTextColor(fg); textSize = 20f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val cArtist = TextView(app).apply { setTextColor(soft); textSize = 17f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val cTitle = TextView(app).apply { setTextColor(fg); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val cArtist = TextView(app).apply { setTextColor(soft); textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val cLyric = TextView(app).apply { setTextColor(fg); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE }
         val cEq = EqView(app).apply { shape = 0; color = soft }
         val tNow = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "0:00" }
@@ -466,9 +480,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             setPadding(dp(6), dp(6), dp(6), dp(6))
             setOnClickListener { onClick(); buzz(this); armCollapse() }
         } to size
-        val (prev, ps) = btn(R.drawable.ic_isl_prev, 46) { player.seekToPreviousMediaItem() }
+        val (prev, ps) = btn(R.drawable.ic_isl_prev, 36) { player.seekToPreviousMediaItem() }
         val (play, pls) = btn(R.drawable.ic_isl_pause, 56) { if (player.isPlaying) player.pause() else player.play() }
-        val (next, ns) = btn(R.drawable.ic_isl_next, 46) { player.seekToNextMediaItem() }
+        val (next, ns) = btn(R.drawable.ic_isl_next, 36) { player.seekToNextMediaItem() }
         fun openApp() { runCatching { app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i -> i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK); app.startActivity(i) } } }
         // Lirik: show or hide the lyric line on the card.
         val lyr = ImageView(app).apply {
@@ -484,7 +498,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         // Atur lagu: open the app on the song's options.
         val atur = ImageView(app).apply {
             setImageResource(R.drawable.ic_isl_menu); setColorFilter(soft); setPadding(dp(8), dp(8), dp(8), dp(8))
-            setOnClickListener { buzz(this); actRow?.let { r -> r.visibility = if (r.visibility == View.VISIBLE) View.GONE else View.VISIBLE }; armCollapse() }
+            setOnClickListener { buzz(this); actRow?.let { r -> r.visibility = if (r.visibility == View.VISIBLE) View.GONE else View.VISIBLE }; resizeCard(); armCollapse() }
         }
         // Inline song options (under the controls): repeat, shuffle, speed.
         fun pill(label: String, onTap: (TextView) -> Unit): TextView = TextView(app).apply {
@@ -520,9 +534,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val top = LinearLayout(app).apply {
             gravity = Gravity.TOP
-            addView(bArt, LinearLayout.LayoutParams(dp(60), dp(60)).apply { marginEnd = dp(14) })
+            addView(bArt, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
             addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(cEq, LinearLayout.LayoutParams(dp(24), dp(22)).apply { marginStart = dp(8); topMargin = dp(4) })
+            addView(cEq, LinearLayout.LayoutParams(dp(20), dp(18)).apply { marginStart = dp(8); topMargin = dp(2) })
         }
         val times = LinearLayout(app).apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -532,19 +546,19 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val controls = FrameLayout(app).apply {
             val mid = LinearLayout(app).apply { gravity = Gravity.CENTER
-                addView(prev, LinearLayout.LayoutParams(dp(ps), dp(ps)).apply { marginEnd = dp(30) })
+                addView(prev, LinearLayout.LayoutParams(dp(ps), dp(ps)).apply { marginEnd = dp(22) })
                 addView(play, LinearLayout.LayoutParams(dp(pls), dp(pls)))
-                addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(30) }) }
+                addView(next, LinearLayout.LayoutParams(dp(ns), dp(ns)).apply { marginStart = dp(22) }) }
             addView(mid, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
             addView(lyr, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
             addView(atur, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         }
         val c = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(10)); visibility = View.GONE; alpha = 0f
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
-            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
-            addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+            addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
         f.addView(c, FrameLayout.LayoutParams(-1, -1))
         bigArt = bArt; cardTitle = cTitle; cardArtist = cArtist; cardLyric = cLyric; progress = bar
@@ -677,7 +691,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         expanded = v
         val fromW = f.layoutParams.width; val fromH = f.layoutParams.height
         val toW = if (v) cardW() else capsuleW()
-        val toH = if (v) dp(60 + 26 + (if (IslandPrefs.cardProgress(app)) 34 else 0) + (if (IslandPrefs.cardControls(app)) 62 else 0)) else capsuleH()
+        val toH = if (v) measureCardH() else capsuleH()
         val toR = if (v) dpf(38f) else radiusFor(capsuleH())
         (f.background as? GradientDrawable)?.cornerRadius = toR
         (f.foreground as? GradientDrawable)?.cornerRadius = toR

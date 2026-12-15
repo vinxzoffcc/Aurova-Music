@@ -579,6 +579,13 @@ class PlayerConnection @Inject constructor(
         toast(tr("Playing next", "Sıradaki olarak çalacak"))
     }
 
+    /** Slip the song into the queue after the next song ("Selipkan ke antrean"). */
+    fun insertAfterNext(song: SongItem) = withController { c ->
+        if (c.mediaItemCount == 0) playSong(song)
+        else c.addMediaItem((c.currentMediaItemIndex + 2).coerceAtMost(c.mediaItemCount), song.toMediaItem())
+        toast(tr("Slipped into the queue", "Diselipkan ke antrean"))
+    }
+
     fun addToQueue(song: SongItem) = withController { c ->
         if (c.mediaItemCount == 0) playSong(song) else c.addMediaItem(song.toMediaItem())
         toast(tr("Added to queue", "Sıraya eklendi"))

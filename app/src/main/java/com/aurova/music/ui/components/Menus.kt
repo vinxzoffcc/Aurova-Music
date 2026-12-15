@@ -55,6 +55,8 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
@@ -412,13 +414,19 @@ class MenuFactory(
         val isFavorite = connection.library.favorites.value.any { it.id == song.id }
         val download = connection.downloads.downloads.value[song.id]
         val loggedIn = connection.auth.isLoggedIn.value
+        // Top row: the three ways to queue the song (like the Auvalys song menu).
         val quick = listOf(
-            MenuAction(tr("Play Next", "Sıradakine Ekle"), Icons.AutoMirrored.Rounded.QueueMusic) { connection.playNext(song) },
-            MenuAction(tr("Play Last", "Sona Ekle"), Icons.AutoMirrored.Rounded.PlaylistAdd) { connection.addToQueue(song) },
-            MenuAction(if (isFavorite) tr("Unfavorite", "Favorilerden Çıkar") else tr("Favorite", "Favori"), if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline) {
-                connection.toggleFavorite(song)
-            },
-            MenuAction(tr("Share", "Paylaş"), Icons.Rounded.Share) {
+            MenuAction(tr("Play next", "Putar setelah ini"), Icons.AutoMirrored.Rounded.QueueMusic) { connection.playNext(song) },
+            MenuAction(tr("Insert in queue", "Selipkan ke antrean"), Icons.AutoMirrored.Rounded.QueueMusic) { connection.insertAfterNext(song) },
+            MenuAction(tr("Add to end", "Tambah di akhir"), Icons.AutoMirrored.Rounded.PlaylistAdd) { connection.addToQueue(song) },
+        )
+        // "Ada di" section: favorite toggle with a check, plus share.
+        val places = listOf(
+            MenuAction(
+                if (isFavorite) tr("Liked songs  ✓", "Lagu disukai  ✓") else tr("Liked songs", "Lagu disukai"),
+                if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            ) { connection.toggleFavorite(song) },
+            MenuAction(tr("Share", "Bagikan"), Icons.Rounded.Share) {
                 connection.share(song.title, "https://music.youtube.com/watch?v=${song.id}")
             },
         )
@@ -442,7 +450,7 @@ class MenuFactory(
             subtitle = song.artists,
             artworkUrl = song.thumbnailUrl,
             quick = quick,
-            groups = listOf(library, go, extra).filter { it.isNotEmpty() },
+            groups = listOf(library, go, extra, places).filter { it.isNotEmpty() },
         )
     }
 
