@@ -2,6 +2,7 @@ package com.aurova.music.ui.player
 
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.History
 import android.app.Activity
@@ -538,7 +539,8 @@ fun NowPlayingScreen(
                 artModifier = if (mode == PanelMode.Artwork) artModifier else Modifier,
             )
             var sheetOpen by rememberSaveable { mutableStateOf(false) }
-            val sheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
+            // A floating glass card, not an edge-to-edge sheet: clean, with a faint aurora rim.
+            val sheetShape = RoundedCornerShape(32.dp)
 
             Column(
                 Modifier
@@ -546,13 +548,20 @@ fun NowPlayingScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding(),
             ) {
-                // Quiet label at the top: the cover is the page, the controls live in the glass sheet.
-                Text(
-                    tr("Now playing", "Sedang diputar"),
-                    style = AppTheme.type.footnote,
-                    color = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(start = 30.dp, top = 10.dp),
-                )
+                // Top bar: close on the left, a quiet title in the middle, the cover stays the page.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    CircleButton(Icons.Rounded.KeyboardArrowDown, tr("Close", "Tutup"), onClick = onCollapse)
+                    Text(
+                        tr("Playing now", "Lagu sekarang"),
+                        style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                    Spacer(Modifier.size(44.dp))
+                }
 
                 AnimatedContent(
                     targetState = mode,
@@ -613,9 +622,10 @@ fun NowPlayingScreen(
                     Column(
                         Modifier
                             .fillMaxWidth()
+                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
                             .clip(sheetShape)
-                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.6f))))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.62f))))
+                            .border(1.dp, Color(0xFF7FF5E0).copy(alpha = 0.22f), sheetShape)
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
                         // Grab handle: tap to show or hide the volume and extras.
@@ -1270,7 +1280,7 @@ private fun Transport(
 private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, onClick: () -> Unit) {
     val base = Modifier.size(size)
     Box(
-        (if (filled) base.clip(CircleShape).background(Color.White)
+        (if (filled) base.clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF7FF5E0), Color(0xFFB69CFF))))
         else base.glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f))
             .bounceClick(pressedScale = 0.86f, onClick = onClick),
         contentAlignment = Alignment.Center,

@@ -470,7 +470,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 2 && section == "about") {
             val aboutCtx = androidx.compose.ui.platform.LocalContext.current
             var showSupport by remember { mutableStateOf(false) }
-            com.aurova.music.ui.components.AuroraBanner(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             AboutHeader(onSupport = { showSupport = true })
             if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
                 Column(

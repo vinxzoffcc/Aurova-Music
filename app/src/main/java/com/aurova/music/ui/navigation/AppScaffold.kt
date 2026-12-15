@@ -748,7 +748,12 @@ private fun TabRow(
         var dragX by remember { mutableFloatStateOf(0f) }
         var hovered by remember { mutableIntStateOf(-1) }
 
-        val lift by animateFloatAsState(if (dragging) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "lift")
+        // Lift up fast with a little bounce; settle back quickly on release so the lens never lingers thick.
+        val lift by animateFloatAsState(
+            if (dragging) 1f else 0f,
+            if (dragging) spring(dampingRatio = 0.55f, stiffness = 520f) else tween(durationMillis = 200),
+            label = "lift",
+        )
         LaunchedEffect(lift) { onLift(lift) }
 
         // The indicator rides the pager itself, so tabs, bar and pages move as one.
@@ -803,16 +808,16 @@ private fun TabRow(
                     .fillMaxHeight()
                     .graphicsLayer {
                         alpha = indicatorAlpha
-                        scaleX = 1f + 0.22f * lift
-                        scaleY = 1f + 0.32f * lift
+                        scaleX = 1f + 0.12f * lift
+                        scaleY = 1f + 0.16f * lift
                     }
-                    .shadow((10 * lift).dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .shadow((6 * lift).dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
                     .clip(CircleShape)
                     .background(
-                        if (c.isDark) Color.White.copy(alpha = 0.16f + 0.08f * lift)
-                        else Color.Black.copy(alpha = 0.08f - 0.04f * lift)
+                        if (c.isDark) Color.White.copy(alpha = 0.10f + 0.05f * lift)
+                        else Color.Black.copy(alpha = 0.06f - 0.03f * lift)
                     )
-                    .border((0.8f * lift).dp, Color.White.copy(alpha = 0.6f * lift), CircleShape),
+                    .border((0.6f * lift).dp, Color.White.copy(alpha = 0.45f * lift), CircleShape),
             )
 
             Row(Modifier.fillMaxSize()) {

@@ -66,7 +66,7 @@ import java.io.File
 
 /** Song cards for stories (1080×1920): cover, title and artist, in four styles. */
 object SongCard {
-    val styles = listOf("Glass", "Poster", "Polaroid", "Vinyl")
+    val styles = listOf("Kaca", "Sampul", "Foto", "Piringan")
     private const val W = 1080
     private const val H = 1920
     private const val FALLBACK = 0xFF3A3A40.toInt()

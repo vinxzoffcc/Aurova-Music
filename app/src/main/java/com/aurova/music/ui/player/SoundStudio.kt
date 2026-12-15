@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aurova.music.data.ExtraPrefs
@@ -65,14 +66,26 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
             Text(tr("Sound studio", "Studio suara"), style = AppTheme.type.title3, color = Color.White)
             Text(tr("Pick a sound, or shape your own.", "Pilih karakter suara, atau atur sendiri."), style = AppTheme.type.footnote, color = Color.White.copy(alpha = 0.6f))
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudioFx.PRESETS.forEach { p ->
-                    val on = p.id == preset
-                    Box(
-                        Modifier.clip(CircleShape).background(if (on) Amber.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f))
-                            .border(0.8.dp, if (on) Amber else Color.White.copy(alpha = 0.12f), CircleShape)
-                            .bounceClick(0.92f) { connection.settings.setEqPreset(p.id) }.padding(horizontal = 14.dp, vertical = 8.dp),
-                    ) { Text(p.label, style = AppTheme.type.footnote, color = if (on) Amber else Color.White) }
+            // Sound styles as a grid of glass cards, each with its own colour dot.
+            AudioFx.PRESETS.chunked(3).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowItems.forEach { p ->
+                        val on = p.id == preset
+                        Column(
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (on) Amber.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f))
+                                .border(0.8.dp, if (on) Amber else Color.White.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                                .bounceClick(0.94f) { connection.settings.setEqPreset(p.id) }
+                                .padding(12.dp),
+                        ) {
+                            Box(Modifier.size(22.dp).clip(CircleShape).background(Brush.linearGradient(styleColors(p.id))))
+                            Spacer(Modifier.height(10.dp))
+                            Text(presetName(p.id), style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (on) Amber else Color.White, maxLines = 1)
+                        }
+                    }
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -115,4 +128,33 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Aurova's own names for the sound styles. */
+private fun presetName(id: String): String = when (id) {
+    "off" -> tr("Original", "Asli")
+    "bass" -> tr("Deep bass", "Bass tebal")
+    "vocal" -> tr("Clear vocals", "Vokal jelas")
+    "treble" -> tr("Crisp", "Jernih")
+    "acoustic" -> tr("Acoustic", "Akustik")
+    "electronic" -> tr("Electronic", "Elektronik")
+    "late" -> tr("Late night", "Malam")
+    "loud" -> tr("Loud", "Keras")
+    "clear" -> tr("Soft", "Lirih")
+    "warm" -> tr("Warm", "Hangat")
+    else -> tr("Custom", "Kustom")
+}
+
+/** Colour dot for each style, so the grid reads at a glance. */
+private fun styleColors(id: String): List<Color> = when (id) {
+    "bass" -> listOf(Color(0xFFFF7A59), Color(0xFFB0246B))
+    "vocal" -> listOf(Color(0xFF5CE1E6), Color(0xFF3A7BD5))
+    "treble" -> listOf(Color(0xFFFFE066), Color(0xFFFFB020))
+    "acoustic" -> listOf(Color(0xFF9CCC65), Color(0xFF2E7D32))
+    "electronic" -> listOf(Color(0xFF7C4DFF), Color(0xFF00E5FF))
+    "late" -> listOf(Color(0xFF3949AB), Color(0xFF12102B))
+    "loud" -> listOf(Color(0xFFFF5252), Color(0xFFFF9800))
+    "clear" -> listOf(Color(0xFFE0E0E0), Color(0xFF90A4AE))
+    "warm" -> listOf(Color(0xFFFFAB91), Color(0xFFD84315))
+    else -> listOf(Color(0xFF888888), Color(0xFF444444))
 }
