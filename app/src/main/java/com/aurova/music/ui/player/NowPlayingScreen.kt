@@ -1,5 +1,9 @@
 package com.aurova.music.ui.player
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.foundation.layout.widthIn
@@ -537,38 +541,33 @@ fun NowPlayingScreen(
                 isPlaying = isPlaying,
                 artModifier = if (mode == PanelMode.Artwork) artModifier else Modifier,
             )
+            var sheetOpen by rememberSaveable { mutableStateOf(false) }
+            val sheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
 
             Column(
                 Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 30.dp),
+                    .navigationBarsPadding(),
             ) {
-                Box(
-                    Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .padding(top = 6.dp)
-                        .size(width = 40.dp, height = 5.dp)
-                        .clip(CircleShape)
-                        .background(palette.tint.copy(alpha = 0.55f)),
+                // Quiet label at the top: the cover is the page, the controls live in the glass sheet.
+                Text(
+                    tr("Now playing", "Sedang diputar"),
+                    style = AppTheme.type.footnote,
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 30.dp, top = 10.dp),
                 )
 
                 AnimatedContent(
                     targetState = mode,
                     transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     label = "panel",
                 ) { panel ->
                     val headerArt = if (mode != PanelMode.Artwork) artModifier else Modifier
                     when (panel) {
-                        PanelMode.Artwork -> Column(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.weight(1f))
-                            TitleRow(current, isFavorite, openArtist, toggleFavorite) {
-                                SongMoreMenu(current, connection, onCollapse)
-                            }
-                        }
-                        PanelMode.Lyrics -> Column(Modifier.fillMaxSize()) {
+                        PanelMode.Artwork -> Spacer(Modifier.fillMaxSize())
+                        PanelMode.Lyrics -> Column(Modifier.fillMaxSize().padding(horizontal = 30.dp)) {
                             CompactHeader(current, isFavorite, toggleFavorite, headerArt) {
                                 if (lyrics != null) {
                                     translateButton()
@@ -595,7 +594,7 @@ fun NowPlayingScreen(
                                 translations = translations,
                             )
                         }
-                        PanelMode.Queue -> Column(Modifier.fillMaxSize()) {
+                        PanelMode.Queue -> Column(Modifier.fillMaxSize().padding(horizontal = 30.dp)) {
                             CompactHeader(current, isFavorite, toggleFavorite, headerArt)
                             QueuePanel(
                                 upNext = upNext,
@@ -608,49 +607,76 @@ fun NowPlayingScreen(
                     }
                 }
 
-                // Full-screen lyrics: the controls step aside, only the lyrics stay.
+                // Full-screen lyrics: the sheet steps aside, only the lyrics stay.
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !(mode == PanelMode.Lyrics && lyricsFull),
                     enter = androidx.compose.animation.expandVertically() + fadeIn(),
                     exit = androidx.compose.animation.shrinkVertically() + fadeOut(),
                 ) {
-                Column {
-                Spacer(Modifier.height(22.dp))
-                val premiumIds by connection.quality.premiumIds.collectAsStateWithLifecycle()
-                Scrubber(
-                    positionMs, durationMs, onSeek = connection::seekTo,
-                    badge = if (current.id in premiumIds) "256 kbps" else null,
-                    playing = isPlaying,
-                )
-                Spacer(Modifier.height(18.dp))
-                Transport(
-                    isPlaying = isPlaying,
-                    onPrevious = connection::skipPrevious,
-                    onToggle = connection::togglePlayPause,
-                    onNext = connection::skipNext,
-                )
-                Spacer(Modifier.height(22.dp))
-                VolumeRow()
-                Spacer(Modifier.height(14.dp))
-                QuickChips(connection, onCollapse)
+                    val premiumIds by connection.quality.premiumIds.collectAsStateWithLifecycle()
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(sheetShape)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.6f))))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
+                            .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
+                    ) {
+                        // Grab handle: tap to show or hide the volume and extras.
+                        Box(
+                            Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .size(width = 44.dp, height = 5.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.5f))
+                                .clickable { sheetOpen = !sheetOpen },
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        TitleRow(current, isFavorite, openArtist, toggleFavorite) {
+                            SongMoreMenu(current, connection, onCollapse)
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Scrubber(
+                            positionMs, durationMs, onSeek = connection::seekTo,
+                            badge = if (current.id in premiumIds) "256 kbps" else null,
+                            playing = isPlaying,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Transport(
+                            isPlaying = isPlaying,
+                            onPrevious = connection::skipPrevious,
+                            onToggle = connection::togglePlayPause,
+                            onNext = connection::skipNext,
+                        )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = sheetOpen,
+                            enter = androidx.compose.animation.expandVertically() + fadeIn(),
+                            exit = androidx.compose.animation.shrinkVertically() + fadeOut(),
+                        ) {
+                            Column {
+                                Spacer(Modifier.height(16.dp))
+                                VolumeRow()
+                                Spacer(Modifier.height(14.dp))
+                                QuickChips(connection, onCollapse)
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ToggleIcon(
+                                Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), mode == PanelMode.Lyrics, topColor,
+                                dimmed = !lyricsLoading && lyrics == null,
+                            ) { mode = if (mode == PanelMode.Lyrics) PanelMode.Artwork else PanelMode.Lyrics }
+                            OutputButton(topColor)
+                            ToggleIcon(
+                                Icons.AutoMirrored.Rounded.QueueMusic, tr("Playing Next", "Sıradaki"), mode == PanelMode.Queue, topColor,
+                            ) { mode = if (mode == PanelMode.Queue) PanelMode.Artwork else PanelMode.Queue }
+                        }
+                    }
                 }
-                }
-                Spacer(Modifier.height(20.dp))
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 30.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ToggleIcon(
-                        Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), mode == PanelMode.Lyrics, topColor,
-                        dimmed = !lyricsLoading && lyrics == null,
-                    ) { mode = if (mode == PanelMode.Lyrics) PanelMode.Artwork else PanelMode.Lyrics }
-                    OutputButton(topColor)
-                    ToggleIcon(
-                        Icons.AutoMirrored.Rounded.QueueMusic, tr("Playing Next", "Sıradaki"), mode == PanelMode.Queue, topColor,
-                    ) { mode = if (mode == PanelMode.Queue) PanelMode.Artwork else PanelMode.Queue }
-                }
-                Spacer(Modifier.height(8.dp))
             }
             }
         }

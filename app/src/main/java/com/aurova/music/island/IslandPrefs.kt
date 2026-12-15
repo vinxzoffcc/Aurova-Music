@@ -66,8 +66,8 @@ object IslandPrefs {
         return when (style) {
             WHITE -> white to 0xFF000000.toInt()
             AUTO -> if (dark) 0xFF000000.toInt() to 0xFFFFFFFF.toInt() else white to 0xFF000000.toInt()
-            BLUR -> 0xB31C1C1E.toInt() to 0xFFFFFFFF.toInt()
-            CLEAR -> 0x59000000 to 0xFFFFFFFF.toInt()
+            BLUR -> 0xE01C1C1E.toInt() to 0xFFFFFFFF.toInt()
+            CLEAR -> 0x8C0A0A0C.toInt() to 0xFFFFFFFF.toInt()
             COVER, GRADIENT -> shade to 0xFFFFFFFF.toInt()
             else -> 0xFF000000.toInt() to 0xFFFFFFFF.toInt()
         }

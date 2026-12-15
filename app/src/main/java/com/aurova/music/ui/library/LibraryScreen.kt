@@ -155,6 +155,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             .mapNotNull { connection.library.songFor(it.key)?.thumbnailUrl }.distinct().take(4)
     }
 
+    val localLists by com.aurova.music.data.LocalPlaylists.all.collectAsStateWithLifecycle()
     var myLists by remember { mutableStateOf(emptyList<CollectionItem>()) }
     androidx.compose.runtime.LaunchedEffect(loggedIn) {
         myLists = if (loggedIn) connection.myPlaylists().filter { it.type == com.enes.innertube.models.CollectionType.PLAYLIST } else emptyList()
@@ -285,6 +286,9 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
             item(key = "pins") {
                 Column(Modifier.padding(top = 8.dp).appear(2)) {
                     shownPins.forEach { pin -> PinRow(pin) }
+                    if (filter != LibFilter.Offline) localLists.forEach { pl ->
+                        PinRow(PinCard(pl.name, trd("${pl.songs.size} songs", "${pl.songs.size} lagu"), pl.songs.mapNotNull { it.thumbnailUrl }.take(4), Icons.AutoMirrored.Rounded.QueueMusic, PinPurple) { nav.openCollection("VLlocal:${pl.id}") })
+                    }
                     if (filter != LibFilter.Offline) myLists.forEach { pl ->
                         PinRow(PinCard(pl.title, pl.subtitle ?: tr("Playlist", "Playlist"), listOfNotNull(pl.thumbnailUrl), Icons.AutoMirrored.Rounded.QueueMusic, PinPurple) { nav.openCollection(pl.browseId) })
                     }

@@ -214,7 +214,12 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         f.clipToOutline = true
         // frosted-glass rim: a hairline highlight, like a real glass edge
-        if (style == IslandPrefs.BLUR || style == IslandPrefs.CLEAR) (f.background as GradientDrawable).setStroke(dp(1), Color.argb(70, 255, 255, 255))
+        val glass = style == IslandPrefs.BLUR || style == IslandPrefs.CLEAR
+        if (glass) {
+            (f.background as GradientDrawable).setStroke(dp(1), Color.argb(120, 255, 255, 255))
+            // glass sheen: a soft light across the top half, drawn over the content edge
+            f.foreground = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(70, 255, 255, 255), Color.argb(0, 255, 255, 255))).apply { cornerRadius = radiusFor(h) }
+        }
 
         // ---- collapsed row: cover, (title), equalizer
         val artSize = h - dp(8)
@@ -307,7 +312,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = dp(IslandPrefs.offsetX(app)); y = baseY() + dp(IslandPrefs.offsetY(app))
-            blurBehindRadius = if (style == IslandPrefs.CLEAR) 20 else 40
+            blurBehindRadius = if (style == IslandPrefs.CLEAR) 36 else 60
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             setTitle("AurovaIsland")
         }
@@ -423,6 +428,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val toH = if (v) dp(60 + 26 + (if (IslandPrefs.cardProgress(app)) 34 else 0) + (if (IslandPrefs.cardControls(app)) 62 else 0)) else capsuleH()
         val toR = if (v) dpf(38f) else radiusFor(capsuleH())
         (f.background as? GradientDrawable)?.cornerRadius = toR
+        (f.foreground as? GradientDrawable)?.cornerRadius = toR
         capsuleRow?.animate()?.alpha(if (v) 0f else 1f)?.setDuration(if (v) 100 else 220)?.setStartDelay(if (v) 0 else 120)?.start()
         card?.let { cd ->
             if (v) { cd.visibility = View.VISIBLE; cd.animate().alpha(1f).setStartDelay(140).setDuration(220).start() }

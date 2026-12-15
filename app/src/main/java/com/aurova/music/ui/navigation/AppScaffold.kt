@@ -245,7 +245,10 @@ fun AppScaffold(connection: PlayerConnection) {
 
     val navActions = remember(controllers) {
         NavActions(
-            openCollection = { id -> controllers[pagerState.currentPage].navigate("collection/$id") },
+            openCollection = { id ->
+                if (id.startsWith("VLlocal:")) controllers[pagerState.currentPage].navigate("localplaylist/${id.removePrefix("VLlocal:")}")
+                else controllers[pagerState.currentPage].navigate("collection/$id")
+            },
             openAccount = { scope.launch { pagerState.animateScrollToPage(Tab.You.ordinal, animationSpec = TabSpring) } },
             openSection = { ref, title ->
                 val e = { v: String -> android.net.Uri.encode(v) }
@@ -569,6 +572,9 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
         }
         composable("collection/{browseId}") {
             Page { CollectionScreen(onBack = { controller.popBackStack() }) }
+        }
+        composable("localplaylist/{id}") { entry ->
+            Page { com.aurova.music.ui.collection.LocalPlaylistScreen(id = entry.arguments?.getString("id").orEmpty(), onBack = { controller.popBackStack() }) }
         }
         composable("account") {
             Page { AccountScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onIsland = { controller.navigate("island") { launchSingleTop = true } }, onOpen = { r -> controller.navigate(r) { launchSingleTop = true } }, part = 2) }

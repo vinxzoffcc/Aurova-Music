@@ -109,6 +109,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.aurova.music.data.LocalPlaylists.init(this)
         com.aurova.music.data.ExtraPrefs.prefs(this).registerOnSharedPreferenceChangeListener(refreshListener)
         playerConnection.initialize()
         handleIntent(intent)

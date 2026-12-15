@@ -920,6 +920,12 @@ class PlayerConnection @Inject constructor(
 
     fun createPlaylist(title: String, songs: List<SongItem>, onCreated: (String) -> Unit = {}) {
         scope.launch {
+            if (!auth.isLoggedIn.value) {
+                // No music account: keep the playlist on this phone.
+                val localId = com.aurova.music.data.LocalPlaylists.create(title, songs)
+                toast(trd("Created \u201C$title\u201D", "\u201C$title\u201D dibuat"))
+                return@launch onCreated("local:$localId")
+            }
             val id = repository.createPlaylist(title, songs.map { it.id }).getOrNull()
             if (id != null) {
                 toast(tr("Created \u201C$title\u201D", "“$title” oluşturuldu"))
