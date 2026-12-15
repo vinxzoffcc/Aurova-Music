@@ -151,8 +151,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         removeBanner()
         val startW = capsuleW()
         val startH = capsuleH()
-        val endW = (cardW() * 0.82f).toInt()
-        val endH = dp(54)
+        val endW = dp(260).coerceAtMost((cardW() * 0.9f).toInt())
+        val endH = dp(50)
         val bg = GradientDrawable().apply {
             setColor(Color.argb(240, 22, 22, 26))
             setStroke(dp(1), Color.argb(60, 255, 255, 255))
@@ -219,6 +219,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             }
         }
         if (runCatching { wm.addView(container, params) }.isSuccess) {
+            // The banner takes the island's place, so the island itself steps aside while it shows.
+            root?.visibility = View.INVISIBLE
             bannerView = container
             morph(true) {}
             main.postDelayed({ morph(false) { removeBanner() } }, 4500L)
@@ -229,6 +231,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val v = bannerView ?: return
         bannerView = null
         runCatching { wm.removeView(v) }
+        root?.visibility = View.VISIBLE
     }
 
     private fun removeCharge() {

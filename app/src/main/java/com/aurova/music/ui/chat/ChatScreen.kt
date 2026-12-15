@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -239,10 +240,10 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
             } else if (connecting || (isRoom && snap == null)) {
                 ConnectLoader(room = isRoom, modifier = Modifier.weight(1f))
             } else if (isRoom) {
-                if (!imeOpen) RoomPanel(
+                if (!imeOpen) Column(Modifier.heightIn(max = 330.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) { RoomPanel(
                     snap, isHost, connection, uid, onProfile = { id, n -> viewName = n; viewUid = id },
                     onAdd = { showAdd = true }, onRequests = { showReq = true }, onInvite = { showQr = true },
-                )
+                ) }
                 Spacer(Modifier.height(8.dp))
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.separator.copy(alpha = 0.5f)))
                 Text(tr("Room chat", "Obrolan ruang"), style = AppTheme.type.title3, color = c.label, modifier = Modifier.padding(horizontal = Gutter, vertical = 10.dp))
@@ -428,6 +429,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     var replyTo by remember(room) { mutableStateOf<ChatMessage?>(null) }
     val toastCtx = androidx.compose.ui.platform.LocalContext.current
     var cooldownEnd by remember { mutableStateOf(0L) }
+    var emojiOpen by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(0L) }
     LaunchedEffect(cooldownEnd) {
         while (System.currentTimeMillis() < cooldownEnd) { clock = System.currentTimeMillis(); delay(60) }
@@ -540,6 +542,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }
         }
     }
+    if (emojiOpen) Row(
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        listOf("😀", "😂", "🥹", "❤️", "🔥", "👍", "😭", "🙏").forEach { e ->
+            Text(e, style = AppTheme.type.title2, modifier = Modifier.bounceClick(0.85f) { input = (input + e).take(500) })
+        }
+    }
     Row(
         Modifier.padding(horizontal = Gutter, vertical = 10.dp).fillMaxWidth()
             .glassChip(Color.White.copy(alpha = 0.10f)).padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -547,11 +557,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     ) {
         // Share the song that is playing right now.
         Box(
-            Modifier.size(40.dp).bounceClick(0.85f) {
-                current?.let { s -> scope.launch { ChatRepo.send(room, uid, myName, myPhoto, "", s); refreshNow() } }
-            }.clip(CircleShape).background(if (current != null) Color.White.copy(alpha = 0.14f) else Color.Transparent),
+            Modifier.size(40.dp).bounceClick(0.85f) { emojiOpen = !emojiOpen }.clip(CircleShape).background(if (current != null) Color.White.copy(alpha = 0.14f) else Color.Transparent),
             contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.MusicNote, tr("Share current song", "Bagikan lagu yang diputar"), tint = if (current != null) c.label else c.tertiaryLabel, modifier = Modifier.size(22.dp)) }
+        ) { Text("😀", style = AppTheme.type.title3, color = c.label) }
         BasicTextField(
             value = input, onValueChange = { input = it.take(500) }, cursorBrush = SolidColor(c.label),
             textStyle = AppTheme.type.body.copy(color = c.label), modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -568,7 +576,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.ArrowUpward, null, tint = if (cooling) c.tertiaryLabel else c.label, modifier = Modifier.size(22.dp))
+            if (cooling) Text(((cooldownEnd - clock + 999L) / 1000L).toString(), style = AppTheme.type.headline, color = c.label)
+            else Icon(Icons.Rounded.ArrowUpward, null, tint = c.label, modifier = Modifier.size(22.dp))
             if (cooling) androidx.compose.foundation.Canvas(Modifier.matchParentSize().padding(2.dp)) {
                 val left = ((cooldownEnd - clock).toFloat() / 5000f).coerceIn(0f, 1f)
                 drawArc(color = Color.White.copy(alpha = 0.8f), startAngle = -90f, sweepAngle = 360f * (1f - left), useCenter = false, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
