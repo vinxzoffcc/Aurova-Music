@@ -109,13 +109,13 @@ fun PrefSlider(key: String, title: String, min: Float, max: Float, default: Floa
 @Composable
 fun LookExtras() {
     GlassGroup(tr("Motion and touch", "Gerak dan sentuhan")) {
-        PrefToggle("iosMotion", tr("iOS-style motion", "Gerak ala iOS"), tr("Springy, liquid press feedback on every button.", "Sentuhan membal dan cair di semua tombol."), true)
+        PrefToggle("iosMotion", tr("iOS-style motion", "Gerak ala iOS"), tr("Tombol membal saat ditekan.", "Sentuhan membal dan cair di semua tombol."), true)
         PrefChoice("motionSpeed", tr("Animation speed", "Kecepatan animasi"), listOf(tr("Relaxed", "Santai"), tr("Normal", "Normal"), tr("Fast", "Cepat")), listOf(0.7f, 1f, 1.5f), 1f)
         PrefToggle("haptics", tr("Soft haptics on touch", "Getar halus saat menyentuh"), tr("A light tick when you press things.", "Getaran tipis waktu menekan tombol."), false)
     }
     GlassGroup(tr("Home and player", "Beranda dan pemutar")) {
         PrefToggle(ExtraPrefs.STREAK_HOME, tr("Streak on Home", "Streak di Beranda"), tr("The red flame card at the top of Home.", "Kartu api merah di atas Beranda."), true)
-        PrefToggle("highRefresh", tr("High refresh rate", "Refresh rate tinggi"), tr("Smoother scrolling and animation on 90/120 Hz screens.", "Scroll dan animasi lebih halus di layar 90/120 Hz."), true)
+        PrefToggle("highRefresh", tr("High refresh rate", "Refresh rate tinggi"), tr("Scroll lebih halus di layar 90/120 Hz.", "Scroll dan animasi lebih halus di layar 90/120 Hz."), true)
         PrefToggle(ExtraPrefs.STREAK_ANIM, tr("Flame animation", "Animasi api"), "", true)
         PrefToggle(ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"), tr("Only while a song is playing.", "Hanya saat lagu diputar."), false)
     }
@@ -138,11 +138,11 @@ fun SoundExtras() {
     GlassGroup(tr("Sound studio", "Studio suara")) {
         PrefToggle(ExtraPrefs.SKIP_SILENCE, tr("Skip silence", "Lewati bagian hening"), tr("Cuts quiet gaps inside songs.", "Memotong jeda sunyi di dalam lagu."), false)
         Text(
-            tr("Open the player and tap Sound studio for presets (Clear, Warm, Bass…) and a 5-band equalizer.", "Buka pemutar lalu ketuk Studio suara buat preset (Berrak, Hangat, Bass…) dan equalizer 5 band."),
+            tr("Buka Studio suara untuk preset dan equalizer.", "Buka pemutar lalu ketuk Studio suara buat preset (Berrak, Hangat, Bass…) dan equalizer 5 band."),
             style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
         )
         Text(
-            tr("Best quality available: 256 kbps (Premium Audio). True lossless is not offered by the song source, so Aurova picks the best stream it can get.", "Kualitas tertinggi yang tersedia: 256 kbps (Premium Audio). Lossless asli nggak disediakan sumber lagunya, jadi Aurova ambil stream terbaik yang bisa didapat."),
+            tr("Kualitas terbaik: 256 kbps (Premium Audio).", "Kualitas tertinggi yang tersedia: 256 kbps (Premium Audio). Lossless asli nggak disediakan sumber lagunya, jadi Aurova ambil stream terbaik yang bisa didapat."),
             style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
     }

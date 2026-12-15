@@ -39,6 +39,7 @@ object IslandPrefs {
     fun hold(c: Context) = i(c, "hold", 0)                  // 0 move, 1 hide
     fun autoClose(c: Context) = i(c, "autoClose", 5)
     fun haptic(c: Context) = b(c, "haptic", true)
+    fun chargePill(c: Context) = b(c, "chargePill", true)
     fun cardProgress(c: Context) = b(c, "cardProgress", true)
     fun cardControls(c: Context) = b(c, "cardControls", true)
     fun cardArtist(c: Context) = b(c, "cardArtist", true)

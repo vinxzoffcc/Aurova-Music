@@ -159,8 +159,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     gEmail?.let { Text(it, style = AppTheme.type.footnote, color = c.tertiaryLabel) }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (loggedIn) tr("Your music account is connected: Home, Library and Liked Songs are yours.", "Akun musik tersambung: Beranda, Pustaka, dan Lagu Disukai punya lu.")
-                        else tr("Signed in. A personal Home and Library are optional, see Settings > Music account.", "Sudah masuk. Beranda dan Pustaka pribadi itu opsional, lihat Pengaturan > Akun musik."),
+                        if (loggedIn) tr("Akun musik tersambung.", "Akun musik tersambung: Beranda, Pustaka, dan Lagu Disukai punya lu.")
+                        else tr("Sudah masuk.", "Sudah masuk. Beranda dan Pustaka pribadi itu opsional, lihat Pengaturan > Akun musik."),
                         style = AppTheme.type.footnote,
                         color = c.secondaryLabel,
                         textAlign = TextAlign.Center,
@@ -180,7 +180,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     Text(tr("Not signed in", "Belum masuk"), style = AppTheme.type.title2, color = c.label)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        tr("Sign in to get your personal home, playlists, albums, artists and liked songs.", "Masuk buat dapetin beranda, playlist, album, artis, dan lagu disukai lu."),
+                        tr("Masuk buat lihat beranda, playlist, album, dan artis.", "Masuk buat dapetin beranda, playlist, album, artis, dan lagu disukai lu."),
                         style = AppTheme.type.footnote,
                         color = c.secondaryLabel,
                         textAlign = TextAlign.Center,
@@ -221,7 +221,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Data Saver", "Veri Tasarrufu"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Stream at the lowest quality to save mobile data.", "Mobil veriden tasarruf için en düşük kalitede çal."),
+                        tr("Kualitas terendah, hemat data.", "Mobil veriden tasarruf için en düşük kalitede çal."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -243,7 +243,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Smart Downloads", "Akıllı İndirmeler"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Keeps your favorites, liked and most-played songs downloaded automatically, so there is always music offline.", "Favorilerinizi, beğendiklerinizi ve en çok dinlediklerinizi otomatik indirir; böylece çevrimdışıyken de hep müzik olur."),
+                        tr("Unduh otomatis lagu favorit dan yang sering diputar.", "Favorilerinizi, beğendiklerinizi ve en çok dinlediklerinizi otomatik indirir; böylece çevrimdışıyken de hep müzik olur."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -325,7 +325,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Lyrics on Lock Screen", "Kilit Ekranında Sözler"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("The line being sung shows under the song title on the lock screen and in the notification.", "Söylenen satır, kilit ekranında ve bildirimde şarkı adının altında görünür."),
+                        tr("Baris lirik tampil di bawah judul.", "Söylenen satır, kilit ekranında ve bildirimde şarkı adının altında görünür."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -338,7 +338,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(tr("Translate Lyrics To", "Sözleri Şu Dile Çevir"), style = AppTheme.type.body, color = c.label)
                 Text(
-                    tr("Tap the translate button above the lyrics to show a translation under each line.", "Her satırın altında çeviri görmek için sözlerin üstündeki çeviri düğmesine dokunun."),
+                    tr("Ketuk tombol terjemahan di atas lirik.", "Her satırın altında çeviri görmek için sözlerin üstündeki çeviri düğmesine dokunun."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -364,7 +364,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             ) {
                 Text(tr("Screen Saver While Charging", "Şarj Olurken Ekran Koruyucu"), style = AppTheme.type.body, color = c.accent)
                 Text(
-                    tr("Shows the cover and the lyrics while your phone charges. Tap, then choose Aurova as the screen saver.", "Telefonunuz şarj olurken kapağı ve sözleri gösterir. Dokunun, ardından ekran koruyucu olarak Aurova'u seçin."),
+                    tr("Tampilkan sampul dan lirik saat di-cas.", "Telefonunuz şarj olurken kapağı ve sözleri gösterir. Dokunun, ardından ekran koruyucu olarak Aurova'u seçin."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
             }
@@ -423,7 +423,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Resume Automatically", "Otomatik Devam Et"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Pick up where you left off when you connect headphones, a Bluetooth speaker or your car (if you paused in the last 4 hours).", "Kulaklık, Bluetooth hoparlör veya araba bağlandığında kaldığınız yerden devam eder (son 4 saat içinde durdurduysanız)."),
+                        tr("Lanjut saat headphone atau mobil nyambung (jeda < 4 jam).", "Kulaklık, Bluetooth hoparlör veya araba bağlandığında kaldığınız yerden devam eder (son 4 saat içinde durdurduysanız)."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -438,7 +438,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
             if (autoResume && !btGranted) {
                 Text(
-                    tr("Allow Nearby devices so it also works when Aurova is closed", "Aurova kapalıyken de çalışması için Yakındaki cihazlar iznini verin"),
+                    tr("Izinkan Perangkat terdekat biar jalan saat app ditutup", "Aurova kapalıyken de çalışması için Yakındaki cihazlar iznini verin"),
                     style = AppTheme.type.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                     color = c.accent,
                     modifier = Modifier
@@ -455,7 +455,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("New Release Alerts", "Yeni Çıkış Bildirimleri"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("A notification when artists you follow put out something new. They also show on the New tab.", "Takip ettiğiniz sanatçılar yeni bir şey çıkardığında bildirim gelir. Yeni sekmesinde de görünür."),
+                        tr("Kabari kalau artis yang diikuti rilis lagu baru.", "Takip ettiğiniz sanatçılar yeni bir şey çıkardığında bildirim gelir. Yeni sekmesinde de görünür."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -537,7 +537,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
                 Text(
                     available?.let { tr("Version ${it.versionName} is available.", "${it.versionName} sürümü hazır.") }
-                        ?: tr("Updates install straight from the app, no store needed.", "Pembaruan dipasang langsung dari app, tanpa toko aplikasi."),
+                        ?: tr("Update langsung dari app.", "Pembaruan dipasang langsung dari app, tanpa toko aplikasi."),
                     style = AppTheme.type.footnote,
                     color = if (available != null) c.accent else c.secondaryLabel,
                 )
@@ -569,7 +569,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Check Automatically", "Otomatik Denetle"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Look for a new version in the background and notify you quietly.", "Arka planda yeni sürüm arar ve sessizce bildirir."),
+                        tr("Cek update diam-diam di latar belakang.", "Arka planda yeni sürüm arar ve sessizce bildirir."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -596,8 +596,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
                 Text(
                     when (style) {
-                        "familiar" -> tr("Stations and Autoplay mix in your favorites and most-played songs.", "İstasyonlar ve Otomatik Oynatma, favorilerinizi ve en çok dinlediklerinizi karıştırır.")
-                        "discovery" -> tr("Stations and Autoplay skip songs you already play a lot, so you hear new music.", "İstasyonlar ve Otomatik Oynatma çok dinlediğiniz şarkıları atlar, böylece yeni müzik duyarsınız.")
+                        "familiar" -> tr("Stasiun dan Autoplay pakai lagu favorit.", "İstasyonlar ve Otomatik Oynatma, favorilerinizi ve en çok dinlediklerinizi karıştırır.")
+                        "discovery" -> tr("Lewati lagu yang sering diputar, biar dapat yang baru.", "İstasyonlar ve Otomatik Oynatma çok dinlediğiniz şarkıları atlar, böylece yeni müzik duyarsınız.")
                         else -> tr("Stations play the radio as it is.", "İstasyonlar Aurova radyosunu olduğu gibi çalar.")
                     },
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
@@ -621,7 +621,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     style = AppTheme.type.body, color = c.label,
                 )
                 Text(
-                    tr("Fade songs into each other, like AutoMix. Off plays albums gaplessly.", "Şarkıları AutoMix gibi birbirine geçirir. Kapalıyken albümler boşluksuz çalar."),
+                    tr("Lagu saling menyambung. Mati = album tanpa jeda.", "Şarkıları AutoMix gibi birbirine geçirir. Kapalıyken albümler boşluksuz çalar."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -636,48 +636,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
 
         if (show("look")) SettingsGroup(tr("APPEARANCE", "GÖRÜNÜM")) {
-            val accent by connection.settings.accent.collectAsStateWithLifecycle()
             val refraction by connection.settings.glassRefraction.collectAsStateWithLifecycle()
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text(tr("Accent Color", "Vurgu Rengi"), style = AppTheme.type.body, color = c.label)
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    com.aurova.music.ui.theme.AccentPalette.forEachIndexed { i, (name, color) ->
-                        Box(
-                            Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .clickable { connection.settings.setAccent(i) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (i == accent) Icon(Icons.Rounded.Check, name, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                    // From the artwork: follows the colours of the song that's playing.
-                    val artwork = com.aurova.music.ui.theme.ACCENT_ARTWORK
-                    Box(
-                        Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(androidx.compose.ui.graphics.Brush.sweepGradient(com.aurova.music.ui.theme.AccentPalette.map { it.second } + com.aurova.music.ui.theme.AccentPalette.first().second))
-                            .clickable { connection.settings.setAccent(artwork) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (accent == artwork) Icons.Rounded.Check else Icons.Rounded.Image,
-                            tr("From Artwork", "Kapaktan"), tint = Color.White, modifier = Modifier.size(if (accent == artwork) 20.dp else 17.dp),
-                        )
-                    }
-                }
-                if (accent == com.aurova.music.ui.theme.ACCENT_ARTWORK) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(tr("Follows the colours of the cover that’s playing.", "Çalan şarkının kapak renklerini izler."), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                }
-            }
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -685,7 +644,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Glass Refraction", "Cam Kırılması"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Bend light at the edges of glass. Turn off for plain frosted glass and longer battery life.", "Camın kenarlarında ışığı büker. Düz buzlu cam ve daha uzun pil ömrü için kapatın."),
+                        tr("Efek cahaya di tepi kaca. Matikan biar hemat baterai.", "Camın kenarlarında ışığı büker. Düz buzlu cam ve daha uzun pil ömrü için kapatın."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -727,7 +686,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Column(Modifier.weight(1f)) {
                     Text(tr("Premium Audio (256kbps)", "Premium Ses (256kbps)"), style = AppTheme.type.body, color = c.label)
                     Text(
-                        tr("Uses your Premium streams. Falls back to standard quality (~150kbps) whenever they are blocked.", "Aurova Premium yayınlarınızı kullanır. YouTube engellediğinde standart kaliteye (~150kbps) döner."),
+                        tr("Pakai Premium. Kalau diblokir, pakai standar (~150 kbps).", "Aurova Premium yayınlarınızı kullanır. YouTube engellediğinde standart kaliteye (~150kbps) döner."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                 }
@@ -755,7 +714,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
         }
         Text(
-            if (loggedIn) tr("Premium Audio needs a signed-in Premium account.", "Premium Ses için Aurova Premium hesabıyla giriş yapılmalı.")
+            if (loggedIn) tr("Premium Audio butuh akun Premium.", "Premium Ses için Aurova Premium hesabıyla giriş yapılmalı.")
             else tr("Sign in to use Premium Audio.", "Premium Ses için giriş yapın."),
             style = AppTheme.type.footnote,
             color = c.secondaryLabel,

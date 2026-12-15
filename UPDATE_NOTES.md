@@ -1,9 +1,14 @@
 Yang baru di versi ini:
-- Login: pilih akun Google, selesai. Nggak ada sandi lagi, nama dan username diambil dari akun Google (bisa diubah di Profil)
-- Dengar Bersama pindah ke Beranda, tab Kamu lebih rapi (Replay dan Unduhan langsung kelihatan)
-- Cadangan sekali tap: Cadangkan dan Pulihkan ke akun Google, tanpa file, kode, atau ngetik
-- Pengaturan dirapikan jadi satu daftar sejajar, menu Lainnya dan Otomatis dihapus, Akun musik jadi opsional
-- Pemutar baru ala Aurova: sampul besar dengan cahaya warna sendiri, tombol kaca dan tombol putar putih, ikon hati
-- Pengaturan Dynamic Island baru: tab Tema, Kapsul, Kartu, Gerak dengan kartu tema
-- Studio suara: preset Jernih, Hangat, Bass dan equalizer 5 band
-- Mix Offline dihapus dari Pustaka
+- Tab Kamu baru: foto dan nama dari akun Google, kartu Hari ini dengan streak, Pekan ini, dan Replay langsung terbuka di halaman
+- Pengaturan: bagian Asal musik (akun musik dan Spotify, dengan logo), halaman Data baru (penyimpanan, batas, hapus, cadangan)
+- Refresh rate tinggi: scroll dan animasi lebih halus di layar 90/120 Hz (bisa dimatikan di Tampilan)
+- Loading obrolan dan ruang pakai ikon baru yang bergerak
+- Tema Dynamic Island: kartu tema dengan pratinjau island mini
+- Login Google: pilih akun, selesai. Cadangan sekali tap, Dengar Bersama di Beranda
+- Pemutar baru: sampul besar bercahaya, tombol kaca, tombol putar putih
+- Beranda: kartu Dengar Bersama dihapus (sudah ada di Kamu); Replay tinggal satu
+- Kamu: kartu "Hari ini" bisa dipencet, buka semua lagu yang didengar
+- Titik Temu: tampilan baru + "Menunggu teman bergabung" dan tombol Undang teman
+- Pustaka: playlist kamu tampil di bawah Lagu Favorit
+- Kartu lagu untuk story: 4 gaya (Glass, Poster, Polaroid, Vinyl)
+- Sambungkan Spotify resmi (butuh Client ID), foto profil di Pengaturan, login lebih simpel

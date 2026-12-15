@@ -68,7 +68,6 @@ internal fun QuickChips(connection: PlayerConnection, onCollapse: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Chip(Icons.Rounded.GraphicEq, tr("Sound studio", "Studio suara"), false, Modifier.weight(1f)) { studio = true }
-        Chip(Icons.Rounded.AutoAwesome, tr("Make a poster", "Buat poster"), false, Modifier.weight(1f)) { card = true }
     }
     }
 }

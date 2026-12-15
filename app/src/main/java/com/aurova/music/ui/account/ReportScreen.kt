@@ -87,7 +87,7 @@ fun ReportForm() {
 
     Column(Modifier.fillMaxWidth().padding(horizontal = Gutter)) {
         Text(
-            tr("Tell us what went wrong. A screenshot helps a lot.", "Neyin yanlış gittiğini anlatın. Ekran görüntüsü çok yardımcı olur."),
+            tr("Ceritakan masalahnya. Screenshot membantu.", "Neyin yanlış gittiğini anlatın. Ekran görüntüsü çok yardımcı olur."),
             style = AppTheme.type.subhead, color = c.secondaryLabel,
         )
         Spacer(Modifier.height(14.dp))
@@ -178,7 +178,7 @@ fun ReportForm() {
                         if (!mailed) {
                             ctx.getSystemService(android.content.ClipboardManager::class.java)
                                 ?.setPrimaryClip(android.content.ClipData.newPlainText("Laporan Aurova", body))
-                            Toast.makeText(ctx, tr("No mail app. The report is copied, send it to us on Telegram.", "Tidak ada aplikasi email. Laporan sudah disalin, kirim ke kami lewat Telegram."), Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, tr("Nggak ada app email. Laporan disalin, kirim lewat Telegram.", "Tidak ada aplikasi email. Laporan sudah disalin, kirim ke kami lewat Telegram."), Toast.LENGTH_LONG).show()
                             runCatching {
                                 ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(com.aurova.music.data.Contact.TELEGRAM)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                             }
@@ -195,7 +195,7 @@ fun ReportForm() {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            tr("Your mail app opens with the report ready. Nothing is sent until you press send there.", "E-posta uygulamanız rapor hazır olarak açılır. Orada gönder'e basana kadar hiçbir şey gönderilmez."),
+            tr("App email terbuka dengan laporan. Tekan kirim di sana.", "E-posta uygulamanız rapor hazır olarak açılır. Orada gönder'e basana kadar hiçbir şey gönderilmez."),
             style = AppTheme.type.footnote, color = c.secondaryLabel,
         )
     }

@@ -57,7 +57,7 @@ fun ExtraSettings() {
         )
         Toggle(
             ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"),
-            tr("The screen won't sleep while the player is open and playing.", "Layar tidak mati selama pemutar terbuka dan lagu berjalan."),
+            tr("Layar nyala selama lagu diputar.", "Layar tidak mati selama pemutar terbuka dan lagu berjalan."),
             ExtraPrefs.keepScreenOn(ctx),
         )
         Toggle(

@@ -52,6 +52,46 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var cover: Bitmap? = null
     private var coverUrl: String? = null
     private var hiddenFor: String? = null
+    private var chargeView: View? = null
+
+    /** Plugging or unplugging the charger: a small pill under the island for a moment. */
+    private val power = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: android.content.Intent) {
+            when (intent.action) {
+                android.content.Intent.ACTION_POWER_CONNECTED -> flashCharge(true)
+                android.content.Intent.ACTION_POWER_DISCONNECTED -> flashCharge(false)
+            }
+        }
+    }
+
+    private fun flashCharge(plugged: Boolean) {
+        if (!IslandPrefs.chargePill(app) || !IslandPrefs.hasPermission(app)) return
+        val level = app.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+            ?.let { i -> val l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1); val sc = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100); if (l < 0) -1 else l * 100 / sc.coerceAtLeast(1) } ?: -1
+        val text = if (plugged) (if (level >= 0) "Sedang di-cas · $level%" else "Sedang di-cas") else "Charger dicabut"
+        removeCharge()
+        val pill = TextView(app).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(14), dp(7), dp(14), dp(7))
+            background = GradientDrawable().apply { cornerRadius = dpf(40f); setColor(Color.argb(200, 20, 20, 24)); setStroke(dp(1), Color.argb(90, 255, 255, 255)) }
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = baseY() + capsuleH() + dp(10) }
+        runCatching { wm.addView(pill, params) }.onSuccess { chargeView = pill; main.postDelayed({ removeCharge() }, 2600L) }
+    }
+
+    private fun removeCharge() {
+        val v = chargeView ?: return
+        chargeView = null
+        runCatching { wm.removeView(v) }
+    }
 
     private var capsuleRow: LinearLayout? = null
     private var smallArt: ImageView? = null
@@ -106,6 +146,12 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     fun start() {
         player.addListener(playerListener)
+        runCatching {
+            app.registerReceiver(power, android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_POWER_CONNECTED)
+                addAction(android.content.Intent.ACTION_POWER_DISCONNECTED)
+            })
+        }
         IslandPrefs.prefs(app).registerOnSharedPreferenceChangeListener(prefListener)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityStarted(a: Activity) { startedActivities++; refresh() }
@@ -123,6 +169,8 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     fun stop() {
         IslandAccessService.listener = null
+        runCatching { app.unregisterReceiver(power) }
+        removeCharge()
         player.removeListener(playerListener)
         IslandPrefs.prefs(app).unregisterOnSharedPreferenceChangeListener(prefListener)
         main.removeCallbacksAndMessages(null)

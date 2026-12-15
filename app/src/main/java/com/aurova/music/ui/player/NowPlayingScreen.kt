@@ -2,7 +2,6 @@ package com.aurova.music.ui.player
 
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.History
 import android.app.Activity
@@ -34,6 +33,9 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -538,9 +540,9 @@ fun NowPlayingScreen(
                 isPlaying = isPlaying,
                 artModifier = if (mode == PanelMode.Artwork) artModifier else Modifier,
             )
-            var sheetOpen by rememberSaveable { mutableStateOf(false) }
-            // A floating glass card, not an edge-to-edge sheet: clean, with a faint aurora rim.
-            val sheetShape = RoundedCornerShape(32.dp)
+            var studioOpen by remember { mutableStateOf(false) }
+            if (studioOpen) SoundStudio(connection) { studioOpen = false }
+            val sheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
 
             Column(
                 Modifier
@@ -548,20 +550,13 @@ fun NowPlayingScreen(
                     .statusBarsPadding()
                     .navigationBarsPadding(),
             ) {
-                // Top bar: close on the left, a quiet title in the middle, the cover stays the page.
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    CircleButton(Icons.Rounded.KeyboardArrowDown, tr("Close", "Tutup"), onClick = onCollapse)
-                    Text(
-                        tr("Playing now", "Lagu sekarang"),
-                        style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                    Spacer(Modifier.size(44.dp))
-                }
+                // Quiet label at the top: the cover is the page, the controls live in the glass sheet.
+                Text(
+                    tr("Playing now", "Lagu sekarang"),
+                    style = AppTheme.type.footnote,
+                    color = Color.White.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(start = 30.dp, top = 10.dp),
+                )
 
                 AnimatedContent(
                     targetState = mode,
@@ -622,33 +617,25 @@ fun NowPlayingScreen(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                            // Never taller than about 55% of the screen, so the cover above always stays visible.
+                            .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
                             .clip(sheetShape)
-                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.62f))))
-                            .border(1.dp, Color(0xFF7FF5E0).copy(alpha = 0.22f), sheetShape)
+                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.6f))))
+                            .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
+                            .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
-                        // Grab handle: tap to show or hide the volume and extras.
-                        // Drag the handle up to open the sheet, down to close it, or tap it.
+                        // Grab handle: just a visual cue now; everything lives in the ⋯ menu.
                         Box(
                             Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .width(120.dp)
-                                .height(28.dp)
-                                .draggable(
-                                    orientation = Orientation.Vertical,
-                                    state = rememberDraggableState { delta ->
-                                        if (delta < -6f) sheetOpen = true else if (delta > 6f) sheetOpen = false
-                                    },
-                                )
-                                .clickable { sheetOpen = !sheetOpen },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.size(width = 44.dp, height = 5.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.5f)))
-                        }
+                                .size(width = 44.dp, height = 5.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.5f)),
+                        )
                         Spacer(Modifier.height(12.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
-                            SongMoreMenu(current, connection, onCollapse)
+                            SongMoreMenu(current, connection, onCollapse, onStudio = { studioOpen = true })
                         }
                         Spacer(Modifier.height(14.dp))
                         Scrubber(
@@ -663,18 +650,6 @@ fun NowPlayingScreen(
                             onToggle = connection::togglePlayPause,
                             onNext = connection::skipNext,
                         )
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = sheetOpen,
-                            enter = androidx.compose.animation.expandVertically() + fadeIn(),
-                            exit = androidx.compose.animation.shrinkVertically() + fadeOut(),
-                        ) {
-                            Column {
-                                Spacer(Modifier.height(16.dp))
-                                VolumeRow()
-                                Spacer(Modifier.height(14.dp))
-                                QuickChips(connection, onCollapse)
-                            }
-                        }
                         Spacer(Modifier.height(16.dp))
                         Row(
                             Modifier.fillMaxWidth(),
@@ -819,7 +794,7 @@ private fun FullBleedArtwork(
 private const val CoverAspect = 0.76f
 
 @Composable
-private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollapse: () -> Unit) {
+private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollapse: () -> Unit, onStudio: (() -> Unit)? = null) {
     val menus = com.aurova.music.ui.components.LocalMenus.current ?: return
     val overlay = com.aurova.music.ui.components.LocalOverlay.current
     var coords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -891,7 +866,11 @@ MenuAction(
                     )
                 },
             )
-            menus.song(song, extra = extra, onNavigate = onCollapse)
+            menus.song(
+                song,
+                extra = extra + listOfNotNull(onStudio?.let { open -> MenuAction(tr("Sound studio", "Studio suara"), Icons.Rounded.GraphicEq) { open() } }),
+                onNavigate = onCollapse,
+            )
         },
         onClick = null,
     )
@@ -1146,7 +1125,7 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
         Text(formatMs(shown), style = timeStyle, color = Dim, modifier = Modifier.align(Alignment.CenterStart))
         // Like Apple's "Lossless" badge: shows when the stream is Premium quality.
         androidx.compose.animation.AnimatedVisibility(
-            visible = badge != null,
+            visible = badge != null && com.aurova.music.data.ExtraPrefs.bool(androidx.compose.ui.platform.LocalContext.current, com.aurova.music.data.ExtraPrefs.SHOW_QUALITY, true),
             modifier = Modifier.align(Alignment.Center),
             enter = androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.fadeOut(),
@@ -1280,7 +1259,7 @@ private fun Transport(
 private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, onClick: () -> Unit) {
     val base = Modifier.size(size)
     Box(
-        (if (filled) base.clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF7FF5E0), Color(0xFFB69CFF))))
+        (if (filled) base.clip(CircleShape).background(Color.White)
         else base.glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f))
             .bounceClick(pressedScale = 0.86f, onClick = onClick),
         contentAlignment = Alignment.Center,

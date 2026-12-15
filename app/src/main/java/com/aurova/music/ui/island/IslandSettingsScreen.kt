@@ -452,7 +452,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
 @Composable private fun PlacePage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
     val c = AppTheme.colors
     fun nudge(k: String, d: Int) = IslandPrefs.putInt(ctx, k, (IslandPrefs.prefs(ctx).getInt(k, 0) + d).coerceIn(-160, 160))
-    Text(tr("Move the capsule with the arrows, or hold it to drag it.", "Geser kapsul dengan panah, atau tahan lalu seret langsung."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))
+    Text(tr("Use the arrows, or hold and drag.", "Pakai panah, atau tahan lalu seret."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 8.dp))
     Row(Modifier.fillMaxWidth().padding(horizontal = Gutter), horizontalArrangement = Arrangement.SpaceEvenly) {
         listOf(Icons.Rounded.KeyboardArrowLeft to { nudge("ox", -4) }, Icons.Rounded.KeyboardArrowUp to { nudge("oy", -4) },
             Icons.Rounded.KeyboardArrowDown to { nudge("oy", 4) }, Icons.AutoMirrored.Rounded.KeyboardArrowRight to { nudge("ox", 4) }).forEach { (ic, act) ->
@@ -467,7 +467,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         NavRow(Icons.Rounded.CropFree, tr("Place on the front camera", "Taruh di kamera depan")) { IslandPrefs.putInt(ctx, "ox", 0); IslandPrefs.putInt(ctx, "oy", -4); IslandPrefs.putBool(ctx, "hug", true) }
         NavRow(Icons.Rounded.Place, tr("Back to center", "Kembali ke tengah")) { IslandPrefs.putInt(ctx, "ox", 0); IslandPrefs.putInt(ctx, "oy", 0); IslandPrefs.putBool(ctx, "hug", false) }
     }
-    Text(tr("Horizontal position is saved by itself.", "Posisi mendatar disimpan sendiri."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
+    Text(tr("Side position saves itself.", "Posisi samping tersimpan otomatis."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
 }
 
 @Composable private fun TouchPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
@@ -478,6 +478,7 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         Segments(Icons.Rounded.TouchApp, tr("Hold", "Tahan"), listOf(tr("Move", "Pindahkan"), tr("Hide", "Sembunyikan")), IslandPrefs.hold(ctx)) { IslandPrefs.putInt(ctx, "hold", it) }
         SliderRow(Icons.Rounded.Timer, tr("Close by itself after", "Tutup sendiri setelah"), "${IslandPrefs.autoClose(ctx)} " + tr("sec", "dtk"), IslandPrefs.autoClose(ctx).toFloat(), 2f..15f) { IslandPrefs.putInt(ctx, "autoClose", it.toInt()) }
         SwitchRow(Icons.Rounded.Vibration, tr("Vibrate on touch", "Getar saat disentuh"), checked = IslandPrefs.haptic(ctx)) { IslandPrefs.putBool(ctx, "haptic", it) }
+        SwitchRow(Icons.Rounded.BatteryChargingFull, tr("Charging pill", "Info di-cas"), checked = IslandPrefs.chargePill(ctx)) { IslandPrefs.putBool(ctx, "chargePill", it) }
     }
-    Text(tr("Swipe the capsule up to hide it until the next song. Swipe the card up to close it.", "Usap kapsul ke atas untuk menyembunyikannya sampai lagu berikutnya. Usap kartu ke atas untuk menutupnya."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
+    Text(tr("Swipe the capsule up to hide it. Swipe the card up to close it.", "Usap kapsul ke atas untuk menyembunyikan. Usap kartu ke atas untuk menutup."), style = AppTheme.type.subhead, color = c.secondaryLabel, modifier = Modifier.padding(horizontal = Gutter + 4.dp, vertical = 10.dp))
 }

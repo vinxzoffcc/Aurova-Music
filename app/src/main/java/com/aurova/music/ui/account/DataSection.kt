@@ -90,7 +90,7 @@ fun DataSection(connection: PlayerConnection) {
             valueRange = 256f..8192f,
         )
         Text(
-            tr("Songs you play are kept here so they replay instantly and work offline.", "Lagu yang lu putar disimpan di sini biar langsung main lagi dan bisa tanpa internet."),
+            tr("Lagu yang diputar disimpan di sini.", "Lagu yang lu putar disimpan di sini biar langsung main lagi dan bisa tanpa internet."),
             style = AppTheme.type.footnote, color = c.secondaryLabel,
         )
     }

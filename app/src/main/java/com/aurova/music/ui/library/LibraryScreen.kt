@@ -406,15 +406,15 @@ private class QuickAction(val icon: ImageVector, val label: String, val onClick:
 @Composable
 private fun PinRow(pin: PinCard) {
     val c = AppTheme.colors
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
-            .padding(horizontal = Gutter, vertical = 5.dp)
+            .padding(horizontal = Gutter, vertical = 4.dp)
             .fillMaxWidth()
             .bounceClick(0.97f, pin.onClick)
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(pin.gradient[0].copy(alpha = 0.26f), Color.White.copy(alpha = 0.05f))))
-            .border(0.5.dp, Color.White.copy(alpha = 0.14f), shape)
+            .background(Color.White.copy(alpha = 0.06f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

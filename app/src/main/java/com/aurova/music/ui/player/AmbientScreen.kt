@@ -11,7 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -98,7 +107,13 @@ fun AmbientScreen(onClose: () -> Unit) {
         )
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
 
-        Column(
+        // Phone turned sideways: the tilted layout. Upright: the calm portrait one below.
+        val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (landscape) {
+            val frac = if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else 0f
+            AmbientTilted(clock, song?.title.orEmpty(), song?.artists.orEmpty(), cover, playing, frac, connection)
+        }
+        if (!landscape) Column(
             Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -125,6 +140,62 @@ fun AmbientScreen(onClose: () -> Unit) {
             Spacer(Modifier.height(14.dp))
             Text(tr("Tap to close", "Ketuk untuk menutup"), color = Color.White.copy(alpha = 0.4f), fontSize = 12.sp)
             Spacer(Modifier.height(36.dp))
+        }
+    }
+}
+
+/** Sideways ambient: a big clock on the left, one glass card with the song and its controls on the right. */
+@Composable
+private fun AmbientTilted(
+    clock: String,
+    title: String,
+    artist: String,
+    cover: String?,
+    playing: Boolean,
+    frac: Float,
+    connection: com.aurova.music.playback.PlayerConnection,
+) {
+    Row(
+        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 40.dp, vertical = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(clock, color = Color.White.copy(alpha = 0.92f), fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
+        Column(
+            Modifier
+                .weight(1.4f)
+                .clip(RoundedCornerShape(36.dp))
+                .background(Color.White.copy(alpha = 0.12f))
+                .padding(22.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(150.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)) {
+                    if (cover != null) AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+                Spacer(Modifier.width(20.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(artist, color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(frac).height(4.dp).background(Color.White.copy(alpha = 0.9f)))
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Rounded.SkipPrevious, tr("Previous", "Sebelumnya"), tint = Color.White,
+                    modifier = Modifier.size(40.dp).clickable { connection.skipPrevious() },
+                )
+                Icon(
+                    if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, tr("Play or pause", "Putar atau jeda"), tint = Color.White,
+                    modifier = Modifier.size(56.dp).clickable { connection.togglePlayPause() },
+                )
+                Icon(
+                    Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), tint = Color.White,
+                    modifier = Modifier.size(40.dp).clickable { connection.skipNext() },
+                )
+            }
         }
     }
 }

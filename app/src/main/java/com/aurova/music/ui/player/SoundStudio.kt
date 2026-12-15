@@ -88,6 +88,16 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
                     repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            // Reset everything back to the original sound.
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f))
+                    .bounceClick(0.96f) {
+                        connection.settings.setEqPreset("off")
+                        for (k in gains.indices) { gains[k] = 0f; AudioFx.custom.gains[k] = 0f }
+                        AudioFx.onChanged?.invoke()
+                    }.padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(tr("Reset to original", "Semua asli"), style = AppTheme.type.footnote, color = Color.White) }
             Spacer(Modifier.height(14.dp))
             Text(tr("Equalizer", "Equalizer") + if (preset == "custom") "" else "  ·  " + tr("move a slider to customize", "geser untuk atur sendiri"), style = AppTheme.type.subhead, color = Color.White.copy(alpha = 0.7f))
             bands.forEachIndexed { i, name ->
@@ -121,6 +131,10 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
                 GlassSwitch(on, set, colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
             }
             Opt(tr("Even volume", "Volume rata"), tr("Every song plays at the same loudness.", "Semua lagu diputar di kekerasan yang sama."), soundCheck) { connection.settings.setSoundCheck(it) }
+            val autoplay by connection.settings.autoplay.collectAsStateWithLifecycle()
+            var quality by remember { mutableStateOf(ExtraPrefs.bool(ctx, ExtraPrefs.SHOW_QUALITY, true)) }
+            Opt(tr("Keep playing", "Lanjut otomatis"), tr("Carries on when the queue runs out.", "Lanjut sendiri saat antrean habis."), autoplay) { connection.settings.setAutoplay(it) }
+            Opt(tr("Audio quality", "Kualitas audio"), tr("Show the bitrate in the player.", "Tampilkan bitrate di pemutar."), quality) { quality = it; ExtraPrefs.set(ctx, ExtraPrefs.SHOW_QUALITY, it) }
             Opt(tr("Skip silence", "Lewati hening"), tr("Cuts quiet gaps in songs.", "Memotong jeda sunyi di lagu."), skip) { skip = it; ExtraPrefs.set(ctx, ExtraPrefs.SKIP_SILENCE, it) }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.12f)).bounceClick(0.96f, onClose).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
