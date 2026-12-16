@@ -1362,11 +1362,17 @@ private fun Transport(
             main, filled = true, bare = bare, onClick = onToggle,
         )
         TransportButton(Icons.Rounded.SkipNext, tr("Next", "Berikutnya"), side, filled = false, bare = bare, onClick = onNext)
-        if (onSound != null) Box(
-            // Same size as the skip buttons, solid white like the Auvalys sliders button.
-            Modifier.size(side).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)).bounceClick(pressedScale = 0.86f, onClick = onSound),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color(0xFF111114), modifier = Modifier.size(side * 0.42f)) }
+        if (onSound != null) {
+            // Same look as the buttons next to it: glyph only in the player, glass circle elsewhere.
+            if (bare) Box(
+                Modifier.size(side).bounceClick(pressedScale = 0.86f, onClick = onSound),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color.White, modifier = Modifier.size(side * 0.8f)) }
+            else Box(
+                Modifier.size(side).glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f).bounceClick(pressedScale = 0.86f, onClick = onSound),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Rounded.Tune, tr("Sound settings", "Atur suara"), tint = Color.White, modifier = Modifier.size(side * 0.46f)) }
+        }
     }
 }
 
