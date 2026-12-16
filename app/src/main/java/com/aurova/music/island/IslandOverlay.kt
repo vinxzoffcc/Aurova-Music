@@ -572,10 +572,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val c = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
-            if (IslandPrefs.cardProgress(app)) {
-                addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-                addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-            }
+            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
