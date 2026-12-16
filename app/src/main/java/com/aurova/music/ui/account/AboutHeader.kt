@@ -1,5 +1,6 @@
 package com.aurova.music.ui.account
 
+import androidx.compose.foundation.layout.fillMaxSize
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
