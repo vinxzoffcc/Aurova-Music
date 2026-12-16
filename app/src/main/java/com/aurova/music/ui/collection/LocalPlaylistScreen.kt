@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
 import com.aurova.music.ui.theme.trd
 import com.enes.innertube.models.SongItem
+import kotlinx.coroutines.delay
 
 /**
  * A playlist kept on this phone. Layout follows the Auvalys playlist page: a cover collage
@@ -75,7 +77,14 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
     val menus = LocalMenus.current
     val pl = all.firstOrNull { it.id == id }
     var adding by remember { mutableStateOf(false) }
-    var sort by remember { mutableIntStateOf(0) }   // 0 = your order, 1 = title, 2 = artist
+    // Sort is remembered per playlist: 0 = your order, 1 = title, 2 = artist.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sortPrefs = remember { ctx.getSharedPreferences("local_playlist_sort", android.content.Context.MODE_PRIVATE) }
+    var sort by remember(id) { mutableIntStateOf(runCatching { sortPrefs.getInt(id, 0) }.getOrDefault(0)) }
+    fun setSort(i: Int) {
+        sort = i
+        runCatching { sortPrefs.edit().putInt(id, i).apply() }
+    }
     var query by remember { mutableStateOf("") }    // search inside the "Add songs" dialog
 
     if (pl == null) {
@@ -157,7 +166,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             Modifier.padding(horizontal = 20.dp, vertical = 14.dp).clip(RoundedCornerShape(1000.dp)).background(c.fill)
                 .menuButton(Offset(0f, 40f)) {
                     fun pick(i: Int, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) =
-                        MenuAction(label, if (sort == i) Icons.Rounded.Check else icon) { sort = i }
+                        MenuAction(label, if (sort == i) Icons.Rounded.Check else icon) { setSort(i) }
                     MenuSpec(
                         title = tr("Sort by", "Urutkan"),
                         groups = listOf(listOf(
@@ -226,15 +235,21 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         val favorites by conn.library.favorites.collectAsStateWithLifecycle()
         val inList = pl.songs.map { it.id }.toSet()
         val candidates: List<SongItem> = (favorites + recents).distinctBy { it.id }.filterNot { it.id in inList }
-        val shown = candidates.filter {
-            query.isBlank() || it.title.contains(query, ignoreCase = true) || it.artists.contains(query, ignoreCase = true)
+        // Search runs on YouTube Music (same search as the Search tab), after a short pause while typing.
+        var results by remember { mutableStateOf<List<SongItem>?>(null) }
+        LaunchedEffect(query) {
+            results = null
+            if (query.isBlank()) return@LaunchedEffect
+            delay(350)
+            results = runCatching { conn.searchSongList(query.trim()) }.getOrNull().orEmpty().filterNot { it.id in inList }
         }
+        val shown = if (query.isBlank()) candidates else results.orEmpty()
         Dialog(onDismissRequest = { adding = false; query = "" }) {
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp)) {
                 Text(tr("Add songs", "Tambah lagu"), style = AppTheme.type.title3, color = c.label)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    tr("Songs you played or liked. Tap one to add it.", "Lagu yang pernah kamu putar atau sukai. Tap untuk menambah."),
+                    tr("Search YouTube Music, or tap a song you played or liked.", "Cari di YouTube Music, atau tap lagu yang pernah kamu putar atau sukai."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -251,8 +266,10 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.height(8.dp))
-                if (candidates.isEmpty()) {
+                if (query.isBlank() && candidates.isEmpty()) {
                     Text(tr("Play a few songs first, they show up here.", "Putar beberapa lagu dulu, nanti muncul di sini."), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 8.dp))
+                } else if (query.isNotBlank() && results == null) {
+                    Text(tr("Searching…", "Mencari…"), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 8.dp))
                 } else if (shown.isEmpty()) {
                     Text(tr("No match.", "Tidak ada yang cocok."), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 8.dp))
                 }
