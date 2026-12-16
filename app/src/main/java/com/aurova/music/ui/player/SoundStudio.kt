@@ -80,6 +80,12 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
                 .padding(20.dp),
         ) {
             Text(tr("Sound studio", "Studio suara"), style = AppTheme.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            if (!AudioFx.active) {
+                Text(
+                    tr("This phone doesn't support sound effects, so the styles won't change the sound.", "HP ini tidak mendukung efek suara, jadi gaya suara tidak akan mengubah bunyi."),
+                    style = AppTheme.type.footnote, color = Amber, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
             Spacer(Modifier.height(16.dp))
 
             Label(tr("Pick a sound", "Pilih suara"))

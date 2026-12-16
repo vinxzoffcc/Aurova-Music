@@ -31,6 +31,7 @@ class AudioFx {
                 setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -1f, 0f))
             }
         }.onFailure { Log.w(TAG, "Audio effects unavailable: ${it.message}") }.getOrNull()
+        active = dp != null
         apply()
         applySurround()
         applyReverb()
@@ -73,7 +74,8 @@ class AudioFx {
         val d = dp ?: return
         runCatching {
             BANDS.forEachIndexed { i, cutoff ->
-                d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cutoff, preset.gains[i]))
+                // Scaled up so each style is clearly audible, not a faint change.
+                d.setPreEqBandAllChannelsTo(i, DynamicsProcessing.EqBand(true, cutoff, preset.gains[i] * GAIN_SCALE))
             }
             // A boosting preset lowers the input a little so the limiter rarely has to work.
             val headroom = -(preset.gains.maxOrNull() ?: 0f).coerceAtLeast(0f) * 0.5f
@@ -85,6 +87,7 @@ class AudioFx {
     }
 
     fun release() {
+        active = false
         runCatching { reverb?.release() }
         reverb = null
         runCatching { virt?.release() }
@@ -107,6 +110,9 @@ class AudioFx {
         @Volatile var onChanged: (() -> Unit)? = null
         /** Settings › Suara › 3D surround, read from the prefs in [com.aurova.music.data.Motion.load]. */
         @Volatile var surround = false
+        /** True while the sound effects are running on the player (false on phones that don't support them). */
+        @Volatile var active = false
+        private const val GAIN_SCALE = 1.6f
         /** Curve pad (x: warm to bright, y: spacious to close), bass offset in dB, and reverb level 0..5. */
         @Volatile var curveX = 0f
         @Volatile var curveY = 0f
