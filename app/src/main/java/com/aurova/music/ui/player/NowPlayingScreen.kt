@@ -658,13 +658,14 @@ fun NowPlayingScreen(
                             onSound = { studioOpen = true },
                             bare = true,
                             leading = {
-                                // Atur lagu: the song's options, same menu as the ⋯ button.
-                                val menus = com.aurova.music.ui.components.LocalMenus.current
+                                // Left of prev: opens lyrics, like Auvalys.
                                 Box(
-                                    Modifier.size(40.dp).menuButton(Offset(0f, 40f)) { menus?.song(current) },
+                                    Modifier.size(40.dp).bounceClick(pressedScale = 0.86f) {
+                                        mode = if (mode == PanelMode.Lyrics) PanelMode.Artwork else PanelMode.Lyrics
+                                    },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Rounded.MoreHoriz, tr("Song options", "Atur lagu"), tint = Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), tint = if (mode == PanelMode.Lyrics) topColor else Color.White, modifier = Modifier.size(24.dp))
                                 }
                             },
                         )
@@ -1164,7 +1165,15 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
             Row(
                 Modifier
                     .glassChip(tint = Color.White.copy(alpha = 0.14f), rim = 0.3f)
-                    .then(if (onBadge != null) Modifier.bounceClick(pressedScale = 0.94f, onClick = onBadge) else Modifier)
+                    .then(if (onBadge != null) Modifier.menuButton(Offset(0f, 40f)) {
+                        com.aurova.music.ui.components.MenuSpec(
+                            title = tr("Sound quality", "Kualitas suara"),
+                            subtitle = badge.orEmpty(),
+                            groups = listOf(listOf(
+                                com.aurova.music.ui.components.MenuAction(tr("Open sound studio", "Buka studio suara"), Icons.Rounded.GraphicEq) { onBadge?.invoke() },
+                            )),
+                        )
+                    } else Modifier)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
