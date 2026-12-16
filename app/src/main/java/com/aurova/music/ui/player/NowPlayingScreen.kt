@@ -775,7 +775,7 @@ private fun FullBleedArtwork(
         AsyncImage(
             model = backdrop,
             contentDescription = null,
-            contentScale = ContentScale.FillWidth,
+            contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
             filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
             modifier = Modifier.fillMaxSize(),

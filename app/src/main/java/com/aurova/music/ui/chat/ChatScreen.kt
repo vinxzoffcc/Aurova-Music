@@ -577,7 +577,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         Spacer(Modifier.height(6.dp))
         if (stickerTab) StickerGrid(Modifier.weight(1f)) { d ->
             emojiOpen = false
-            scope.launch { ChatRepo.send(room, uid, myName, myPhoto, d); refreshNow() }
+            if (cooling) android.widget.Toast.makeText(toastCtx, tr("Wait 5 seconds before sending again", "Tunggu 5 detik sebelum kirim lagi"), android.widget.Toast.LENGTH_SHORT).show()
+            else {
+                val now = System.currentTimeMillis(); clock = now; cooldownEnd = now + 5000L
+                scope.launch { ChatRepo.send(room, uid, myName, myPhoto, d); refreshNow() }
+            }
         } else EmojiGrid(Modifier.weight(1f)) { e -> input = (input + e).take(500) }
     }
     Row(
@@ -602,6 +606,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
             Modifier.size(42.dp).bounceClick(0.85f) {
                 val t = input.trim()
                 if (t.isNotEmpty() && cooling) android.widget.Toast.makeText(toastCtx, tr("Wait 5 seconds before sending again", "Tunggu 5 detik sebelum kirim lagi"), android.widget.Toast.LENGTH_SHORT).show()
+                else if (t.isNotEmpty() && com.aurova.music.data.ChatGuard.blocked(t)) android.widget.Toast.makeText(toastCtx, tr("Links and ads are not allowed in chat", "Link dan iklan tidak boleh di chat"), android.widget.Toast.LENGTH_SHORT).show()
                 else if (t.isNotEmpty()) { val now = System.currentTimeMillis(); clock = now; cooldownEnd = now + 5000L; input = ""; val rp = replyTo; replyTo = null; scope.launch { ChatRepo.send(room, uid, myName, myPhoto, t, replyName = rp?.name, replyText = rp?.text?.ifBlank { rp.songTitle.orEmpty() }, replyKey = rp?.key); refreshNow() } }
             }.clip(CircleShape).background(Color.White.copy(alpha = if (input.isNotBlank()) 0.30f else 0.12f)),
             contentAlignment = Alignment.Center,
