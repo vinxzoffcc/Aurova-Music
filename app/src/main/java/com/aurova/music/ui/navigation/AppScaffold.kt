@@ -19,6 +19,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
@@ -181,6 +185,10 @@ private val LandMiniHeight = 58.dp
 
 private val PushEasing = CubicBezierEasing(0.2f, 0.9f, 0.1f, 1f)
 private val TabSpring = spring<Float>(dampingRatio = 0.94f, stiffness = 340f)
+// Smooth, slightly springy screen changes: a soft slide with a light fade and scale.
+private val SlideSpring = spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.88f, stiffness = 320f)
+private val FadeSpring = spring<Float>(dampingRatio = 1f, stiffness = 420f)
+private val ScaleSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 340f)
 
 @Composable
 fun AppScaffold(connection: PlayerConnection) {
@@ -524,14 +532,16 @@ fun AppScaffold(connection: PlayerConnection) {
 
 @Composable
 private fun TabNavHost(tab: Tab, controller: NavHostController) {
+    val motionOn = com.aurova.music.data.ExtraPrefs.bool(androidx.compose.ui.platform.LocalContext.current, "animTransitions", true)
     NavHost(
         navController = controller,
         startDestination = ROOT,
         modifier = Modifier.fillMaxSize(),
-        enterTransition = { slideInHorizontally(tween(420, easing = PushEasing)) { it } },
-        exitTransition = { slideOutHorizontally(tween(420, easing = PushEasing)) { -(it * 3) / 10 } + fadeOut(tween(420), targetAlpha = 0.55f) },
-        popEnterTransition = { slideInHorizontally(tween(420, easing = PushEasing)) { -(it * 3) / 10 } + fadeIn(tween(420), initialAlpha = 0.55f) },
-        popExitTransition = { slideOutHorizontally(tween(420, easing = PushEasing)) { it } },
+        // Settings › Tampilan › Animasi transisi: off means instant screen changes.
+        enterTransition = { if (!motionOn) EnterTransition.None else slideInHorizontally(SlideSpring) { it / 4 } + fadeIn(FadeSpring) + scaleIn(ScaleSpring, initialScale = 0.96f) },
+        exitTransition = { if (!motionOn) ExitTransition.None else slideOutHorizontally(SlideSpring) { -it / 5 } + fadeOut(FadeSpring, targetAlpha = 0.6f) + scaleOut(ScaleSpring, targetScale = 0.98f) },
+        popEnterTransition = { if (!motionOn) EnterTransition.None else slideInHorizontally(SlideSpring) { -it / 5 } + fadeIn(FadeSpring, initialAlpha = 0.6f) + scaleIn(ScaleSpring, initialScale = 0.98f) },
+        popExitTransition = { if (!motionOn) ExitTransition.None else slideOutHorizontally(SlideSpring) { it / 4 } + fadeOut(FadeSpring) + scaleOut(ScaleSpring, targetScale = 0.96f) },
     ) {
         composable(ROOT) {
           Page {
