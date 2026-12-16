@@ -50,26 +50,6 @@ fun AboutHeader(onSupport: () -> Unit) {
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
-    // App card
-    Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(30.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFFFB020).copy(alpha = 0.22f), Color(0xFF7850FF).copy(alpha = 0.20f), c.elevated)))
-            .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp)).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier.size(66.dp).clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xFFFFB020), Color(0xFFFF5A7A)))),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.GraphicEq, null, tint = Color(0xFF1A1100), modifier = Modifier.size(38.dp)) }
-        Spacer(Modifier.size(16.dp))
-        Column {
-            Text("Aurova Music", style = AppTheme.type.title2, color = c.label)
-            Text(AppUpdater.currentVersionName(ctx), style = AppTheme.type.subhead, color = c.secondaryLabel)
-        }
-    }
-
-    Spacer(Modifier.height(16.dp))
-
     // Developer card
     Column(
         Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(c.elevated)

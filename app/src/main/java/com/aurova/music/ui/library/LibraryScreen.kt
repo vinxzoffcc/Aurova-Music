@@ -163,7 +163,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
 
     // Pinned cards: real artwork collages, like Apple Music's pinned items.
     val pins = buildList {
-        add(PinCard(tr("Favorite Songs", "Favori Şarkılar"), songCount(favorites.size), favorites.art(), Icons.Rounded.Star, PinRed) { onOpenList("favorites") })
+        add(PinCard(tr("Liked songs", "Lagu disukai"), songCount(favorites.size), favorites.art(), Icons.Rounded.Favorite, PinRed) { onOpenList("favorites") })
         add(PinCard(tr("Recently Played", "Son Çalınanlar"), songCount(recents.size), recents.art(), Icons.Rounded.History, PinBlue) { onOpenList("recents") })
         add(PinCard(tr("Replay", "Replay"), tr("Your month in music", "Aylık müzik özeti"), replayArt, Icons.Rounded.Insights, PinOrange) { onOpenList("replay") })
         if (loggedIn) add(PinCard(tr("Liked Songs", "Beğenilen Şarkılar"), tr("Your likes", "Yang kamu suka"), emptyList(), Icons.Rounded.Favorite, PinPink) { nav.openCollection("VLLM") })
@@ -259,7 +259,7 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
         item(key = "stats") {
             LibraryStats(
                 listOf(
-                    tr("Favorites", "Favorit") to favorites.size,
+                    tr("Liked", "Disukai") to favorites.size,
                     tr("Playlists", "Playlist") to (localLists.size + myLists.size),
                     tr("Downloaded", "Diunduh") to downloaded.size,
                 ),
@@ -784,7 +784,7 @@ fun SongListScreen(kind: String, onBack: () -> Unit) {
         }
     }
     val (title, songs) = when (kind) {
-        "favorites" -> tr("Favorite Songs", "Favori Şarkılar") to favorites
+        "favorites" -> tr("Liked songs", "Lagu disukai") to favorites
         // Finished downloads first, then the ones still on their way (shown greyed out).
         "downloads" -> tr("Downloaded", "İndirildi") to downloadMap.values.sortedBy { !it.isDone }.filter { d ->
             (d.isDone || d.isActive || d.state == androidx.media3.exoplayer.offline.Download.STATE_FAILED) && when (source) {
@@ -823,7 +823,7 @@ fun SongListScreen(kind: String, onBack: () -> Unit) {
     val allDownloaded = songs.isNotEmpty() && done == songs.size
 
     val (coverIcon, coverGradient, coverText) = when (kind) {
-        "favorites" -> Triple(Icons.Rounded.Star, PinRed, tr("Your favorites", "Favorileriniz"))
+        "favorites" -> Triple(Icons.Rounded.Favorite, PinRed, tr("Songs you liked", "Lagu yang kamu sukai"))
         "downloads" -> Triple(Icons.Rounded.DownloadDone, PinGreen, tr("On this device", "Bu cihazda"))
         "offline" -> Triple(Icons.Rounded.AutoAwesome, PinPurple, tr("Made for offline · Auto", "Çevrimdışı için · Otomatik"))
         else -> if (kind.startsWith("smart-")) Triple(
@@ -862,14 +862,14 @@ fun SongListScreen(kind: String, onBack: () -> Unit) {
             item {
                 EmptyState(
                     when (kind) {
-                        "favorites" -> Icons.Rounded.Star
+                        "favorites" -> Icons.Rounded.Favorite
                         "downloads" -> Icons.Rounded.DownloadDone
                         "offline" -> Icons.Rounded.AutoAwesome
                         else -> Icons.Rounded.History
                     },
                     tr("Nothing here yet", "Henüz bir şey yok"),
                     when (kind) {
-                        "favorites" -> tr("Tap the star on the player to favorite a song.", "Bir şarkıyı favorilere eklemek için oynatıcıdaki yıldıza dokunun.")
+                        "favorites" -> tr("Tap the heart on the player to like a song.", "Ketuk hati di pemutar untuk menyukai lagu.")
                         "offline" -> tr("Songs you listen to are saved here as they play, plus a smart mix of your favorites, liked and most-played songs downloaded on Wi-Fi.", "Dinlediğiniz şarkılar çalarken buraya kaydedilir; ayrıca Wi-Fi'da indirilen favori, beğenilen ve en çok dinlenenlerden akıllı bir miks.")
                         "downloads" -> tr("Download songs or whole albums from their ••• menu to listen offline.", "Çevrimdışı dinlemek için şarkıları veya albümleri ••• menüsünden indirin.")
                         else -> tr("Songs you play will show up here.", "Çaldığınız şarkılar burada görünür.")

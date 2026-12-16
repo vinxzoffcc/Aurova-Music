@@ -71,6 +71,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -831,7 +832,7 @@ private fun WideButton(label: String, destructive: Boolean = false, onClick: () 
             .background(if (destructive) c.elevated else c.accent),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = AppTheme.type.headline, color = if (destructive) c.accent else Color.White)
+        Text(label, style = AppTheme.type.headline, color = if (destructive) c.accent else if (c.accent.luminance() > 0.5f) Color.Black else Color.White)
     }
 }
 

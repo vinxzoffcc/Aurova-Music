@@ -646,13 +646,12 @@ fun NowPlayingScreen(
                             // Never taller than about 55% of the screen, so the cover above always stays visible.
                             .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
                             .clip(sheetShape)
-                            .background(Color.Black.copy(alpha = 0.55f))
                             .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
                         // Drag handle at the top of the sheet, like Auvalys.
                         Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.4f)))
+                            Box(Modifier.size(width = 48.dp, height = 6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.9f)))
                         }
                         Spacer(Modifier.height(10.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
@@ -1070,7 +1069,7 @@ private fun LandscapeHeader(
         }
         Spacer(Modifier.width(12.dp))
         extra()
-        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
+        LikeButton(isFavorite, onClick = onFavorite)
     }
 }
 
@@ -1154,7 +1153,7 @@ private fun TitleRow(
             )
         }
         Spacer(Modifier.width(12.dp))
-        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
+        LikeButton(isFavorite, onClick = onFavorite)
         Spacer(Modifier.width(12.dp))
         trailing()
     }
@@ -1177,7 +1176,25 @@ private fun CompactHeader(
         }
         Spacer(Modifier.width(12.dp))
         extra()
-        CircleButton(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Favorite", "Favorit"), onClick = onFavorite)
+        LikeButton(isFavorite, onClick = onFavorite)
+    }
+}
+
+/** Heart that pops when a song gets liked, like a small love burst. */
+@Composable
+private fun LikeButton(liked: Boolean, onClick: () -> Unit) {
+    val scale = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(1f) }
+    var first by androidx.compose.runtime.remember { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(liked) {
+        if (first) { first = false; return@LaunchedEffect }
+        if (liked) {
+            scale.snapTo(0.55f)
+            scale.animateTo(1.3f, androidx.compose.animation.core.spring(0.35f, 600f))
+            scale.animateTo(1f, androidx.compose.animation.core.spring(0.5f, 400f))
+        }
+    }
+    Box(Modifier.graphicsLayer { scaleX = scale.value; scaleY = scale.value }) {
+        CircleButton(if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, tr("Liked", "Disukai"), onClick = onClick)
     }
 }
 

@@ -498,7 +498,11 @@ fun AppScaffold(connection: PlayerConnection) {
                         NowPlayingScreen(
                             connection = connection,
                             onCollapse = { settlePlayer(close = true) },
-                            containerModifier = container.graphicsLayer { translationY = pullY },
+                            containerModifier = container.graphicsLayer {
+                                translationY = pullY
+                                val grow = 0.92f + 0.08f * (1f - (pullY / playerHeightPx.coerceAtLeast(1f)).coerceIn(0f, 1f))
+                                scaleX = grow; scaleY = grow
+                            },
                             artModifier = art,
                             shown = this@AnimatedContent.transition.targetState == androidx.compose.animation.EnterExitState.Visible,
                         )
