@@ -13,6 +13,7 @@ object ExtraPrefs {
     const val STREAK_ANIM = "streakAnim"
     const val SHOW_TOTAL = "showTotalTime"
     const val SHOW_QUALITY = "showQuality"
+    const val START_EMPTY = "startEmpty"
 
     fun skipSilence(c: Context) = p(c).getBoolean(SKIP_SILENCE, false)
     fun keepScreenOn(c: Context) = p(c).getBoolean(KEEP_AWAKE, false)

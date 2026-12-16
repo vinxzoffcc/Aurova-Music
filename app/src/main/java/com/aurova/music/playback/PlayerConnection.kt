@@ -373,6 +373,7 @@ class PlayerConnection @Inject constructor(
     /** After the app (and its player) restarted: put the last session back, paused. */
     private fun restoreSession(c: MediaController) {
         if (c.mediaItemCount > 0 || pending.isNotEmpty()) return
+        if (com.aurova.music.data.ExtraPrefs.bool(context, com.aurova.music.data.ExtraPrefs.START_EMPTY, false)) return
         val songs = sessionPrefs.getString(KEY_QUEUE, null)
             ?.let { runCatching { sessionJson.decodeFromString(queueSerializer, it) }.getOrNull() }
             .orEmpty()
