@@ -31,6 +31,12 @@ object Motion {
     fun load(c: Context) {
         val p = ExtraPrefs.prefs(c)
         ios = p.getBoolean("iosMotion", true); haptic = p.getBoolean("haptics", false); speed = p.getFloat("motionSpeed", 1f)
+        // 3D surround is an audio effect: push the saved value to the player's effects.
+        val surround = p.getBoolean("surround3d", false)
+        if (surround != com.aurova.music.playback.AudioFx.surround) {
+            com.aurova.music.playback.AudioFx.surround = surround
+            com.aurova.music.playback.AudioFx.onChanged?.invoke()
+        }
         loaded = true
     }
 }

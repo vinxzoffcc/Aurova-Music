@@ -253,6 +253,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var timeLeft: TextView? = null
     private var cardEq: EqView? = null
     private var progress: ProgressBar? = null
+    private var seeking = false   // true while the finger is on the card's progress bar
     private var playBtn: ImageView? = null
     private var eq: EqView? = null
     private var card: LinearLayout? = null
@@ -279,7 +280,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             if (expanded) {
                 val d = player.duration
                 if (d > 0) {
-                    progress?.progress = (player.currentPosition * 1000 / d).toInt()
+                    if (!seeking) progress?.progress = (player.currentPosition * 1000 / d).toInt()
                     timeNow?.text = fmt(player.currentPosition); timeLeft?.text = "-" + fmt(d - player.currentPosition)
                 }
                 val line = LockScreenLyrics.latest?.removePrefix("♪")?.trim()
@@ -471,9 +472,24 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val cEq = EqView(app).apply { shape = 0; color = soft }
         val tNow = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "0:00" }
         val tLeft = TextView(app).apply { setTextColor(soft); textSize = 13f; text = "-0:00"; gravity = Gravity.END }
-        val bar = ProgressBar(app, null, android.R.attr.progressBarStyleHorizontal).apply {
+        // Seekable progress, like the player's bar: drag to jump, the times above update while dragging.
+        val bar = android.widget.SeekBar(app).apply {
             max = 1000; progressTintList = android.content.res.ColorStateList.valueOf(if (IslandPrefs.accentBar(app)) eqColor(fg) else fg)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.argb(60, Color.red(fg), Color.green(fg), Color.blue(fg)))
+            thumbTintList = android.content.res.ColorStateList.valueOf(fg)
+            setPadding(dp(8), 0, dp(8), 0)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, p: Int, fromUser: Boolean) {
+                    val d = player.duration
+                    if (fromUser && d > 0) { timeNow?.text = fmt(p * d / 1000); timeLeft?.text = "-" + fmt(d - p * d / 1000) }
+                }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) { seeking = true }
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) {
+                    seeking = false
+                    val d = player.duration
+                    if (d > 0) player.seekTo(sb.progress * d / 1000L)
+                }
+            })
         }
         fun btn(res: Int, size: Int, onClick: () -> Unit) = ImageView(app).apply {
             setImageResource(res); setColorFilter(fg); scaleType = ImageView.ScaleType.FIT_CENTER
@@ -556,7 +572,10 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val c = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
-            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            if (IslandPrefs.cardProgress(app)) {
+                addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+            }
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }

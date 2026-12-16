@@ -14,6 +14,7 @@ class AudioFx {
     private var session = 0
     private var preset = PRESETS.first()
     private var gainDb = 0f
+    private var virt: android.media.audiofx.Virtualizer? = null
 
     fun attach(audioSessionId: Int) {
         if (audioSessionId == session && dp != null) return
@@ -30,6 +31,17 @@ class AudioFx {
             }
         }.onFailure { Log.w(TAG, "Audio effects unavailable: ${it.message}") }.getOrNull()
         apply()
+        applySurround()
+    }
+
+    /** Settings › Suara: 3D surround (a virtualizer that widens the stereo image). */
+    private fun applySurround() {
+        if (dp == null || session <= 0) return
+        runCatching {
+            val v = virt ?: android.media.audiofx.Virtualizer(0, session).also { virt = it }
+            if (v.strengthSupported) v.setStrength(if (surround) 1000.toShort() else 0.toShort())
+            v.enabled = surround
+        }.onFailure { Log.w(TAG, "3D surround unavailable: ${it.message}") }
     }
 
     /** Update the EQ preset and Sound Check gain (dB). */
@@ -50,9 +62,12 @@ class AudioFx {
             d.setInputGainAllChannelsTo(gainDb + headroom)
             d.enabled = preset.id != "off" || gainDb != 0f
         }.onFailure { Log.w(TAG, "Audio effects failed: ${it.message}") }
+        applySurround()
     }
 
     fun release() {
+        runCatching { virt?.release() }
+        virt = null
         runCatching { dp?.release() }
         dp = null
         session = 0
@@ -69,6 +84,8 @@ class AudioFx {
         private const val TAG = "Aurova"
         /** Set by the service so the Studio sheet can re-apply the EQ after a slider moves. */
         @Volatile var onChanged: (() -> Unit)? = null
+        /** Settings › Suara › 3D surround, read from the prefs in [com.aurova.music.data.Motion.load]. */
+        @Volatile var surround = false
         val custom: Preset get() = PRESETS.first { it.id == "custom" }
         /** Upper cutoffs of the 5 bands (Hz): lows, low-mids, mids, presence, air. */
         val BANDS = floatArrayOf(150f, 600f, 2500f, 7000f, 20000f)

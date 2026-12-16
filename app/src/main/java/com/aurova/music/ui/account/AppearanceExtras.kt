@@ -143,6 +143,7 @@ fun LyricsExtras() {
 fun SoundExtras() {
     GlassGroup(tr("Sound studio", "Studio suara")) {
         PrefToggle(ExtraPrefs.SKIP_SILENCE, tr("Skip silence", "Lewati bagian hening"), tr("Cuts quiet gaps inside songs.", "Memotong jeda sunyi di dalam lagu."), false)
+        PrefToggle("surround3d", tr("3D surround", "Suara 3D surround"), tr("Efek ruang 3D, paling terasa di headphone.", "Efek ruang 3D, paling terasa di headphone."), false)
         Text(
             tr("Buka Studio suara untuk preset dan equalizer.", "Buka pemutar lalu ketuk Studio suara buat preset (Berrak, Hangat, Bass…) dan equalizer 5 band."),
             style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
