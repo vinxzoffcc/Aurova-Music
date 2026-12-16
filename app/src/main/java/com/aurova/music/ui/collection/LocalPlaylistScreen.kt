@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -160,6 +161,12 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                 Text(tr("Shuffle", "Acak"), style = AppTheme.type.subhead, color = c.label)
             }
         }
+        // Download every song in the playlist for offline listening.
+        Box(
+            Modifier.padding(start = 20.dp, top = 10.dp).size(48.dp).clip(CircleShape).background(c.fill)
+                .bounceClick(0.9f) { conn?.downloads?.download(pl.songs) },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.Download, tr("Download all", "Unduh semua"), tint = c.label, modifier = Modifier.size(22.dp)) }
 
         // ---- sort chip: tap opens a menu to pick the order
         Row(
