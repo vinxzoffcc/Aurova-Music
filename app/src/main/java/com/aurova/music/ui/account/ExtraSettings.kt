@@ -2,12 +2,7 @@ package com.aurova.music.ui.account
 
 import com.aurova.music.ui.components.GlassSwitch
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -98,44 +93,24 @@ fun ExtraSettings() {
 /** Settings › Pemutaran: what happens when the app opens and when the queue runs out. */
 @Composable
 fun StartStopSettings(connection: com.aurova.music.playback.PlayerConnection) {
-    val c = AppTheme.colors
     val ctx = LocalContext.current
     val autoplay by connection.settings.autoplay.collectAsStateWithLifecycle()
     var startEmpty by remember { mutableStateOf(ExtraPrefs.bool(ctx, ExtraPrefs.START_EMPTY, false)) }
 
-    @Composable fun Choice(title: String, a: String, b: String, selectedA: Boolean, onPick: (Boolean) -> Unit) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-            Text(title, style = AppTheme.type.body, color = c.label)
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(true to a, false to b).forEach { (v, label) ->
-                    val sel = selectedA == v
-                    val textOn = if (c.accent.luminance() > 0.5f) Color.Black else Color.White
-                    Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                            .background(if (sel) c.accent else c.fill)
-                            .clickable { onPick(v) }.padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, style = AppTheme.type.subhead, color = if (sel) textOn else c.label)
-                    }
-                }
-            }
-        }
-    }
-
     Column {
-        Choice(
-            tr("When app opens", "Saat aplikasi dibuka"),
-            tr("Continue queue", "Lanjutkan antrean"), tr("Start empty", "Mulai kosong"),
-            !startEmpty,
-        ) { keep ->
-            startEmpty = !keep
-            ExtraPrefs.set(ctx, ExtraPrefs.START_EMPTY, !keep)
-        }
-        Choice(
-            tr("When queue ends", "Saat antrean habis"),
-            tr("Similar songs", "Lagu sejenis"), tr("Stop", "Berhenti"),
-            autoplay,
-        ) { connection.settings.setAutoplay(it) }
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("When app opens", "Saat aplikasi dibuka"),
+            options = listOf(true, false),
+            selected = !startEmpty,
+            label = { keep -> if (keep) tr("Continue queue", "Lanjutkan antrean") else tr("Start empty", "Mulai kosong") },
+            onSelect = { keep -> startEmpty = !keep; ExtraPrefs.set(ctx, ExtraPrefs.START_EMPTY, !keep) },
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("When queue ends", "Saat antrean habis"),
+            options = listOf(true, false),
+            selected = autoplay,
+            label = { on -> if (on) tr("Similar songs", "Lagu sejenis") else tr("Stop", "Berhenti") },
+            onSelect = { connection.settings.setAutoplay(it) },
+        )
     }
 }

@@ -259,14 +259,12 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             }
             if (smart) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text(tr("Mix Size", "Miks Boyutu"), style = AppTheme.type.body, color = c.label)
-                    Spacer(Modifier.height(8.dp))
-                    com.aurova.music.ui.components.FilterChips(
+                    com.aurova.music.ui.components.ChoiceRow(
+                        title = tr("Mix Size", "Miks Boyutu"),
                         options = listOf(25, 50, 100, 200),
                         selected = size,
                         label = { tr("$it songs", "$it şarkı") },
                         onSelect = { connection.settings.setSmartSize(it); connection.smart.refresh() },
-                        edge = 0.dp,
                     )
                 }
                 Row(
@@ -298,13 +296,12 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     tr("Played songs save for offline. Oldest go first when full.", "Lagu yang diputar disimpan buat offline. Yang paling lama dihapus saat penuh."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
-                Spacer(Modifier.height(10.dp))
-                com.aurova.music.ui.components.FilterChips(
+                com.aurova.music.ui.components.ChoiceRow(
+                    title = tr("Max size", "Ukuran maks"),
                     options = listOf(512, 1024, 2048, 4096, 8192),
                     selected = cacheMb,
                     label = { if (it < 1024) "$it MB" else "${it / 1024} GB" },
                     onSelect = { connection.settings.setCacheSizeMb(it); connection.playCache.trim() },
-                    edge = 0.dp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -636,13 +633,12 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     tr("Lagu saling menyambung. Mati = album tanpa jeda.", "Şarkıları AutoMix gibi birbirine geçirir. Kapalıyken albümler boşluksuz çalar."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
-                Spacer(Modifier.height(10.dp))
-                com.aurova.music.ui.components.FilterChips(
+                com.aurova.music.ui.components.ChoiceRow(
+                    title = tr("Duration", "Süre"),
                     options = listOf(0, 3, 6, 9, 12),
                     selected = crossfade,
                     label = { if (it == 0) tr("Off", "Kapalı") else "${it}s" },
                     onSelect = connection.settings::setCrossfadeSeconds,
-                    edge = 0.dp,
                 )
             }
         }
