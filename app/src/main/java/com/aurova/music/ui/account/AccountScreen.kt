@@ -500,8 +500,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    tr("Updates install by themselves: when a new version is out, Aurova tells you its size and what changed.",
-                        "Pembaruan dipasang otomatis: kalau ada versi baru, Aurova kasih tau ukurannya dan apa yang berubah."),
+                    tr("Updates install automatically.", "Update dipasang otomatis."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
@@ -511,8 +510,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        tr("Aurova is free software under the GPL-3.0 license, with no warranty of any kind. \u00A9 2026 Jaky. Other copyright holders are listed in the LICENSE and NOTICE files of the source code.",
-                            "Aurova adalah perangkat lunak bebas berlisensi GPL-3.0, tanpa jaminan apa pun. \u00A9 2026 Jaky. Hak cipta pihak lain tercantum di berkas LICENSE dan NOTICE pada kode sumber."),
+                        tr("Free software, GPL-3.0. No warranty. \u00A9 2026 Jaky.",
+                            "Perangkat lunak bebas, GPL-3.0. Tanpa garansi. \u00A9 2026 Jaky."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
                     Spacer(Modifier.height(16.dp))

@@ -67,7 +67,7 @@ fun AboutHeader(onSupport: () -> Unit) {
         }
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.Bottom) {
             Box(
-                Modifier.padding(top = 0.dp).size(78.dp).clip(CircleShape).background(c.elevated).padding(3.dp).clip(CircleShape),
+                Modifier.padding(top = 0.dp).size(78.dp).clip(CircleShape).background(c.accent).padding(3.dp).clip(CircleShape),
             ) {
                 androidx.compose.foundation.Image(
                     painter = androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.about_profile),
@@ -94,9 +94,9 @@ private fun Channel(icon: ImageVector, label: String, onClick: () -> Unit) {
     val c = AppTheme.colors
     Column(Modifier.bounceClick(0.92f, onClick), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(60.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.92f)),
+            Modifier.size(60.dp).clip(CircleShape).background(c.label),
             contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = Color(0xFF1C1C1E), modifier = Modifier.size(28.dp)) }
+        ) { Icon(icon, null, tint = c.background, modifier = Modifier.size(28.dp)) }
         Spacer(Modifier.height(6.dp))
         Text(label, style = AppTheme.type.footnote, color = c.label)
     }
