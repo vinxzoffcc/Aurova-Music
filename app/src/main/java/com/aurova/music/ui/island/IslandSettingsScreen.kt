@@ -67,6 +67,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -236,13 +237,16 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
 
 @Composable private fun SwitchRow(icon: ImageVector, label: String, sub: String = "", checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = AppTheme.colors
+    // Keep its own state so the switch moves on tap instead of waiting for a recomposition.
+    var on by remember { mutableStateOf(checked) }
+    LaunchedEffect(checked) { on = checked }
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBox(icon); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = AppTheme.type.body, color = c.label)
             if (sub.isNotEmpty()) Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
         }
-        GlassSwitch(checked = checked, onCheckedChange = onChange)
+        GlassSwitch(checked = on, onCheckedChange = { on = it; onChange(it) })
     }
 }
 

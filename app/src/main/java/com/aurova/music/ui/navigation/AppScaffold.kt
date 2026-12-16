@@ -557,7 +557,16 @@ fun AppScaffold(connection: PlayerConnection) {
                                     pullPlayer(dragAmount)
                                 }
                             },
-                    )
+                    ) {
+                        Box(
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp)
+                                .size(width = 44.dp, height = 5.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(Color.White.copy(alpha = 0.7f)),
+                        )
+                    }
                 }
             }
 

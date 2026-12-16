@@ -547,6 +547,17 @@ fun NowPlayingScreen(
             Box(Modifier.fillMaxSize().swipeToSkip(onNext = connection::skipNext, onPrev = connection::skipPrevious))
             var studioOpen by remember { mutableStateOf(false) }
             if (studioOpen) SoundStudio(connection) { studioOpen = false }
+            var qualityOpen by remember { mutableStateOf(false) }
+            if (qualityOpen) {
+                val formatsNow by connection.quality.formats.collectAsStateWithLifecycle()
+                val premiumNow by connection.quality.premiumIds.collectAsStateWithLifecycle()
+                QualitySheet(
+                    label = formatsNow[current.id].orEmpty(),
+                    premium = current.id in premiumNow,
+                    onClose = { qualityOpen = false },
+                    onStudio = { qualityOpen = false; studioOpen = true },
+                )
+            }
             val sheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
 
             Column(
@@ -635,8 +646,7 @@ fun NowPlayingScreen(
                             // Never taller than about 55% of the screen, so the cover above always stays visible.
                             .heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.55f).dp)
                             .clip(sheetShape)
-                            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Black.copy(alpha = 0.6f))))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), sheetShape)
+                            .background(Color.Black.copy(alpha = 0.55f))
                             .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
@@ -653,7 +663,7 @@ fun NowPlayingScreen(
                             positionMs, durationMs, onSeek = connection::seekTo,
                             badge = formats[current.id],
                             playing = isPlaying,
-                            onBadge = { studioOpen = true },
+                            onBadge = { qualityOpen = true },
                         )
                         Spacer(Modifier.height(14.dp))
                         Transport(
@@ -702,6 +712,8 @@ private fun UpNextPill(connection: PlayerConnection, accent: Color, queueOpen: B
             .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Artwork(next?.thumbnailUrl, Modifier.size(36.dp), corner = 8.dp)
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).bounceClick(0.97f, onQueue)) {
             Text(tr("Up next", "Setelah ini"), style = AppTheme.type.footnote, color = dim, maxLines = 1)
             Text(
@@ -1212,15 +1224,7 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
             Row(
                 Modifier
                     .glassChip(tint = Color.White.copy(alpha = 0.14f), rim = 0.3f)
-                    .then(if (onBadge != null) Modifier.menuButton(Offset(0f, 40f)) {
-                        com.aurova.music.ui.components.MenuSpec(
-                            title = tr("Sound quality", "Kualitas suara"),
-                            subtitle = badge.orEmpty(),
-                            groups = listOf(listOf(
-                                com.aurova.music.ui.components.MenuAction(tr("Open sound studio", "Buka studio suara"), Icons.Rounded.GraphicEq) { onBadge?.invoke() },
-                            )),
-                        )
-                    } else Modifier)
+                    .then(if (onBadge != null) Modifier.bounceClick(0.95f) { onBadge.invoke() } else Modifier)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
