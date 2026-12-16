@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -140,7 +141,28 @@ fun LyricsExtras() {
 
 /** Settings › Suara: quick comforts; the full equalizer lives in the player's Sound studio. */
 @Composable
-fun SoundExtras() {
+fun SoundExtras(connection: com.aurova.music.playback.PlayerConnection) {
+    val ctx = LocalContext.current
+    val preset by connection.settings.eqPreset.collectAsStateWithLifecycle()
+    GlassGroup(tr("Tone curve", "Kurva nada")) {
+        var cx by remember { mutableStateOf(com.aurova.music.playback.AudioFx.curveX) }
+        var cy by remember { mutableStateOf(com.aurova.music.playback.AudioFx.curveY) }
+        Text(
+            tr("Drag the dot to shape your own sound.", "Geser titik untuk membentuk suara sendiri."),
+            style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+        com.aurova.music.ui.player.CurvePad(
+            x = cx, y = cy,
+            onChange = { x, y ->
+                cx = x; cy = y
+                com.aurova.music.playback.AudioFx.updateCurve(x, y, com.aurova.music.playback.AudioFx.bassDb)
+                if (preset != "custom") connection.settings.setEqPreset("custom")
+                com.aurova.music.playback.AudioFx.save(ctx)
+                com.aurova.music.playback.AudioFx.onChanged?.invoke()
+            },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(200.dp),
+        )
+    }
     GlassGroup(tr("Sound studio", "Studio suara")) {
         PrefToggle(ExtraPrefs.SKIP_SILENCE, tr("Skip silence", "Lewati bagian hening"), tr("Cuts quiet gaps inside songs.", "Memotong jeda sunyi di dalam lagu."), false)
         PrefToggle("surround3d", tr("3D surround", "Suara 3D surround"), tr("Efek ruang 3D, paling terasa di headphone.", "Efek ruang 3D, paling terasa di headphone."), false)

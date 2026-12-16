@@ -403,7 +403,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 2 && section == "extra") SettingsGroup(tr("MORE", "LAINNYA")) { ExtraSettings() }
         if (part == 2 && section == "look") LookExtras()
         if (part == 2 && section == "lyrics") LyricsExtras()
-        if (part == 2 && section == "sound") SoundExtras()
+        if (part == 2 && section == "sound") SoundExtras(connection)
 
         // Resume automatically (headphones / Bluetooth) lives under Pemutaran too.
         if (show("auto") || show("play")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {

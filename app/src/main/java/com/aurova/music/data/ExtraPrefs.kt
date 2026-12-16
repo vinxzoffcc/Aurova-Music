@@ -37,6 +37,9 @@ object Motion {
             com.aurova.music.playback.AudioFx.surround = surround
             com.aurova.music.playback.AudioFx.onChanged?.invoke()
         }
+        // Tone curve, bass and reverb (Settings › Suara and the Sound studio).
+        com.aurova.music.playback.AudioFx.reverbLevel = p.getInt("reverbLevel", 0)
+        com.aurova.music.playback.AudioFx.updateCurve(p.getFloat("curveX", 0f), p.getFloat("curveY", 0f), p.getFloat("bassDb", 0f))
         loaded = true
     }
 }
