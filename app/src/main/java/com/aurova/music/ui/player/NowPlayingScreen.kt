@@ -543,6 +543,8 @@ fun NowPlayingScreen(
                 isPlaying = isPlaying,
                 artModifier = if (mode == PanelMode.Artwork) artModifier else Modifier,
             )
+            // Swipe the cover left/right to skip to the next/previous song, like Auvalys.
+            Box(Modifier.fillMaxSize().swipeToSkip(onNext = connection::skipNext, onPrev = connection::skipPrevious))
             var studioOpen by remember { mutableStateOf(false) }
             if (studioOpen) SoundStudio(connection) { studioOpen = false }
             val sheetShape = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
@@ -697,6 +699,20 @@ fun NowPlayingScreen(
  * (see [ProgressiveArtTransformation]) whose blur grows row by row, with a sharp
  * high-resolution cover on top that melts into it where the blur is still faint.
  */
+/** Horizontal swipe: a long drag left goes to the next song, right goes back. */
+private fun Modifier.swipeToSkip(onNext: () -> Unit, onPrev: () -> Unit): Modifier = this.pointerInput(Unit) {
+    var total = 0f
+    detectHorizontalDragGestures(
+        onDragStart = { total = 0f },
+        onDragEnd = {
+            if (total < -120f) onNext() else if (total > 120f) onPrev()
+            total = 0f
+        },
+        onDragCancel = { total = 0f },
+        onHorizontalDrag = { change, drag -> change.consume(); total += drag },
+    )
+}
+
 @Composable
 private fun FullBleedArtwork(
     url: String?,

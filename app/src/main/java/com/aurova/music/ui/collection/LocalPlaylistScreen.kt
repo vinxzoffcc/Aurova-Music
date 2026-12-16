@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
@@ -41,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -72,6 +76,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
     val pl = all.firstOrNull { it.id == id }
     var adding by remember { mutableStateOf(false) }
     var sort by remember { mutableIntStateOf(0) }   // 0 = your order, 1 = title, 2 = artist
+    var query by remember { mutableStateOf("") }    // search inside the "Add songs" dialog
 
     if (pl == null) {
         Column(Modifier.fillMaxSize().background(c.background).padding(20.dp)) {
@@ -107,7 +112,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = Color.White, modifier = Modifier.size(22.dp)) }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 12.dp).size(42.dp)
-                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))
+                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
                     .menuButton(Offset(0f, 40f)) {
                         MenuSpec(
                             title = pl.name,
@@ -147,10 +152,21 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             }
         }
 
-        // ---- sort chip (tap to change the order)
+        // ---- sort chip: tap opens a menu to pick the order
         Row(
             Modifier.padding(horizontal = 20.dp, vertical = 14.dp).clip(RoundedCornerShape(1000.dp)).background(c.fill)
-                .bounceClick(0.96f) { sort = (sort + 1) % 3 }
+                .menuButton(Offset(0f, 40f)) {
+                    fun pick(i: Int, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector) =
+                        MenuAction(label, if (sort == i) Icons.Rounded.Check else icon) { sort = i }
+                    MenuSpec(
+                        title = tr("Sort by", "Urutkan"),
+                        groups = listOf(listOf(
+                            pick(0, tr("Your order", "Susunan kamu"), Icons.Rounded.MusicNote),
+                            pick(1, tr("Title", "Judul"), Icons.Rounded.MusicNote),
+                            pick(2, tr("Artist", "Artis"), Icons.Rounded.MusicNote),
+                        )),
+                    )
+                }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -210,25 +226,59 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         val favorites by conn.library.favorites.collectAsStateWithLifecycle()
         val inList = pl.songs.map { it.id }.toSet()
         val candidates: List<SongItem> = (favorites + recents).distinctBy { it.id }.filterNot { it.id in inList }
-        Dialog(onDismissRequest = { adding = false }) {
+        val shown = candidates.filter {
+            query.isBlank() || it.title.contains(query, ignoreCase = true) || it.artists.contains(query, ignoreCase = true)
+        }
+        Dialog(onDismissRequest = { adding = false; query = "" }) {
             Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp)) {
                 Text(tr("Add songs", "Tambah lagu"), style = AppTheme.type.title3, color = c.label)
-                Spacer(Modifier.height(10.dp))
-                if (candidates.isEmpty()) {
-                    Text(tr("Play a few songs first, they show up here.", "Putar beberapa lagu dulu, nanti muncul di sini."), style = AppTheme.type.body, color = c.secondaryLabel)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tr("Songs you played or liked. Tap one to add it.", "Lagu yang pernah kamu putar atau sukai. Tap untuk menambah."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+                Spacer(Modifier.height(12.dp))
+                // Search field: filters the list below by title or artist.
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(1000.dp)).background(c.fill).padding(horizontal = 16.dp, vertical = 11.dp)) {
+                    if (query.isEmpty()) Text(tr("Search songs", "Cari lagu"), style = AppTheme.type.body, color = c.secondaryLabel)
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = AppTheme.type.body.copy(color = c.label),
+                        cursorBrush = SolidColor(c.label),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                Column(Modifier.height(360.dp).verticalScroll(rememberScrollState())) {
-                    candidates.take(60).forEach { s ->
-                        Row(Modifier.fillMaxWidth().bounceClick(0.97f) { LocalPlaylists.add(pl.id, listOf(s)) }.padding(vertical = 9.dp)) {
+                Spacer(Modifier.height(8.dp))
+                if (candidates.isEmpty()) {
+                    Text(tr("Play a few songs first, they show up here.", "Putar beberapa lagu dulu, nanti muncul di sini."), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 8.dp))
+                } else if (shown.isEmpty()) {
+                    Text(tr("No match.", "Tidak ada yang cocok."), style = AppTheme.type.body, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 8.dp))
+                }
+                Column(Modifier.height(340.dp).verticalScroll(rememberScrollState())) {
+                    shown.take(60).forEach { s ->
+                        Row(
+                            Modifier.fillMaxWidth().bounceClick(0.97f) { LocalPlaylists.add(pl.id, listOf(s)) }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(c.elevated)) {
+                                s.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(s.title, style = AppTheme.type.headline, color = c.label, maxLines = 1)
                                 Text(s.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
                             }
+                            Icon(Icons.Rounded.Add, tr("Add", "Tambah"), tint = c.label, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().bounceClick(0.95f) { adding = false }.clip(RoundedCornerShape(1000.dp)).background(c.label).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.fillMaxWidth().bounceClick(0.95f) { adding = false; query = "" }.clip(RoundedCornerShape(1000.dp)).background(c.label).padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(tr("Done", "Selesai"), style = AppTheme.type.subhead, color = c.background)
                 }
             }
