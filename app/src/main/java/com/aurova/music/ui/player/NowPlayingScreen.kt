@@ -547,6 +547,8 @@ fun NowPlayingScreen(
             Box(Modifier.fillMaxSize().swipeToSkip(onNext = connection::skipNext, onPrev = connection::skipPrevious))
             var studioOpen by remember { mutableStateOf(false) }
             if (studioOpen) SoundStudio(connection) { studioOpen = false }
+            var suaraOpen by remember { mutableStateOf(false) }
+            if (suaraOpen) SuaraSheet(connection, onClose = { suaraOpen = false }, onStudio = { suaraOpen = false; studioOpen = true })
             var qualityOpen by remember { mutableStateOf(false) }
             if (qualityOpen) {
                 val formatsNow by connection.quality.formats.collectAsStateWithLifecycle()
@@ -649,11 +651,6 @@ fun NowPlayingScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
-                        // Drag handle at the top of the sheet, like Auvalys.
-                        Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(width = 48.dp, height = 6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.9f)))
-                        }
-                        Spacer(Modifier.height(10.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
                             SongMoreMenu(current, connection, onCollapse, onStudio = { studioOpen = true })
                         }
@@ -670,7 +667,7 @@ fun NowPlayingScreen(
                             onPrevious = connection::skipPrevious,
                             onToggle = connection::togglePlayPause,
                             onNext = connection::skipNext,
-                            onSound = { studioOpen = true },
+                            onSound = { suaraOpen = true },
                             bare = true,
                             leading = {
                                 // Left of prev: opens lyrics, like Auvalys.
