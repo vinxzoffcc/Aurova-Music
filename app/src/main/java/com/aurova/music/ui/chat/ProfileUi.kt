@@ -326,7 +326,6 @@ private fun ProfileRow(icon: ImageVector, title: String, danger: Boolean = false
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
         RowIcon(icon, if (danger) Danger else c.label)
         Text(title, style = AppTheme.type.body, color = if (danger) Danger else c.label, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
-        if (chevron) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(22.dp))
     }
 }
 

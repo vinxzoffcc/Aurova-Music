@@ -132,7 +132,6 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
                 style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1,
             )
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 
     // --- one aligned list: settings and features share the same rows
@@ -192,7 +191,6 @@ private fun SettingRow(icon: ImageVector, title: String, subtitle: String, last:
                 Text(subtitle, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(20.dp))
     }
     if (!last) Box(Modifier.fillMaxWidth().padding(start = 62.dp).height(0.5.dp).background(c.separator.copy(alpha = 0.45f)))
 }

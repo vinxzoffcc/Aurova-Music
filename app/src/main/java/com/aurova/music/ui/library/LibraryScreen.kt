@@ -424,7 +424,6 @@ private fun PinRow(pin: PinCard) {
             Text(pin.title, style = AppTheme.type.headline, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(pin.subtitle, style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.Rounded.ChevronRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -688,7 +687,6 @@ private fun LibraryMenuRow(
                     color = c.label,
                     modifier = Modifier.weight(1f),
                 )
-                Icon(Icons.Rounded.ChevronRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(24.dp))
             }
             if (showDivider) {
                 HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 0.5.dp, color = c.separator.copy(alpha = if (c.isDark) 0.55f else 0.7f))

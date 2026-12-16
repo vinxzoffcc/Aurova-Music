@@ -76,7 +76,6 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
                 style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1,
             )
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.tertiaryLabel)
     }
 
     // --- chips

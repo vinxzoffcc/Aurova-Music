@@ -231,7 +231,6 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
         IconBox(icon); Spacer(Modifier.width(14.dp))
         Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
         if (value.isNotEmpty()) Text(value, style = AppTheme.type.body, color = c.secondaryLabel)
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 }
 

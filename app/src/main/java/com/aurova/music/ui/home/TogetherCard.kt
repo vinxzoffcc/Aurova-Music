@@ -50,6 +50,5 @@ fun TogetherCard() {
             Text(tr("Listen Together", "Dengar Bersama"), style = AppTheme.type.headline, color = c.label)
             Text(tr("Public chat and rooms, listen in sync", "Obrolan umum dan ruang, dengar barengan"), style = AppTheme.type.footnote, color = c.secondaryLabel)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 }

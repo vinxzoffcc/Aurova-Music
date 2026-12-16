@@ -516,10 +516,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    tr("Updates install automatically.", "Update dipasang otomatis."),
-                    style = AppTheme.type.footnote, color = c.secondaryLabel,
-                )
                 Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
             }
             if (showLicense) androidx.compose.ui.window.Dialog(onDismissRequest = { showLicense = false }) {
@@ -586,10 +582,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Check Automatically", "Otomatik Denetle"), style = AppTheme.type.body, color = c.label)
-                    Text(
-                        tr("Cek update diam-diam di latar belakang.", "Arka planda yeni sürüm arar ve sessizce bildirir."),
-                        style = AppTheme.type.footnote, color = c.secondaryLabel,
-                    )
                 }
                 GlassSwitch(
                     checked = autoUpdate,
@@ -812,7 +804,6 @@ private fun SettingsNavRow(icon: androidx.compose.ui.graphics.vector.ImageVector
             Text(title, style = AppTheme.type.body, color = c.label)
             Text(subtitle, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = c.secondaryLabel)
     }
 }
 

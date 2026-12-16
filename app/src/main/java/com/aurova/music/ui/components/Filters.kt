@@ -135,7 +135,6 @@ fun GlassGroupRow(
             Row(Modifier.fillMaxWidth().align(Alignment.CenterStart).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(label, style = AppTheme.type.body.copy(fontSize = 18.sp), color = c.label, modifier = Modifier.weight(1f))
                 if (count > 0) Text("$count", style = AppTheme.type.body, color = c.secondaryLabel)
-                Icon(Icons.Rounded.ChevronRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(22.dp))
             }
             if (showDivider) {
                 HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 0.5.dp, color = c.separator.copy(alpha = 0.5f))
@@ -174,7 +173,6 @@ fun CollectionRow(
                         Text(it, style = AppTheme.type.subhead.copy(fontSize = 14.sp), color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Icon(Icons.Rounded.ChevronRight, null, tint = c.tertiaryLabel, modifier = Modifier.size(22.dp))
             }
             if (showDivider) {
                 HorizontalDivider(Modifier.align(Alignment.BottomStart), thickness = 0.5.dp, color = c.separator.copy(alpha = if (c.isDark) 0.55f else 0.7f))
