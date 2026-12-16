@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -148,7 +149,8 @@ private fun Buttons(confirmLabel: String, onConfirm: () -> Unit, onLater: () -> 
                 .bounceClick(onClick = onConfirm),
             contentAlignment = Alignment.Center,
         ) {
-            Text(confirmLabel, style = AppTheme.type.headline, color = Color.White)
+            // The accent can be near white in some themes, so pick black or white text for contrast.
+            Text(confirmLabel, style = AppTheme.type.headline, color = if (c.accent.luminance() > 0.5f) Color.Black else Color.White)
         }
     }
 }
