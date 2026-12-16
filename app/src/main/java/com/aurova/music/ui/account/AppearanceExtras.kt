@@ -113,6 +113,12 @@ fun LookExtras() {
         PrefChoice("motionSpeed", tr("Animation speed", "Kecepatan animasi"), listOf(tr("Relaxed", "Santai"), tr("Normal", "Normal"), tr("Fast", "Cepat")), listOf(0.7f, 1f, 1.5f), 1f)
         PrefToggle("haptics", tr("Soft haptics on touch", "Getar halus saat menyentuh"), tr("A light tick when you press things.", "Getaran tipis waktu menekan tombol."), false)
     }
+    GlassGroup(tr("Animations", "Animasi")) {
+        PrefToggle("animTransitions", tr("Screen transition animation", "Animasi transisi layar"), tr("Animasi saat pindah halaman.", "Animasi saat pindah antar halaman."), true)
+        PrefToggle("islandAnim", tr("Dynamic Island animation", "Animasi Dynamic Island"), tr("Gerak kapsul dan kartu di Dynamic Island.", "Gerak kapsul dan kartu di Dynamic Island."), true)
+        PrefToggle("fullPlayer", tr("Full-screen player", "Pemutar layar penuh"), tr("Pemutar memenuhi layar saat dibuka.", "Pemutar memenuhi layar saat dibuka."), false)
+        PrefToggle("movingGradient", tr("Moving gradient background", "Latar gradien bergerak"), tr("Warna latar pemutar bergerak pelan.", "Warna latar pemutar bergerak pelan."), true)
+    }
     GlassGroup(tr("Home and player", "Beranda dan pemutar")) {
         PrefToggle(ExtraPrefs.STREAK_HOME, tr("Streak on Home", "Streak di Beranda"), tr("The red flame card at the top of Home.", "Kartu api merah di atas Beranda."), true)
         PrefToggle("highRefresh", tr("High refresh rate", "Refresh rate tinggi"), tr("Scroll lebih halus di layar 90/120 Hz.", "Scroll dan animasi lebih halus di layar 90/120 Hz."), true)

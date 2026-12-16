@@ -405,7 +405,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 2 && section == "lyrics") LyricsExtras()
         if (part == 2 && section == "sound") SoundExtras()
 
-        if (show("auto")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
+        // Resume automatically (headphones / Bluetooth) lives under Pemutaran too.
+        if (show("auto") || show("play")) SettingsGroup(tr("AUTOMATIC", "OTOMATİK")) {
             val autoResume by connection.settings.autoResume.collectAsStateWithLifecycle()
             val context = androidx.compose.ui.platform.LocalContext.current
             // Android 12+: the Nearby devices permission lets it resume even when Aurova is closed.

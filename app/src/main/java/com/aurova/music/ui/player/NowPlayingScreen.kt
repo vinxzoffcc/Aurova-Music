@@ -2051,12 +2051,16 @@ private fun rememberArtworkPalette(url: String?): ArtworkPalette {
 @Composable
 private fun MeshBackground(palette: ArtworkPalette) {
     val transition = rememberInfiniteTransition(label = "mesh")
-    val t by transition.animateFloat(
+    val animT by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing)),
         label = "t",
     )
+    // Settings › Tampilan › Latar gradien bergerak: off keeps the background still.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val moving = com.aurova.music.data.ExtraPrefs.bool(ctx, "movingGradient", true)
+    val t = if (moving) animT else 0f
     Canvas(Modifier.fillMaxSize()) {
         drawRect(Brush.verticalGradient(listOf(palette.top, palette.bottom)))
         val w = size.width
