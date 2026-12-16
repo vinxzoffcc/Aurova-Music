@@ -121,7 +121,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = Color.White, modifier = Modifier.size(22.dp)) }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 12.dp).size(42.dp)
-                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
+                    .clip(CircleShape).background(Color.White.copy(alpha = 0.95f))
                     .menuButton(Offset(0f, 40f)) {
                         MenuSpec(
                             title = pl.name,
@@ -138,7 +138,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                         )
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.MoreHoriz, tr("More", "Lainnya"), tint = Color.White, modifier = Modifier.size(22.dp)) }
+            ) { Icon(Icons.Rounded.MoreHoriz, tr("More", "Lainnya"), tint = Color.Black, modifier = Modifier.size(22.dp)) }
         }
 
         // ---- Play / Shuffle

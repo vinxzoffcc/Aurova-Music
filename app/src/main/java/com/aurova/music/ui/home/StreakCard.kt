@@ -57,9 +57,21 @@ private val RANKS = listOf(Rank("Percik", 0), Rank("Bara", 3), Rank("Berkobar", 
 private fun rankOf(n: Int) = RANKS.last { n >= it.from }
 private fun nextRank(n: Int) = RANKS.firstOrNull { it.from > n }
 
-/** A red flame that flickers while the streak is alive and is grey when it is not. */
+private class FlamePalette(val outer: List<Color>, val mid: List<Color>, val inner: List<Color>)
+
+/** One flame colour per rank, like TikTok's streak flames: the fire changes as the streak grows. */
+private val FLAME_PALETTES = listOf(
+    FlamePalette(listOf(Color(0xFFFF3B30), Color(0xFFFF6A2B)), listOf(Color(0xFFFF8A2B), Color(0xFFFFC23A)), listOf(Color(0xFFFFE08A), Color(0xFFFFFFFF))), // Percik: red
+    FlamePalette(listOf(Color(0xFFFF6A00), Color(0xFFFF3B30)), listOf(Color(0xFFFFA000), Color(0xFFFFD60A)), listOf(Color(0xFFFFF3B0), Color(0xFFFFFFFF))), // Bara: orange
+    FlamePalette(listOf(Color(0xFFFF2D55), Color(0xFFFF9500)), listOf(Color(0xFFFFCC00), Color(0xFFFFF27A)), listOf(Color(0xFFFFFBE0), Color(0xFFFFFFFF))), // Berkobar: pink-red
+    FlamePalette(listOf(Color(0xFFBF5AF2), Color(0xFFFF2D92)), listOf(Color(0xFFDA8CFF), Color(0xFFFF9FD0)), listOf(Color(0xFFF5E1FF), Color(0xFFFFFFFF))), // Membara: purple
+    FlamePalette(listOf(Color(0xFF0A84FF), Color(0xFF5E5CE6)), listOf(Color(0xFF64D2FF), Color(0xFF5AC8FA)), listOf(Color(0xFFD8F3FF), Color(0xFFFFFFFF))), // Inferno: blue
+    FlamePalette(listOf(Color(0xFF00C7BE), Color(0xFF0A84FF)), listOf(Color(0xFF7DF9FF), Color(0xFF64D2FF)), listOf(Color(0xFFEFFFFF), Color(0xFFFFFFFF))), // Matahari: cyan
+)
+
+/** A flame that flickers while the streak is alive and is grey when it is not. [rank] picks its colour. */
 @Composable
-fun Flame(lit: Boolean, size: androidx.compose.ui.unit.Dp, animate: Boolean = true, modifier: Modifier = Modifier) {
+fun Flame(lit: Boolean, size: androidx.compose.ui.unit.Dp, animate: Boolean = true, modifier: Modifier = Modifier, rank: Int = 0) {
     val inf = rememberInfiniteTransition(label = "flame")
     val sy by inf.animateFloat(0.95f, 1.05f, infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse), label = "sy")
     val rot by inf.animateFloat(-2.5f, 2.5f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "rot")
@@ -82,9 +94,10 @@ fun Flame(lit: Boolean, size: androidx.compose.ui.unit.Dp, animate: Boolean = tr
             cubicTo(x(0.42f), y(0.30f), x(0.46f), y(0.20f), x(0.5f), y(0.02f))
             close()
         }
-        val outer = if (lit) listOf(Color(0xFFFF3B30), Color(0xFFFF6A2B)) else listOf(Color(0xFF6B6B70), Color(0xFF48484D))
-        val mid = if (lit) listOf(Color(0xFFFF8A2B), Color(0xFFFFC23A)) else listOf(Color(0xFF8E8E93), Color(0xFF6B6B70))
-        val inner = if (lit) listOf(Color(0xFFFFE08A), Color(0xFFFFFFFF)) else listOf(Color(0xFFAEAEB2), Color(0xFFD1D1D6))
+        val pal = FLAME_PALETTES[rank.coerceIn(0, FLAME_PALETTES.lastIndex)]
+        val outer = if (lit) pal.outer else listOf(Color(0xFF6B6B70), Color(0xFF48484D))
+        val mid = if (lit) pal.mid else listOf(Color(0xFF8E8E93), Color(0xFF6B6B70))
+        val inner = if (lit) pal.inner else listOf(Color(0xFFAEAEB2), Color(0xFFD1D1D6))
         drawPath(flame(1f, 1f, 0f, 0f), Brush.verticalGradient(outer))
         drawPath(flame(0.66f, 0.62f, w * 0.17f, h * 0.36f), Brush.verticalGradient(mid))
         drawPath(flame(0.36f, 0.36f, w * 0.32f, h * 0.62f), Brush.verticalGradient(inner))
@@ -107,13 +120,13 @@ fun StreakCard() {
         Modifier.padding(horizontal = Gutter, vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
             .background(Brush.linearGradient(listOf(if (lit) red.copy(alpha = 0.20f) else c.elevated, c.elevated)))
             .border(0.8.dp, (if (lit) red else Color.White).copy(alpha = 0.18f), RoundedCornerShape(26.dp))
-            .bounceClick(0.97f) { open = true }.padding(16.dp),
+            .bounceClick(0.97f) { open = true }.padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Flame(lit, 64.dp, ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_ANIM, true))
-        Spacer(Modifier.size(14.dp))
+        Flame(lit, 88.dp, ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_ANIM, true), rank = RANKS.indexOf(rankOf(now)))
+        Spacer(Modifier.size(16.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (lit) trd("$now-day streak", "Streak $now hari") else tr("Start a streak", "Mulai streak"), style = AppTheme.type.title3, color = c.label)
+            Text(if (lit) trd("$now-day streak", "Streak $now hari") else tr("Start a streak", "Mulai streak"), style = AppTheme.type.title2, color = c.label)
             Text(
                 when {
                     !lit -> tr("Play a song today", "Putar lagu hari ini")
@@ -142,7 +155,7 @@ private fun StreakDialog(now: Int, best: Int, total: Int, week: List<Pair<String
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
         Column(Modifier.clip(RoundedCornerShape(32.dp)).background(c.elevated).border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp)).padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Flame(now > 0, 96.dp, anim)
+                Flame(now > 0, 96.dp, anim, rank = RANKS.indexOf(rankOf(now)))
                 Spacer(Modifier.size(16.dp))
                 Column(Modifier.weight(1f)) {
                     Text(rank.name, style = AppTheme.type.subhead, color = red)

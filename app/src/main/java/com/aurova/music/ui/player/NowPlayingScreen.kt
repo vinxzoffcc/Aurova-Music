@@ -640,7 +640,11 @@ fun NowPlayingScreen(
                             .verticalScroll(rememberScrollState())
                             .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 14.dp),
                     ) {
-                        Spacer(Modifier.height(12.dp))
+                        // Drag handle at the top of the sheet, like Auvalys.
+                        Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(width = 40.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.4f)))
+                        }
+                        Spacer(Modifier.height(10.dp))
                         TitleRow(current, isFavorite, openArtist, toggleFavorite) {
                             SongMoreMenu(current, connection, onCollapse, onStudio = { studioOpen = true })
                         }
@@ -672,25 +676,52 @@ fun NowPlayingScreen(
                             },
                         )
                         Spacer(Modifier.height(16.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ToggleIcon(
-                                Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), mode == PanelMode.Lyrics, topColor,
-                                dimmed = !lyricsLoading && lyrics == null,
-                            ) { mode = if (mode == PanelMode.Lyrics) PanelMode.Artwork else PanelMode.Lyrics }
-                            OutputButton(topColor)
-                            ToggleIcon(
-                                Icons.AutoMirrored.Rounded.QueueMusic, tr("Playing Next", "Sıradaki"), mode == PanelMode.Queue, topColor,
-                            ) { mode = if (mode == PanelMode.Queue) PanelMode.Artwork else PanelMode.Queue }
-                        }
+                        UpNextPill(connection, topColor, queueOpen = mode == PanelMode.Queue) { mode = if (mode == PanelMode.Queue) PanelMode.Artwork else PanelMode.Queue }
                     }
                 }
             }
             }
         }
+    }
+}
+
+/** "Setelah ini" bar: the next song, tap to open the queue, plus shuffle and repeat. */
+@Composable
+private fun UpNextPill(connection: PlayerConnection, accent: Color, queueOpen: Boolean, onQueue: () -> Unit) {
+    val upNext by connection.upNext.collectAsStateWithLifecycle()
+    val shuffle by connection.shuffle.collectAsStateWithLifecycle()
+    val repeat by connection.repeatMode.collectAsStateWithLifecycle()
+    val next = upNext.firstOrNull()?.song
+    val dim = Color.White.copy(alpha = 0.6f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(1000.dp))
+            .background(Color.White.copy(alpha = if (queueOpen) 0.18f else 0.10f))
+            .border(0.8.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(1000.dp))
+            .padding(start = 16.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).bounceClick(0.97f, onQueue)) {
+            Text(tr("Up next", "Setelah ini"), style = AppTheme.type.footnote, color = dim, maxLines = 1)
+            Text(
+                next?.title ?: tr("Nothing queued", "Antrean kosong"),
+                style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = Color.White,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            Icons.Rounded.Shuffle, tr("Shuffle", "Acak"),
+            tint = if (shuffle) accent else dim,
+            modifier = Modifier.size(24.dp).bounceClick(0.85f) { connection.toggleShuffle() },
+        )
+        Spacer(Modifier.width(18.dp))
+        Icon(
+            if (repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            tr("Repeat", "Ulangi"),
+            tint = if (repeat != Player.REPEAT_MODE_OFF) accent else dim,
+            modifier = Modifier.size(24.dp).bounceClick(0.85f) { connection.cycleRepeat() },
+        )
     }
 }
 
