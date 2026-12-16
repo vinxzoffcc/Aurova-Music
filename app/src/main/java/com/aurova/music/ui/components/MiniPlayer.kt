@@ -51,7 +51,7 @@ fun MiniPlayer(
     artModifier: Modifier = Modifier,
     compact: Boolean = false,
     onPull: (Float) -> Unit = { if (it < -10f) onExpand() },
-    onPullEnd: () -> Unit = {},
+    onPullEnd: (Float) -> Unit = {},
 ) {
     val song by connection.current.collectAsStateWithLifecycle()
     val isPlaying by connection.isPlaying.collectAsStateWithLifecycle()
@@ -69,11 +69,16 @@ fun MiniPlayer(
             .liquidGlass(backdrop, chromeGlass(c.isDark))
             .pressMenu(onClick = onExpand, menu = { menus?.song(current) })
             .pointerInput(Unit) {
+                // Track how fast the finger moved (px per ms) so a flick settles fully open or closed.
+                var dragStart = 0L
+                var travelled = 0f
                 detectVerticalDragGestures(
-                    onDragEnd = { onPullEnd() },
-                    onDragCancel = { onPullEnd() },
+                    onDragStart = { dragStart = System.currentTimeMillis(); travelled = 0f },
+                    onDragEnd = { onPullEnd(travelled / (System.currentTimeMillis() - dragStart).coerceAtLeast(1L)) },
+                    onDragCancel = { onPullEnd(0f) },
                 ) { change, dragAmount ->
                     change.consume()
+                    travelled += dragAmount
                     onPull(dragAmount)
                 }
             }

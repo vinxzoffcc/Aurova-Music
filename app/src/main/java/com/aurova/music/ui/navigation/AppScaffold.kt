@@ -209,10 +209,10 @@ fun AppScaffold(connection: PlayerConnection) {
         pullActive = false
         nowPlayingOpen = true
     }
-    fun settlePlayer(close: Boolean) {
+    fun settlePlayer(close: Boolean, velocityPxPerSec: Float = 0f) {
         val target = if (close) playerHeightPx else 0f
         pullScope.launch {
-            Animatable(pullY).animateTo(target, spring(dampingRatio = 0.86f, stiffness = 400f)) { pullY = value }
+            Animatable(pullY).animateTo(target, spring(dampingRatio = 0.86f, stiffness = 400f), initialVelocity = velocityPxPerSec) { pullY = value }
             pullActive = false
             if (close) nowPlayingOpen = false
         }
@@ -231,9 +231,14 @@ fun AppScaffold(connection: PlayerConnection) {
         }
         pullY = (pullY + dy).coerceIn(0f, playerHeightPx)
     }
-    fun endPullPlayer() {
+    fun endPullPlayer(velocityPxPerMs: Float = 0f) {
         if (!pullActive) return
-        settlePlayer(close = pullY > playerHeightPx * 0.5f)
+        val close = when {
+            velocityPxPerMs < -0.6f -> false   // flick up: open fully
+            velocityPxPerMs > 0.6f -> true     // flick down: close fully
+            else -> pullY > playerHeightPx * 0.5f
+        }
+        settlePlayer(close, velocityPxPerMs * 1000f)
     }
     var minimized by remember { mutableStateOf(false) }
     val c = AppTheme.colors
@@ -724,7 +729,7 @@ private fun BottomChrome(
     onExpandBar: () -> Unit,
     onOpenPlayer: () -> Unit,
     onPull: (Float) -> Unit = {},
-    onPullEnd: () -> Unit = {},
+    onPullEnd: (Float) -> Unit = {},
     miniModifier: Modifier,
     miniArtModifier: Modifier,
 ) {
@@ -997,7 +1002,7 @@ private fun SideChrome(
     onPreview: (Int) -> Unit,
     onOpenPlayer: () -> Unit,
     onPull: (Float) -> Unit = {},
-    onPullEnd: () -> Unit = {},
+    onPullEnd: (Float) -> Unit = {},
     miniModifier: Modifier,
     miniArtModifier: Modifier,
 ) {

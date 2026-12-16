@@ -126,7 +126,6 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Geri"), tint = c.label, modifier = Modifier.size(24.dp)) }
             Text(title, style = AppTheme.type.headline, color = c.label, modifier = Modifier.align(Alignment.Center).padding(horizontal = 60.dp), maxLines = 1)
         }
-        Preview(ctx, tickRead)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
             MainPage(ctx, granted, tickRead)
             Spacer(Modifier.height(150.dp))

@@ -470,7 +470,7 @@ fun NowPlayingScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
                                         ToggleIcon(
-                                            Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), mode == PanelMode.Lyrics, topColor,
+                                            Icons.Rounded.MusicNote, tr("Lyrics", "Sözler"), mode == PanelMode.Lyrics, topColor,
                                             dimmed = !lyricsLoading && lyrics == null,
                                         ) { mode = if (mode == PanelMode.Lyrics) PanelMode.Artwork else PanelMode.Lyrics }
                                         OutputButton(topColor)
@@ -680,7 +680,7 @@ fun NowPlayingScreen(
                                     },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.Rounded.FormatQuote, tr("Lyrics", "Sözler"), tint = if (mode == PanelMode.Lyrics) topColor else Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Rounded.MusicNote, tr("Lyrics", "Sözler"), tint = if (mode == PanelMode.Lyrics) topColor else Color.White, modifier = Modifier.size(24.dp))
                                 }
                             },
                         )
