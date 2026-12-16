@@ -50,6 +50,8 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     artModifier: Modifier = Modifier,
     compact: Boolean = false,
+    onPull: (Float) -> Unit = { if (it < -10f) onExpand() },
+    onPullEnd: () -> Unit = {},
 ) {
     val song by connection.current.collectAsStateWithLifecycle()
     val isPlaying by connection.isPlaying.collectAsStateWithLifecycle()
@@ -67,7 +69,13 @@ fun MiniPlayer(
             .liquidGlass(backdrop, chromeGlass(c.isDark))
             .pressMenu(onClick = onExpand, menu = { menus?.song(current) })
             .pointerInput(Unit) {
-                detectVerticalDragGestures { _, dragAmount -> if (dragAmount < -10f) onExpand() }
+                detectVerticalDragGestures(
+                    onDragEnd = { onPullEnd() },
+                    onDragCancel = { onPullEnd() },
+                ) { change, dragAmount ->
+                    change.consume()
+                    onPull(dragAmount)
+                }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(

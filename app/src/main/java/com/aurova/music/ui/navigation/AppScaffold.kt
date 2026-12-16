@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -94,6 +95,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -196,6 +199,42 @@ fun AppScaffold(connection: PlayerConnection) {
     val screenBackdrop = rememberGlassBackdrop() // everything, for menus and sheets
     val current by connection.current.collectAsStateWithLifecycle()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
+    // Follow-the-finger player sheet: pullY = offset from fully open (0) down to closed (playerHeightPx).
+    var pullY by remember { mutableFloatStateOf(0f) }
+    var pullActive by remember { mutableStateOf(false) }
+    var playerHeightPx by remember { mutableFloatStateOf(0f) }
+    val pullScope = rememberCoroutineScope()
+    fun openPlayer() {
+        pullY = 0f
+        pullActive = false
+        nowPlayingOpen = true
+    }
+    fun settlePlayer(close: Boolean) {
+        val target = if (close) playerHeightPx else 0f
+        pullScope.launch {
+            Animatable(pullY).animateTo(target, spring(dampingRatio = 0.86f, stiffness = 400f)) { pullY = value }
+            pullActive = false
+            if (close) nowPlayingOpen = false
+        }
+    }
+    fun pullPlayer(dy: Float) {
+        if (!pullActive) {
+            if (nowPlayingOpen) {
+                if (dy <= 0f) return
+                pullActive = true
+            } else {
+                if (dy >= 0f || playerHeightPx <= 0f) return
+                pullActive = true
+                nowPlayingOpen = true
+                pullY = playerHeightPx
+            }
+        }
+        pullY = (pullY + dy).coerceIn(0f, playerHeightPx)
+    }
+    fun endPullPlayer() {
+        if (!pullActive) return
+        settlePlayer(close = pullY > playerHeightPx * 0.5f)
+    }
     var minimized by remember { mutableStateOf(false) }
     val c = AppTheme.colors
     val scope = rememberCoroutineScope()
@@ -436,8 +475,11 @@ fun AppScaffold(connection: PlayerConnection) {
 
                 AnimatedContent(
                     targetState = nowPlayingOpen && hasSong,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(260)) },
+                    modifier = Modifier.fillMaxSize().onSizeChanged { playerHeightPx = it.height.toFloat() },
+                    transitionSpec = {
+                        if (pullActive || pullY != 0f) EnterTransition.None togetherWith ExitTransition.None
+                        else fadeIn(tween(300, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(220))
+                    },
                     label = "nowPlaying",
                 ) { open ->
                     val boundsSpec = spring<Rect>(dampingRatio = 0.86f, stiffness = 360f)
@@ -455,8 +497,8 @@ fun AppScaffold(connection: PlayerConnection) {
                     if (open) {
                         NowPlayingScreen(
                             connection = connection,
-                            onCollapse = { nowPlayingOpen = false },
-                            containerModifier = container,
+                            onCollapse = { settlePlayer(close = true) },
+                            containerModifier = container.graphicsLayer { translationY = pullY },
                             artModifier = art,
                             shown = this@AnimatedContent.transition.targetState == androidx.compose.animation.EnterExitState.Visible,
                         )
@@ -471,7 +513,9 @@ fun AppScaffold(connection: PlayerConnection) {
                             onPreview = { index ->
                                 scope.launch { pagerState.animateScrollToPage(index, animationSpec = TabSpring) }
                             },
-                            onOpenPlayer = { nowPlayingOpen = true },
+                            onOpenPlayer = ::openPlayer,
+                            onPull = ::pullPlayer,
+                            onPullEnd = ::endPullPlayer,
                             miniModifier = container,
                             miniArtModifier = art,
                         )
@@ -487,11 +531,33 @@ fun AppScaffold(connection: PlayerConnection) {
                                 scope.launch { pagerState.animateScrollToPage(index, animationSpec = TabSpring) }
                             },
                             onExpandBar = { minimized = false },
-                            onOpenPlayer = { nowPlayingOpen = true },
+                            onOpenPlayer = ::openPlayer,
+                            onPull = ::pullPlayer,
+                            onPullEnd = ::endPullPlayer,
                             miniModifier = container,
                             miniArtModifier = art,
                         )
                     }
+                }
+
+                if (nowPlayingOpen && hasSong) {
+                    // Drag handle strip: pull the open player down to close it, following the finger.
+                    Box(
+                        Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(36.dp)
+                            .graphicsLayer { translationY = pullY }
+                            .pointerInput(Unit) {
+                                detectVerticalDragGestures(
+                                    onDragEnd = { endPullPlayer() },
+                                    onDragCancel = { endPullPlayer() },
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    pullPlayer(dragAmount)
+                                }
+                            },
+                    )
                 }
             }
 
@@ -506,7 +572,22 @@ fun AppScaffold(connection: PlayerConnection) {
 
     // Menus, sheets and dialogs take back first (their own handlers live in OverlayHost).
     val free = !nowPlayingOpen && !overlay.isActive
-    BackHandler(enabled = nowPlayingOpen && !overlay.isActive) { nowPlayingOpen = false }
+    PredictiveBackHandler(enabled = nowPlayingOpen && !overlay.isActive) { progress ->
+        var began = false
+        try {
+            progress.collect { event ->
+                if (!began) {
+                    began = true
+                    pullActive = true
+                }
+                pullY = playerHeightPx * event.progress
+            }
+            settlePlayer(close = true)
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            if (began) settlePlayer(close = false)
+            throw ce
+        }
+    }
     BackHandler(enabled = free && atRoot && pagerState.currentPage != 0) { selectTab(0) }
     PredictiveBackHandler(enabled = free && !atRoot) { progress ->
         val dispatcher = tabBack[pagerState.currentPage].onBackPressedDispatcher
@@ -629,6 +710,8 @@ private fun BottomChrome(
     onPreview: (Int) -> Unit,
     onExpandBar: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onPull: (Float) -> Unit = {},
+    onPullEnd: () -> Unit = {},
     miniModifier: Modifier,
     miniArtModifier: Modifier,
 ) {
@@ -660,6 +743,8 @@ private fun BottomChrome(
                         connection = connection,
                         backdrop = backdrop,
                         onExpand = onOpenPlayer,
+                        onPull = onPull,
+                        onPullEnd = onPullEnd,
                         modifier = miniModifier.width(miniW).height(miniH),
                         artModifier = miniArtModifier,
                         compact = minimized,
@@ -898,6 +983,8 @@ private fun SideChrome(
     onSelect: (Int) -> Unit,
     onPreview: (Int) -> Unit,
     onOpenPlayer: () -> Unit,
+    onPull: (Float) -> Unit = {},
+    onPullEnd: () -> Unit = {},
     miniModifier: Modifier,
     miniArtModifier: Modifier,
 ) {
@@ -942,6 +1029,8 @@ private fun SideChrome(
                 connection = connection,
                 backdrop = backdrop,
                 onExpand = onOpenPlayer,
+                onPull = onPull,
+                onPullEnd = onPullEnd,
                 modifier = miniModifier.width(width).height(LandMiniHeight),
                 artModifier = miniArtModifier,
                 compact = minimized,
