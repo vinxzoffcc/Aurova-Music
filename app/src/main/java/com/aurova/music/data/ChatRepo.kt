@@ -135,8 +135,15 @@ object ChatRepo {
         }
     }
 
+    /** Adds the Firebase token to database URLs, so the rules can see who is asking. */
+    internal fun dbUrl(url: String): String {
+        if (!url.startsWith(DB)) return url
+        val t = FirebaseAuth.token() ?: return url
+        return url + (if (url.contains('?')) "&" else "?") + "auth=" + t
+    }
+
     internal fun request(url: String, method: String, body: String?): String {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(dbUrl(url)).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
             c.connectTimeout = 8000
