@@ -656,6 +656,16 @@ fun NowPlayingScreen(
                             onNext = connection::skipNext,
                             onSound = { studioOpen = true },
                             bare = true,
+                            leading = {
+                                // Atur lagu: the song's options, same menu as the ⋯ button.
+                                val menus = com.aurova.music.ui.components.LocalMenus.current
+                                Box(
+                                    Modifier.size(40.dp).menuButton(Offset(0f, 40f)) { menus?.song(current) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, tr("Song options", "Atur lagu"), tint = Color.White, modifier = Modifier.size(24.dp))
+                                }
+                            },
                         )
                         Spacer(Modifier.height(16.dp))
                         Row(
@@ -1257,6 +1267,7 @@ private fun Transport(
     onNext: () -> Unit,
     onSound: (() -> Unit)? = null,
     bare: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth(),
@@ -1267,6 +1278,7 @@ private fun Transport(
         // Smaller than before, like the Auvalys player: skip buttons and play are closer to its size.
         val side = if (compact) 40.dp else 46.dp
         val main = if (compact) 54.dp else 64.dp
+        leading?.invoke()
         TransportButton(Icons.Rounded.SkipPrevious, tr("Previous", "Sebelumnya"), side, filled = false, bare = bare, onClick = onPrevious)
         TransportButton(
             if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,

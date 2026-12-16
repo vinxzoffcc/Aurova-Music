@@ -66,6 +66,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -79,10 +80,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.aurova.music.R
 import com.aurova.music.island.IslandPrefs
 import com.aurova.music.ui.components.Gutter
 import com.aurova.music.ui.components.bounceClick
@@ -108,7 +111,8 @@ fun IslandSettingsScreen(onBack: () -> Unit) {
         IslandPrefs.prefs(ctx).registerOnSharedPreferenceChangeListener(l)
         onDispose { owner.lifecycle.removeObserver(obs); IslandPrefs.prefs(ctx).unregisterOnSharedPreferenceChangeListener(l) }
     }
-    val tickRead = tick   // reading it makes the page recompose when a setting changes
+    val version by IslandPrefs.version.collectAsState()
+    val tickRead = tick + version   // reading these makes the page and preview redraw when a setting changes
 
     val title = tr("Dynamic Island", "Dynamic Island")
 
@@ -163,7 +167,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(15.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2E6FB5), Color(0xFF0E6B5C)))))
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)).background(Brush.verticalGradient(listOf(Color(0xFF2E6FB5), Color(0xFF0E6B5C)))))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(tr("Sample song", "Lagu contoh"), style = AppTheme.type.headline, color = fgc, maxLines = 1)
@@ -190,9 +194,11 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
             if (IslandPrefs.cardControls(ctx)) {
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_isl_lyrics), tr("Lyrics", "Lirik"), tint = soft, modifier = Modifier.size(22.dp))
                     Icon(Icons.Rounded.SkipPrevious, null, tint = fgc, modifier = Modifier.size(34.dp))
                     Icon(Icons.Rounded.Pause, null, tint = fgc, modifier = Modifier.size(44.dp))
                     Icon(Icons.Rounded.SkipNext, null, tint = fgc, modifier = Modifier.size(34.dp))
+                    Icon(painterResource(R.drawable.ic_isl_menu), tr("Song options", "Atur lagu"), tint = soft, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -242,6 +248,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
 
 @Composable private fun Segments(icon: ImageVector, label: String, options: List<String>, selected: Int, sub: String = "", onSelect: (Int) -> Unit) {
     val c = AppTheme.colors
+    var pick by remember(selected) { mutableIntStateOf(selected) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
         IconBox(icon); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -251,8 +258,8 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
             Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).padding(3.dp)) {
                 options.forEachIndexed { i, o ->
                     Box(
-                        Modifier.weight(1f).clip(CircleShape).background(if (i == selected) Color.White.copy(alpha = 0.2f) else Color.Transparent)
-                            .bounceClick(0.96f) { onSelect(i) }.padding(vertical = 10.dp),
+                        Modifier.weight(1f).clip(CircleShape).background(if (i == pick) Color.White.copy(alpha = 0.2f) else Color.Transparent)
+                            .bounceClick(0.96f) { pick = i; onSelect(i) }.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) { Text(o, style = AppTheme.type.subhead, color = c.label) }
                 }
@@ -409,7 +416,8 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
                 Row(Modifier.padding(horizontal = Gutter, vertical = 5.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { t -> ThemeCard(t, style == t.style, Modifier.weight(1f)) {
                         style = t.style
-                        IslandPrefs.prefs(ctx).edit().putInt("style", t.style).putInt("preset", -1).apply()
+                        IslandPrefs.putInt(ctx, "style", t.style)
+                        IslandPrefs.putInt(ctx, "preset", -1)
                     } }
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }

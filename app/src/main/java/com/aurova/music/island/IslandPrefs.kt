@@ -15,8 +15,12 @@ object IslandPrefs {
     fun prefs(c: Context): SharedPreferences = c.applicationContext.getSharedPreferences("island", Context.MODE_PRIVATE)
     private fun i(c: Context, k: String, d: Int) = prefs(c).getInt(k, d)
     private fun b(c: Context, k: String, d: Boolean) = prefs(c).getBoolean(k, d)
-    fun putInt(c: Context, k: String, v: Int) = prefs(c).edit().putInt(k, v).apply()
-    fun putBool(c: Context, k: String, v: Boolean) = prefs(c).edit().putBoolean(k, v).apply()
+    /** Goes up on every change, so the settings screen and its preview redraw straight away. */
+    private val _version = kotlinx.coroutines.flow.MutableStateFlow(0)
+    val version: kotlinx.coroutines.flow.StateFlow<Int> get() = _version
+
+    fun putInt(c: Context, k: String, v: Int) { prefs(c).edit().putInt(k, v).apply(); _version.value++ }
+    fun putBool(c: Context, k: String, v: Boolean) { prefs(c).edit().putBoolean(k, v).apply(); _version.value++ }
 
     fun enabled(c: Context) = b(c, "enabled", false)
     fun style(c: Context) = i(c, "style", BLUR)
@@ -53,7 +57,7 @@ object IslandPrefs {
     fun setEnabled(c: Context, v: Boolean) = putBool(c, "enabled", v)
     fun setSize(c: Context, idx: Int) { putInt(c, "width", SIZES[idx].first); putInt(c, "height", SIZES[idx].second) }
     fun sizeIndex(c: Context) = SIZES.indexOfFirst { it.first == width(c) && it.second == height(c) }
-    fun reset(c: Context) = prefs(c).edit().clear().apply()
+    fun reset(c: Context) { prefs(c).edit().clear().apply(); _version.value++ }
     /** True while the Island accessibility service is switched on (it hosts the island window). */
     @Suppress("UNUSED_PARAMETER")
     fun hasPermission(c: Context) = IslandAccessService.instance != null
