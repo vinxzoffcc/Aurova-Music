@@ -647,6 +647,7 @@ fun NowPlayingScreen(
                             positionMs, durationMs, onSeek = connection::seekTo,
                             badge = formats[current.id],
                             playing = isPlaying,
+                            onBadge = { studioOpen = true },
                         )
                         Spacer(Modifier.height(14.dp))
                         Transport(
@@ -663,7 +664,7 @@ fun NowPlayingScreen(
                                     Modifier.size(40.dp).menuButton(Offset(0f, 40f)) { menus?.song(current) },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, tr("Song options", "Atur lagu"), tint = Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Rounded.MoreHoriz, tr("Song options", "Atur lagu"), tint = Color.White, modifier = Modifier.size(24.dp))
                                 }
                             },
                         )
@@ -1134,7 +1135,7 @@ private fun CircleButton(icon: ImageVector, description: String, modifier: Modif
 }
 
 @Composable
-private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, badge: String? = null, playing: Boolean = true) {
+private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit, badge: String? = null, playing: Boolean = true, onBadge: (() -> Unit)? = null) {
     var preview by remember { mutableStateOf<Long?>(null) }
     val duration = durationMs.coerceAtLeast(1L)
     val shown = (preview ?: positionMs).coerceIn(0L, duration)
@@ -1163,6 +1164,7 @@ private fun Scrubber(positionMs: Long, durationMs: Long, onSeek: (Long) -> Unit,
             Row(
                 Modifier
                     .glassChip(tint = Color.White.copy(alpha = 0.14f), rim = 0.3f)
+                    .then(if (onBadge != null) Modifier.bounceClick(pressedScale = 0.94f, onClick = onBadge) else Modifier)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
