@@ -295,7 +295,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 val usedText = if (mb >= 1024f) "%.1f GB".format(mb / 1024f) else "%.0f MB".format(mb)
                 Text(tr("$usedText used \u00B7 $cachedCount ${if (cachedCount == 1) "song" else "songs"} ready offline", "$usedText kullan\u0131l\u0131yor \u00B7 $cachedCount \u015Fark\u0131 \u00E7evrimd\u0131\u015F\u0131 haz\u0131r"), style = AppTheme.type.body, color = c.label)
                 Text(
-                    tr("Every song you play is saved as it streams, so it works offline afterwards. The least recently played go first when it\u2019s full.", "Çaldığınız her şarkı çalarken kaydedilir, böylece sonra çevrimdışı da çalar. Dolunca en uzun süredir çalınmayanlar silinir."),
+                    tr("Played songs save for offline. Oldest go first when full.", "Lagu yang diputar disimpan buat offline. Yang paling lama dihapus saat penuh."),
                     style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -487,6 +487,23 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                         Modifier.size(250.dp).clip(RoundedCornerShape(18.dp)).background(Color.White),
                     )
                     Spacer(Modifier.height(16.dp))
+                    Box(
+                        Modifier.fillMaxWidth().bounceClick(0.95f) {
+                            runCatching {
+                                val bmp = android.graphics.BitmapFactory.decodeResource(aboutCtx.resources, com.aurova.music.R.drawable.support_qr)
+                                val values = android.content.ContentValues().apply {
+                                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "aurova_qr.jpg")
+                                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                                    if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aurova")
+                                }
+                                val uri = aboutCtx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                if (uri != null) aboutCtx.contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+                                android.widget.Toast.makeText(aboutCtx, tr("QR saved to gallery", "QR disimpan ke galeri"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }.clip(RoundedCornerShape(20.dp)).background(c.accent).padding(vertical = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(tr("Save QR", "Simpan QR"), style = AppTheme.type.body, color = if (c.accent.luminance() > 0.5f) Color.Black else Color.White) }
+                    Spacer(Modifier.height(10.dp))
                     Box(
                         Modifier.fillMaxWidth().bounceClick(0.95f) { showSupport = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center,

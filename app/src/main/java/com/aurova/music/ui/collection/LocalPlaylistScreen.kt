@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +57,7 @@ import com.aurova.music.data.LocalPlaylists
 import com.aurova.music.data.PlaylistShare
 import com.aurova.music.playback.LocalPlayerConnection
 import com.aurova.music.ui.components.LocalMenus
+import com.aurova.music.ui.components.Artwork
 import com.aurova.music.ui.components.MenuAction
 import com.aurova.music.ui.components.MenuSpec
 import com.aurova.music.ui.components.bounceClick
@@ -87,6 +89,18 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         runCatching { sortPrefs.edit().putInt(id, i).apply() }
     }
     var query by remember { mutableStateOf("") }    // search inside the "Add songs" dialog
+    // Custom cover picked from the gallery, remembered per playlist.
+    val coverPrefs = remember { ctx.getSharedPreferences("local_playlist_cover", android.content.Context.MODE_PRIVATE) }
+    var cover by remember(id) { mutableStateOf(runCatching { coverPrefs.getString(id, null) }.getOrNull()) }
+    val pickCover = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            runCatching { coverPrefs.edit().putString(id, uri.toString()).apply() }
+            cover = uri.toString()
+        }
+    }
 
     if (pl == null) {
         Column(Modifier.fillMaxSize().background(c.background).padding(20.dp)) {
@@ -104,7 +118,8 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState())) {
         // ---- cover collage with the title over it
         Box(Modifier.fillMaxWidth().height(300.dp)) {
-            Collage(pl.songs.map { it.thumbnailUrl }, Modifier.fillMaxSize())
+            if (cover != null) Artwork(cover, Modifier.fillMaxSize(), corner = 0.dp)
+            else Collage(pl.songs.map { it.thumbnailUrl }, Modifier.fillMaxSize())
             Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, c.background)))) {}
             Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
                 Text(pl.name, style = AppTheme.type.title1, color = c.label, maxLines = 2)
@@ -131,6 +146,10 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                             groups = listOf(
                                 listOf(
                                     MenuAction(tr("Add songs", "Tambah lagu"), Icons.Rounded.Add) { adding = true },
+                                    MenuAction(tr("Download all", "Unduh semua"), Icons.Rounded.Download) { conn?.downloads?.download(pl.songs) },
+                                    MenuAction(tr("Change cover", "Ubah sampul"), Icons.Rounded.Image) {
+                                        pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                    },
                                     MenuAction(tr("Share", "Bagikan"), Icons.Rounded.Share) {
                                         conn?.share(pl.name, PlaylistShare.url(pl.name, pl.songs))
                                     },
