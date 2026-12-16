@@ -3,6 +3,9 @@ package com.aurova.music.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.foundation.layout.width
@@ -428,6 +431,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     val msgs = remember(room) { mutableStateListOf<ChatMessage>() }
     var input by remember { mutableStateOf("") }
     var replyTo by remember(room) { mutableStateOf<ChatMessage?>(null) }
+    // iOS-style press: the bubble shrinks a little while held, long press lifts it into the menu.
+    var pressKey by remember { mutableStateOf<String?>(null) }
+    var liftMsg by remember { mutableStateOf<ChatMessage?>(null) }
     val toastCtx = androidx.compose.ui.platform.LocalContext.current
     var cooldownEnd by remember { mutableStateOf(0L) }
     var emojiOpen by remember { mutableStateOf(false) }
@@ -488,10 +494,20 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
                         val base = if (mine) Color.White.copy(alpha = 0.16f) else c.elevated
                         val bg by androidx.compose.animation.animateColorAsState(if (flash == m.key) amber.copy(alpha = 0.38f) else base, androidx.compose.animation.core.tween(350), label = "flash")
                         val isSticker = m.text.startsWith(Stickers.EMO) || m.text.startsWith(Stickers.IMG)
+                        val press by androidx.compose.animation.core.animateFloatAsState(
+                            if (pressKey == m.key) 0.95f else 1f, androidx.compose.animation.core.spring(0.6f, 500f), label = "press",
+                        )
                         Column(
-                            Modifier.clip(RoundedCornerShape(22.dp))
+                            Modifier.graphicsLayer { scaleX = press; scaleY = press }
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(if (isSticker) Color.Transparent else bg)
-                                .padding(horizontal = if (isSticker) 0.dp else 12.dp, vertical = if (isSticker) 0.dp else 10.dp),
+                                .padding(horizontal = if (isSticker) 0.dp else 12.dp, vertical = if (isSticker) 0.dp else 10.dp)
+                                .pointerInput(m.key) {
+                                    detectTapGestures(
+                                        onPress = { pressKey = m.key; tryAwaitRelease(); pressKey = null },
+                                        onLongPress = { pressKey = null; liftMsg = m },
+                                    )
+                                },
                         ) {
                         if (m.replyName != null) Row(
                             Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))
@@ -527,6 +543,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     }
     }
 
+    val lifted = liftMsg
+    if (lifted != null) ChatContextMenu(lifted, mine = lifted.uid == uid, onReply = { replyTo = lifted; liftMsg = null }, onDismiss = { liftMsg = null })
     val shown = remember { mutableStateOf<ChatMessage?>(null) }
     if (replyTo != null) shown.value = replyTo
     androidx.compose.animation.AnimatedVisibility(

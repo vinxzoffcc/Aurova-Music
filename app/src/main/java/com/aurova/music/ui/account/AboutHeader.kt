@@ -75,16 +75,26 @@ fun AboutHeader(onSupport: () -> Unit) {
             .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp)),
     ) {
         Box(
-            Modifier.fillMaxWidth().height(130.dp).background(
-                Brush.linearGradient(listOf(Color(0xFF3A1C71), Color(0xFFD76D77), Color(0xFFFFAF7B))),
-            ),
-        )
+            Modifier.fillMaxWidth().height(130.dp),
+        ) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.about_banner),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.Bottom) {
             Box(
-                Modifier.padding(top = 0.dp).size(78.dp).clip(CircleShape).background(c.elevated).padding(4.dp).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFFFFB020), Color(0xFFFF5A7A)))),
-                contentAlignment = Alignment.Center,
-            ) { Text("J", style = AppTheme.type.title1, color = Color(0xFF1A1100), fontWeight = FontWeight.Bold) }
+                Modifier.padding(top = 0.dp).size(78.dp).clip(CircleShape).background(c.elevated).padding(3.dp).clip(CircleShape),
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(com.aurova.music.R.drawable.about_profile),
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         Column(Modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
             Text("Jaky", style = AppTheme.type.title2, color = c.label)
