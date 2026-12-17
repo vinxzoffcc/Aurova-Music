@@ -113,8 +113,25 @@ class DownloadUtil @Inject constructor(
         prefs.edit().putStringSet(KEY_AUTO, ids).apply()
     }
 
+    private val _paused = MutableStateFlow(prefs.getBoolean(KEY_PAUSED, false))
+    /** True after you tap Hentikan: nothing downloads, the mix included, until you download again. */
+    val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
+    fun pauseAll() {
+        _paused.value = true
+        prefs.edit().putBoolean(KEY_PAUSED, true).apply()
+        manager.pauseDownloads()
+    }
+
+    fun resumeAll() {
+        _paused.value = false
+        prefs.edit().putBoolean(KEY_PAUSED, false).apply()
+        manager.resumeDownloads()
+    }
+
     /** Downloads [songs] for the smart mix; songs you downloaded yourself stay yours. */
     fun downloadAuto(songs: List<SongItem>) {
+        if (_paused.value) return
         val existing = _downloads.value
         val fresh = songs.filter { existing[it.id] == null }
         setAuto(_autoIds.value + fresh.map { it.id })
@@ -136,6 +153,7 @@ class DownloadUtil @Inject constructor(
                 }
             }
             _downloads.value = all.mapNotNull { it.toInfo() }.associateBy { it.song.id }
+            if (_paused.value) manager.pauseDownloads()
             ensureProgressLoop()
             restoreDownloads()
         }
@@ -164,7 +182,11 @@ class DownloadUtil @Inject constructor(
 
     fun download(songs: List<SongItem>, manual: Boolean = true) {
         // Downloading something yourself makes it a regular download, even if it was auto.
-        if (manual) setAuto(_autoIds.value - songs.map { it.id }.toSet())
+        if (manual) {
+            setAuto(_autoIds.value - songs.map { it.id }.toSet())
+            // Downloading something yourself starts the queue again after a Hentikan.
+            if (_paused.value) resumeAll()
+        }
         songs.filter { _downloads.value[it.id]?.let { d -> d.isDone || d.isActive } != true }.forEach { song ->
             val request = DownloadRequest.Builder(song.id, StreamResolver.placeholderUri(song.id).toUri())
                 .setCustomCacheKey(song.id)
@@ -207,7 +229,10 @@ class DownloadUtil @Inject constructor(
         }
     }
 
-    private companion object { const val KEY_AUTO = "auto_ids" }
+    private companion object {
+        const val KEY_AUTO = "auto_ids"
+        const val KEY_PAUSED = "paused"
+    }
 
     private fun Download.toInfo(): DownloadInfo? {
         val song = runCatching {

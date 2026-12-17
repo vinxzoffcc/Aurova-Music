@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Aurova</string>
     <string name="downloads_channel">İndirmeler</string>
+    <string name="download_stop">Durdur</string>
     <string name="widget_description">Şu an çalıyor, oynat, atla ve favoriye ekle ile</string>
     <string name="lyrics_widget_description">Çalınan şarkının sözleri, söylendikçe satır satır gösterilir</string>
 

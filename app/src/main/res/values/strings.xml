@@ -3,6 +3,7 @@
     <string name="app_name">Aurova</string>
     <string name="island_access_desc" translatable="false">Dipakai hanya untuk menampilkan Dynamic Island di atas aplikasi lain. Aurova tidak membaca layar atau data apa pun.</string>
     <string name="downloads_channel">Downloads</string>
+    <string name="download_stop">Hentikan</string>
     <string name="widget_description">Now playing, with play, skip and favorite</string>
     <string name="lyrics_widget_description">The lyrics of the song playing, line by line as they are sung</string>
 
