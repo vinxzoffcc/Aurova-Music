@@ -139,10 +139,6 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         }
     }
 
-    // Role dicek sekali; baris Panel admin cuma muncul buat owner dan admin.
-    val role by androidx.compose.runtime.produceState("user") {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.aurova.music.data.AdminRepo.role() }.getOrDefault("user") }
-    }
     // --- one aligned list: settings and features share the same rows
     Spacer(Modifier.height(18.dp))
     Group(tr("Settings", "Pengaturan")) {
@@ -153,7 +149,6 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         SettingRow(Icons.Rounded.PhoneAndroid, "Dynamic Island", tr("Capsule on top of every app", "Kapsul di atas semua aplikasi"), onClick = onIsland)
         SettingRow(Icons.Rounded.Storage, "Data", tr("Storage, cache, backup", "Penyimpanan, cache, cadangan")) { onSection("data") }
         SettingRow(Icons.Rounded.BugReport, tr("Report a problem", "Laporkan masalah"), tr("Text and screenshots", "Teks dan tangkapan layar")) { onSection("help") }
-        if (role != "user") SettingRow(Icons.Rounded.Storage, tr("Admin panel", "Panel admin"), tr("Updates and logs", "Update dan log")) { onSection("admin") }
         SettingRow(Icons.Rounded.Info, tr("About Aurova", "Tentang Aurova"), tr("Version, updates, support", "Versi, pembaruan, dukungan"), last = true) { onSection("about") }
     }
     Spacer(Modifier.height(18.dp))

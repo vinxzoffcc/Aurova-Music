@@ -104,11 +104,20 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (part == 1) {
+            val role by androidx.compose.runtime.produceState("user") {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.aurova.music.data.AdminRepo.role() }.getOrDefault("user") }
+            }
             LargeTitle(tr("You", "Sen"), trailing = {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable(onClick = onSettings),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Rounded.Settings, tr("Settings", "Ayarlar"), tint = c.label, modifier = Modifier.size(22.dp)) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (role != "user") Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable { onOpen("adminpanel") },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.AdminPanelSettings, "Panel admin", tint = c.label, modifier = Modifier.size(22.dp)) }
+                    Box(
+                        Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable(onClick = onSettings),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Rounded.Settings, tr("Settings", "Ayarlar"), tint = c.label, modifier = Modifier.size(22.dp)) }
+                }
             })
         } else if (part == 2) {
             BackRow(tr("Back", "Geri"), { if (section.isNotEmpty()) section = "" else onBack() })
@@ -116,7 +125,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 when (section) {
                     "play" -> tr("Playback and offline", "Putar dan offline"); "lyrics" -> tr("Lyrics", "Lirik"); "sound" -> tr("Sound and quality", "Suara dan kualitas")
                     "auto" -> tr("Automatic", "Otomatis"); "look" -> tr("Appearance and language", "Tampilan dan bahasa"); "update" -> tr("Updates", "Pembaruan")
-                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "data" -> "Data"; "admin" -> tr("Admin panel", "Panel admin"); "extra" -> tr("More", "Lainnya"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
+                    "help" -> tr("Report a problem", "Laporkan masalah"); "backup" -> tr("Backup", "Cadangan"); "data" -> "Data"; "extra" -> tr("More", "Lainnya"); "about" -> tr("About Aurova", "Tentang Aurova"); else -> tr("Settings", "Pengaturan")
                 },
                 withStatusBar = false,
             )
@@ -803,7 +812,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         }
         if (show("backup")) { Spacer(Modifier.height(4.dp)); CloudBackupSection(connection) }
         if (part == 2 && section == "data") { Spacer(Modifier.height(4.dp)); DataSection(connection) }
-        if (part == 2 && section == "admin") { Spacer(Modifier.height(4.dp)); AdminPanel() }
         Spacer(Modifier.height(140.dp))
     }
 }

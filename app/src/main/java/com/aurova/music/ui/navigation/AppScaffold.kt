@@ -693,6 +693,9 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
         composable("island") {
             Page { com.aurova.music.ui.island.IslandSettingsScreen(onBack = { controller.popBackStack() }) }
         }
+        composable("adminpanel") {
+            Page { com.aurova.music.ui.account.AdminScreen(onBack = { controller.popBackStack() }) }
+        }
         composable("profile") {
             Page { com.aurova.music.ui.chat.ProfileScreen(onBack = { controller.popBackStack() }) }
         }

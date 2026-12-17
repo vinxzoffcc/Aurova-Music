@@ -3,7 +3,18 @@ package com.aurova.music.ui.account
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,6 +41,8 @@ import com.aurova.music.data.ReportRepo
 import com.aurova.music.ui.components.GlassButton
 import com.aurova.music.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -63,18 +76,23 @@ fun AdminPanel() {
     var reload by remember { mutableStateOf(0) }
 
     LaunchedEffect(reload) {
-        withContext(Dispatchers.IO) { AppConfig.refresh() }
-        val r = withContext(Dispatchers.IO) { runCatching { AdminRepo.role() }.getOrDefault("user") }
+        val r = withContext(Dispatchers.IO) {
+            AppConfig.refresh()
+            runCatching { AdminRepo.role() }.getOrDefault("user")
+        }
         role = r
         if (r == "user") return@LaunchedEffect
-        logs = withContext(Dispatchers.IO) { runCatching { AdminRepo.recentLogs(15) }.getOrDefault(emptyList()) }
-        accounts = withContext(Dispatchers.IO) { runCatching { AdminRepo.accounts() }.getOrDefault(emptyList()) }
-        bans = withContext(Dispatchers.IO) { runCatching { AdminRepo.banned() }.getOrDefault(emptyList()) }
-        anns = withContext(Dispatchers.IO) { runCatching { AdminRepo.announcements(5) }.getOrDefault(emptyList()) }
-        if (r == "owner") {
-            admins = withContext(Dispatchers.IO) { runCatching { AdminRepo.admins() }.getOrDefault(emptyMap()) }
-            reports = withContext(Dispatchers.IO) { runCatching { ReportRepo.recent(20) }.getOrDefault(emptyList()) }
-            stats = withContext(Dispatchers.IO) { runCatching { AdminRepo.stats() }.getOrNull() }
+        val isOwner = r == "owner"
+        coroutineScope {
+            val lg = async(Dispatchers.IO) { runCatching { AdminRepo.recentLogs(15) }.getOrDefault(emptyList<org.json.JSONObject>()) }
+            val ac = async(Dispatchers.IO) { runCatching { AdminRepo.accounts() }.getOrDefault(emptyList<AdminRepo.Account>()) }
+            val bn = async(Dispatchers.IO) { runCatching { AdminRepo.banned() }.getOrDefault(emptyList<String>()) }
+            val an = async(Dispatchers.IO) { runCatching { AdminRepo.announcements(5) }.getOrDefault(emptyList<Pair<String, org.json.JSONObject>>()) }
+            val ad = async(Dispatchers.IO) { if (isOwner) runCatching { AdminRepo.admins() }.getOrDefault(emptyMap<String, Boolean>()) else emptyMap<String, Boolean>() }
+            val rp = async(Dispatchers.IO) { if (isOwner) runCatching { ReportRepo.recent(20) }.getOrDefault(emptyList<Pair<String, org.json.JSONObject>>()) else emptyList<Pair<String, org.json.JSONObject>>() }
+            val st = async(Dispatchers.IO) { if (isOwner) runCatching { AdminRepo.stats() }.getOrNull() else null }
+            logs = lg.await(); accounts = ac.await(); bans = bn.await(); anns = an.await()
+            admins = ad.await(); reports = rp.await(); stats = st.await()
         }
     }
 
@@ -111,7 +129,7 @@ fun AdminPanel() {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Update", style = AppTheme.type.headline, color = c.label)
                     Field("Versi", ver) { ver = it }
-                    Field("Link APK", url) { url = it }
+                    Field("Link APK", url) { url = it; Regex("""\d+\.\d+\.\d+""").find(it)?.value?.let { v -> ver = v } }
                     Field("Catatan", notes) { notes = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassButton("Ke beta", {
@@ -271,4 +289,22 @@ private fun Field(hint: String, value: String, onChange: (String) -> Unit) {
             }
         },
     )
+}
+
+/** Halaman panel admin sendiri, dibuka dari tombol di tab Kamu. */
+@Composable
+fun AdminScreen(onBack: () -> Unit) {
+    val c = AppTheme.colors
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 32.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali", tint = c.label, modifier = Modifier.size(22.dp)) }
+            Spacer(Modifier.width(12.dp))
+            Text("Panel admin", style = AppTheme.type.title2, color = c.label)
+        }
+        Spacer(Modifier.height(12.dp))
+        AdminPanel()
+    }
 }
