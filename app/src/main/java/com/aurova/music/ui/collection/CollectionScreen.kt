@@ -348,8 +348,9 @@ internal class TitleState {
 
 @Composable
 private fun Toolbar(page: BrowsePage?, title: TitleState, artist: ArtistState?, backdrop: GlassBackdrop, onBack: () -> Unit, onReload: () -> Unit) {
-    val overArtwork = page?.type == CollectionType.ARTIST && !title.scrolled
-    val tint = if (overArtwork) Color.White else AppTheme.colors.label
+    // Over a cover (album, playlist, artist) the buttons sit on a dark scrim with white icons, so they stay visible.
+    val overCover = page != null && !title.scrolled
+    val tint = if (overCover) Color.White else AppTheme.colors.label
     Row(
         Modifier
             .fillMaxWidth()
@@ -358,7 +359,9 @@ private fun Toolbar(page: BrowsePage?, title: TitleState, artist: ArtistState?, 
             .padding(top = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassIconButton(backdrop, Icons.Rounded.ChevronLeft, tr("Back", "Geri"), onBack, tint = tint, iconSize = 30.dp)
+        Box(Modifier.clip(CircleShape).background(if (overCover) Color.Black.copy(alpha = 0.35f) else Color.Transparent)) {
+            GlassIconButton(backdrop, Icons.Rounded.ChevronLeft, tr("Back", "Geri"), onBack, tint = tint, iconSize = 30.dp)
+        }
         Spacer(Modifier.weight(1f))
         if (page != null && artist != null) {
             ArtistToolbarActions(page, artist, backdrop, tint)
