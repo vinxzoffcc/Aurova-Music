@@ -120,6 +120,30 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             kotlinx.coroutines.flow.combine(settings.eqPreset, settings.soundCheck) { _, _ -> }.collect { applyFx(player) }
         }
         startCrossfade(player)
+        // Settings › Pemutaran: volume cap, start speed, and what happens when a song ends.
+        player.addListener(object : Player.Listener {
+            override fun onVolumeChanged(volume: Float) {
+                if (volume > capVolume() + 0.001f) player.volume = capVolume()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val idx = settings.startSpeedIndex.value
+                if (idx >= 0) player.setPlaybackSpeed(com.aurova.music.data.SettingsStore.START_SPEEDS[idx])
+                applyPauseAtEnd(player)
+            }
+
+            override fun onRepeatModeChanged(repeatMode: Int) = applyPauseAtEnd(player)
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && settings.nextDelay.value == 1) {
+                    handler.removeCallbacks(nextSongLater)
+                    handler.postDelayed(nextSongLater, 3_000L)
+                }
+            }
+        })
+        serviceScope.launch { settings.nextDelay.collect { applyPauseAtEnd(player) } }
+        serviceScope.launch { settings.volumeCap.collect { player.volume = capVolume() } }
+        serviceScope.launch { settings.notifDetail.collect { refreshFavoriteButton() } }
         runCatching {
             val e = com.aurova.music.data.ExtraPrefs.prefs(this)
             AudioFx.custom.gains.indices.forEach { i -> AudioFx.custom.gains[i] = e.getFloat("eq$i", 0f) }
@@ -312,6 +336,11 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
 
     private fun refreshFavoriteButton() {
         val session = mediaSession ?: return
+        // Settings › Pemutaran › Notifikasi lagu: "Sederhana" leaves the favorite star out.
+        if (settings.notifDetail.value == 1) {
+            session.setCustomLayout(com.google.common.collect.ImmutableList.of<androidx.media3.session.CommandButton>())
+            return
+        }
         val id = session.player.currentMediaItem?.mediaId
         val fav = id != null && connection.isFavorite(id)
         val button = androidx.media3.session.CommandButton.Builder()
@@ -396,7 +425,12 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             // instantly: wait briefly and pause only if the output is still gone (a real
             // unplug), not if the adapter reconnects a moment later.
             handler.removeCallbacks(noisyPauseCheck)
-            handler.postDelayed(noisyPauseCheck, NOISY_GRACE_MS)
+            // Settings › Pemutaran › Jeda saat lepas headphone: 0 = quick (grace above), 1 = after 5 s, 2 = never.
+            when (settings.noisyPause.value) {
+                2 -> Unit
+                1 -> handler.postDelayed(noisyPauseCheck, 5_000L)
+                else -> handler.postDelayed(noisyPauseCheck, NOISY_GRACE_MS)
+            }
         }
     }
 
@@ -437,6 +471,26 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
     // ------------------------------------------------------------- crossfade
 
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Settings › Lanjut otomatis 3 detik: a song ended and waits; start the next one now. */
+    private val nextSongLater = Runnable {
+        val p = localPlayer
+        if (!p.playWhenReady && p.hasNextMediaItem()) {
+            p.seekToNextMediaItem()
+            p.play()
+        }
+    }
+
+    /**
+     * Settings › Lanjut otomatis: pause at the end of a song only when a next one exists and
+     * repeat-one is off, so the queue end still hands over to autoplay.
+     */
+    private fun applyPauseAtEnd(p: ExoPlayer) {
+        p.setPauseAtEndOfMediaItems(settings.nextDelay.value != 0 && p.repeatMode != Player.REPEAT_MODE_ONE && p.hasNextMediaItem())
+    }
+
+    /** Settings › Pemutaran › Volume maksimal, as a 0..1 player volume. */
+    private fun capVolume(): Float = settings.volumeCap.value / 100f
 
     /**
      * Real crossfade (AutoMix-style): near the end of a song a second "tail" player picks
@@ -487,7 +541,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
         // 1. An overlap in progress: tail fades out, the new song fades in.
         if (handoffAt > 0) {
             val t = (now - handoffAt).toFloat() / fade.coerceAtLeast(1)
-            tail?.volume = curve(1f - t)
+            tail?.volume = curve(1f - t) * capVolume()
             player.volume = curve(t)
             if (t >= 1f) { releaseTail(); player.volume = 1f }
             return
@@ -518,7 +572,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
                 )
                 .build().apply {
                     setMediaItem(item, start)
-                    volume = 1f
+                    volume = capVolume()
                     playWhenReady = false
                     prepare()
                 }

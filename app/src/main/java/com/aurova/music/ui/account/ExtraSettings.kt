@@ -114,3 +114,104 @@ fun StartStopSettings(connection: com.aurova.music.playback.PlayerConnection) {
         )
     }
 }
+
+/** Settings › Pemutaran: how songs end, start and play. Every row changes the player straight away. */
+@Composable
+fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
+    val c = AppTheme.colors
+    val settings = connection.settings
+    val nextDelay by settings.nextDelay.collectAsStateWithLifecycle()
+    val smartOn by settings.smartShuffleOn.collectAsStateWithLifecycle()
+    val startSpeed by settings.startSpeedIndex.collectAsStateWithLifecycle()
+    val volumeCap by settings.volumeCap.collectAsStateWithLifecycle()
+    val noisy by settings.noisyPause.collectAsStateWithLifecycle()
+    val screenOff by settings.screenOffSaving.collectAsStateWithLifecycle()
+    val notif by settings.notifDetail.collectAsStateWithLifecycle()
+    val repeatNow by connection.repeatMode.collectAsStateWithLifecycle()
+
+    GlassGroup(tr("Playing", "Memutar")) {
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Next song", "Lanjut otomatis"),
+            options = listOf(0, 1, 2),
+            selected = nextDelay,
+            label = { v -> when (v) { 1 -> tr("After 3 s", "Tunggu 3 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
+            onSelect = { settings.setNextDelay(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Repeat", "Ulangi"),
+            options = listOf(
+                androidx.media3.common.Player.REPEAT_MODE_OFF,
+                androidx.media3.common.Player.REPEAT_MODE_ONE,
+                androidx.media3.common.Player.REPEAT_MODE_ALL,
+            ),
+            selected = repeatNow,
+            label = { v ->
+                when (v) {
+                    androidx.media3.common.Player.REPEAT_MODE_ONE -> tr("One song", "Satu lagu")
+                    androidx.media3.common.Player.REPEAT_MODE_ALL -> tr("All", "Semua")
+                    else -> tr("Off", "Mati")
+                }
+            },
+            onSelect = { connection.setRepeatMode(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Smart shuffle", "Acak pintar"), style = AppTheme.type.body, color = c.label)
+                Text(
+                    tr("No same artist twice in a row.", "Artis yang sama tidak diputar berurutan."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+            }
+            GlassSwitch(
+                checked = smartOn,
+                onCheckedChange = settings::setSmartShuffleOn,
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+            )
+        }
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Start speed", "Kecepatan awal"),
+            options = listOf(0, 1, 2),
+            selected = if (startSpeed < 0) 1 else startSpeed,
+            label = { i -> listOf("0.75×", "1×", "1.25×")[i] },
+            onSelect = { settings.setStartSpeedIndex(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Max volume", "Volume maksimal"),
+            options = listOf(50, 75, 100),
+            selected = volumeCap,
+            label = { "$it%" },
+            onSelect = { settings.setVolumeCap(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Pause when unplugged", "Jeda saat lepas headphone"),
+            options = listOf(0, 1, 2),
+            selected = noisy,
+            label = { v -> when (v) { 1 -> tr("After 5 s", "5 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
+            onSelect = { settings.setNoisyPause(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Battery saver, screen off", "Hemat baterai layar mati"),
+            options = listOf(0, 1, 2),
+            selected = screenOff,
+            label = { v -> when (v) { 1 -> tr("Light", "Ringan"); 2 -> tr("Strong", "Kuat"); else -> tr("Off", "Mati") } },
+            onSelect = { settings.setScreenOffSaving(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Song notification", "Notifikasi lagu"),
+            options = listOf(0, 1),
+            selected = notif,
+            label = { v -> if (v == 1) tr("Simple", "Sederhana") else tr("Full", "Lengkap") },
+            onSelect = { settings.setNotifDetail(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}

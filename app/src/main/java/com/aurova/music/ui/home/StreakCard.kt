@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -123,8 +124,11 @@ fun StreakCard() {
             .bounceClick(0.97f) { open = true }.padding(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Flame(lit, 88.dp, ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_ANIM, true), rank = RANKS.indexOf(rankOf(now)))
-        Spacer(Modifier.size(16.dp))
+        // Settings › Tampilan › Tema streak: 0 flame, 1 star, 2 no icon.
+        val streakStyle = ExtraPrefs.int(ctx, ExtraPrefs.STREAK_STYLE, 0)
+        if (streakStyle == 0) Flame(lit, 88.dp, ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_ANIM, true), rank = RANKS.indexOf(rankOf(now)))
+        else if (streakStyle == 1) Icon(Icons.Rounded.Star, null, modifier = Modifier.size(72.dp), tint = if (lit) red else c.secondaryLabel)
+        if (streakStyle != 2) Spacer(Modifier.size(16.dp))
         Column(Modifier.weight(1f)) {
             Text(if (lit) trd("$now-day streak", "Streak $now hari") else tr("Start a streak", "Mulai streak"), style = AppTheme.type.title2, color = c.label)
             Text(

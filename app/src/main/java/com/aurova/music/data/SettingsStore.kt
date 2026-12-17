@@ -229,7 +229,79 @@ class SettingsStore @Inject constructor(
         prefs.edit().putBoolean(KEY_ONBOARDING, true).apply()
     }
 
+    private val _nextDelay = MutableStateFlow(prefs.getInt(KEY_NEXT_DELAY, 0))
+    /** When a song ends: 0 = the next one starts at once, 1 = after 3 seconds, 2 = wait for Play. */
+    val nextDelay: StateFlow<Int> = _nextDelay.asStateFlow()
+
+    fun setNextDelay(v: Int) {
+        _nextDelay.value = v
+        prefs.edit().putInt(KEY_NEXT_DELAY, v).apply()
+    }
+
+    private val _smartShuffle = MutableStateFlow(prefs.getBoolean(KEY_SMART_SHUFFLE, true))
+    /** Smart shuffle (no same artist twice in a row). Off = plain random shuffle. */
+    val smartShuffleOn: StateFlow<Boolean> = _smartShuffle.asStateFlow()
+
+    fun setSmartShuffleOn(enabled: Boolean) {
+        _smartShuffle.value = enabled
+        prefs.edit().putBoolean(KEY_SMART_SHUFFLE, enabled).apply()
+    }
+
+    private val _startSpeed = MutableStateFlow(prefs.getInt(KEY_START_SPEED, -1))
+    /** Index into [START_SPEEDS] applied when a song starts; -1 = keep the speed you set. */
+    val startSpeedIndex: StateFlow<Int> = _startSpeed.asStateFlow()
+
+    fun setStartSpeedIndex(index: Int) {
+        _startSpeed.value = index
+        prefs.edit().putInt(KEY_START_SPEED, index).apply()
+    }
+
+    private val _volumeCap = MutableStateFlow(prefs.getInt(KEY_VOLUME_CAP, 100))
+    /** Highest player volume in percent (50, 75 or 100). */
+    val volumeCap: StateFlow<Int> = _volumeCap.asStateFlow()
+
+    fun setVolumeCap(percent: Int) {
+        _volumeCap.value = percent
+        prefs.edit().putInt(KEY_VOLUME_CAP, percent).apply()
+    }
+
+    private val _noisy = MutableStateFlow(prefs.getInt(KEY_NOISY_PAUSE, 0))
+    /** Headphones unplugged: 0 = pause at once, 1 = after 5 seconds, 2 = keep playing. */
+    val noisyPause: StateFlow<Int> = _noisy.asStateFlow()
+
+    fun setNoisyPause(v: Int) {
+        _noisy.value = v
+        prefs.edit().putInt(KEY_NOISY_PAUSE, v).apply()
+    }
+
+    private val _screenOff = MutableStateFlow(prefs.getInt(KEY_SCREEN_OFF_SAVE, 0))
+    /** Screen off: 0 = normal, 1 = lighter updates (every 2 s), 2 = lightest (every 5 s). */
+    val screenOffSaving: StateFlow<Int> = _screenOff.asStateFlow()
+
+    fun setScreenOffSaving(v: Int) {
+        _screenOff.value = v
+        prefs.edit().putInt(KEY_SCREEN_OFF_SAVE, v).apply()
+    }
+
+    private val _notif = MutableStateFlow(prefs.getInt(KEY_NOTIF_DETAIL, 0))
+    /** Media notification: 0 = full (with the favorite star), 1 = simple. */
+    val notifDetail: StateFlow<Int> = _notif.asStateFlow()
+
+    fun setNotifDetail(v: Int) {
+        _notif.value = v
+        prefs.edit().putInt(KEY_NOTIF_DETAIL, v).apply()
+    }
+
     companion object {
+        /** Speeds for the "Kecepatan awal" setting. */
+        val START_SPEEDS = floatArrayOf(0.75f, 1f, 1.25f)
+        private const val KEY_NEXT_DELAY = "next_delay"
+        private const val KEY_SMART_SHUFFLE = "smart_shuffle_on"
+        private const val KEY_START_SPEED = "start_speed"
+        private const val KEY_VOLUME_CAP = "volume_cap"
+        private const val KEY_NOISY_PAUSE = "noisy_pause"
+        private const val KEY_SCREEN_OFF_SAVE = "screen_off_save"
+        private const val KEY_NOTIF_DETAIL = "notif_detail"
         private const val KEY_ONBOARDING = "onboarding_seen"
         /** Languages the interface is translated into ("" = follow the phone). */
         val SUPPORTED_LANGUAGES = listOf(

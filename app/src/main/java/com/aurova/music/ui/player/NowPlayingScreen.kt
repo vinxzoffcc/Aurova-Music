@@ -1117,7 +1117,17 @@ private fun BigArtwork(url: String?, isPlaying: Boolean, modifier: Modifier, art
                     spotColor = glow.copy(alpha = 0.8f),
                 ),
         ) {
-            Artwork(url, artModifier.fillMaxSize(), corner = 30.dp)
+            // Settings › Tampilan › Animasi pindah lagu: the cover fades to the next song (Mati = instant).
+            val trackAnim = com.aurova.music.data.ExtraPrefs.int(androidx.compose.ui.platform.LocalContext.current, com.aurova.music.data.ExtraPrefs.TRACK_ANIM, 2)
+            if (trackAnim == 2) {
+                Artwork(url, artModifier.fillMaxSize(), corner = 30.dp)
+            } else {
+                androidx.compose.animation.Crossfade(
+                    targetState = url,
+                    animationSpec = tween(if (trackAnim == 0) 450 else 160),
+                    label = "trackArt",
+                ) { u -> Artwork(u, artModifier.fillMaxSize(), corner = 30.dp) }
+            }
             Box(
                 Modifier.fillMaxSize().clip(RoundedCornerShape(30.dp))
                     .border(0.8.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(30.dp)),
@@ -1384,6 +1394,14 @@ private fun Transport(
 @Composable
 private fun TransportButton(icon: ImageVector, description: String, size: Dp, filled: Boolean, bare: Boolean = false, onClick: () -> Unit) {
     val base = Modifier.size(size)
+    // Settings › Tampilan › Gaya tombol putar: 0 round, 1 square, 2 minimal (glyph only).
+    val playStyle = if (filled) com.aurova.music.data.ExtraPrefs.int(androidx.compose.ui.platform.LocalContext.current, com.aurova.music.data.ExtraPrefs.PLAY_BTN, 0) else 0
+    if (filled && playStyle == 2 && !bare) {
+        Box(base.bounceClick(pressedScale = 0.86f, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(icon, description, tint = Color.White, modifier = Modifier.size(size * 0.8f))
+        }
+        return
+    }
     if (bare) {
         // Glyph only, no circle behind it.
         Box(base.bounceClick(pressedScale = 0.86f, onClick = onClick), contentAlignment = Alignment.Center) {
@@ -1392,7 +1410,7 @@ private fun TransportButton(icon: ImageVector, description: String, size: Dp, fi
         return
     }
     Box(
-        (if (filled) base.clip(CircleShape).background(Color.White)
+        (if (filled) base.clip(if (playStyle == 1) RoundedCornerShape(16.dp) else CircleShape).background(Color.White)
         else base.glassChip(tint = Color.White.copy(alpha = 0.16f), rim = 0.6f))
             .bounceClick(pressedScale = 0.86f, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1919,6 +1937,8 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
     val lyCenter = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricCenter", false)
     val lyBlur = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricBlur", false)
     val lyKaraoke = com.aurova.music.data.ExtraPrefs.bool(lctx, "lyricKaraoke", true)
+    // Settings › Lirik › Bahasa lirik: 0 original, 1 translation only, 2 both.
+    val lyLang = com.aurova.music.data.ExtraPrefs.int(lctx, com.aurova.music.data.ExtraPrefs.LYRIC_LANG, 2)
     val lyStyle = remember(lyScale) { LyricStyle.copy(fontSize = LyricStyle.fontSize * lyScale, lineHeight = LyricStyle.lineHeight * lyScale) }
     val listState = rememberLazyListState()
     val dragged by listState.interactionSource.collectIsDraggedAsState()
@@ -1973,8 +1993,10 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                     }
                     .padding(vertical = 10.dp),
             ) {
+            val translationOnly = lyLang == 1 && translated != null
             Text(
-                if (isActive && lyKaraoke && line.text.isNotBlank()) karaoke(line.text, line.timeMs, end, smoothPos)
+                if (translationOnly) androidx.compose.ui.text.AnnotatedString(translated.orEmpty())
+                else if (isActive && lyKaraoke && line.text.isNotBlank()) karaoke(line.text, line.timeMs, end, smoothPos)
                 else androidx.compose.ui.text.AnnotatedString(line.text.ifBlank { "• • •" }),
                 style = lyStyle,
                 textAlign = if (lyCenter) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start,
@@ -1982,7 +2004,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                 modifier = Modifier.fillMaxWidth(),
             )
             // The translation, smaller and softer, right under the line.
-            if (translated != null) {
+            if (translated != null && lyLang == 2) {
                 Text(
                     translated,
                     style = TranslationStyle,
@@ -2069,7 +2091,14 @@ private fun rememberArtworkPalette(url: String?): ArtworkPalette {
     val context = LocalContext.current
     var target by remember { mutableStateOf(DefaultPalette) }
 
-    LaunchedEffect(url) {
+    // Settings › Tampilan › Warna pemutar: 0 from the cover, 1 fixed (app accent), 2 dark.
+    val colorMode = com.aurova.music.data.ExtraPrefs.int(context, com.aurova.music.data.ExtraPrefs.PLAYER_COLOR, 0)
+    val fixedBase = if (colorMode == 2) AppTheme.colors.background else AppTheme.colors.accent
+    LaunchedEffect(url, colorMode, fixedBase) {
+        if (colorMode != 0) {
+            target = paletteFrom(fixedBase)
+            return@LaunchedEffect
+        }
         if (url == null) return@LaunchedEffect
         val bitmap = withContext(Dispatchers.IO) {
             runCatching {
@@ -2138,6 +2167,16 @@ private fun MeshBackground(palette: ArtworkPalette) {
         drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.05f), Color.Black.copy(alpha = 0.35f))))
     }
 }
+
+/** A whole palette built from one colour (the fixed and dark player colours). */
+private fun paletteFrom(base: Color): ArtworkPalette = ArtworkPalette(
+    top = base.darkenTo(0.36f),
+    bottom = base.darkenTo(0.10f),
+    blobA = base.darkenTo(0.42f),
+    blobB = base.darkenTo(0.30f),
+    blobC = base.darkenTo(0.26f),
+    tint = lerp(base, Color.White, 0.6f),
+)
 
 private fun Color.darkenTo(maxLuminance: Float): Color {
     var c = this

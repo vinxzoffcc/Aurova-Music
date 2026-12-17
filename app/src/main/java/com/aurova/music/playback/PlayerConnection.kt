@@ -517,6 +517,8 @@ class PlayerConnection @Inject constructor(
      * play often, so a shuffled playlist sounds like a good mix rather than dice rolls.
      */
     private fun smartShuffle(songs: List<SongItem>, lastArtists: List<String>): List<SongItem> {
+        // Settings › Pemutaran › Acak pintar off: a plain random order.
+        if (!settings.smartShuffleOn.value) return songs.distinctBy { it.id }.shuffled()
         val favorites = library.favorites.value.map { it.id }.toSet()
         val counts = library.playCounts.value
         val pool = songs.distinctBy { it.id }.toMutableList()
@@ -796,6 +798,9 @@ class PlayerConnection @Inject constructor(
         }
     }
 
+    /** Settings › Pemutaran › Ulangi: set the repeat mode directly. */
+    fun setRepeatMode(mode: Int) = withController { c -> c.repeatMode = mode }
+
     fun cycleRepeat() = withController { c ->
         c.repeatMode = when (c.repeatMode) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
@@ -1023,6 +1028,7 @@ class PlayerConnection @Inject constructor(
         _positionMs.value = p.currentPosition
         _shuffle.value = p.shuffleModeEnabled || smartOrder != null
         _repeatMode.value = p.repeatMode
+        _speed.value = p.playbackParameters.speed
 
         val timeline = p.currentTimeline
         val next = mutableListOf<QueueEntry>()
@@ -1054,11 +1060,15 @@ class PlayerConnection @Inject constructor(
         if (positionJob?.isActive == true) return
         positionJob = scope.launch {
             while (isActive) {
+                // Settings › Pemutaran › Hemat baterai layar mati: poll less while the screen is off.
+                val saver = settings.screenOffSaving.value
+                val screenOn = context.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+                val step = if (saver == 0 || screenOn) 250L else if (saver == 1) 2_000L else 5_000L
                 controller?.let { c ->
                     if (c.isConnected) {
                         _positionMs.value = c.currentPosition
                         if (c.isPlaying) _current.value?.let {
-                            library.listen(it, 250L)
+                            library.listen(it, step)
                             countTowardHistory(it)
                         }
                         if (c.duration > 0) _durationMs.value = c.duration
@@ -1066,7 +1076,7 @@ class PlayerConnection @Inject constructor(
                         lyricsWidgetTick(c)
                     }
                 }
-                delay(250)
+                delay(step)
             }
         }
     }

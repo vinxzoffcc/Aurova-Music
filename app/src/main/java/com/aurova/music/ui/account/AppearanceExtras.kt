@@ -106,6 +106,21 @@ fun PrefSlider(key: String, title: String, min: Float, max: Float, default: Floa
     }
 }
 
+/** A dropdown row that stores the chosen index in ExtraPrefs. */
+@Composable
+fun PrefPick(key: String, title: String, labels: List<String>, default: Int) {
+    val ctx = LocalContext.current
+    var sel by remember { mutableIntStateOf(ExtraPrefs.int(ctx, key, default)) }
+    com.aurova.music.ui.components.ChoiceRow(
+        title = title,
+        options = labels.indices.toList(),
+        selected = sel,
+        label = { labels[it] },
+        onSelect = { sel = it; ExtraPrefs.setInt(ctx, key, it) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
 /** Settings › Tampilan: touch feel and Home. */
 @Composable
 fun LookExtras() {
@@ -119,8 +134,24 @@ fun LookExtras() {
         PrefToggle("islandAnim", tr("Dynamic Island animation", "Animasi Dynamic Island"), tr("Gerak kapsul dan kartu di Dynamic Island.", "Gerak kapsul dan kartu di Dynamic Island."), true)
         PrefToggle("fullPlayer", tr("Full-screen player", "Pemutar layar penuh"), tr("Pemutar memenuhi layar saat dibuka.", "Pemutar memenuhi layar saat dibuka."), false)
         PrefToggle("movingGradient", tr("Moving gradient background", "Latar gradien bergerak"), tr("Warna latar pemutar bergerak pelan.", "Warna latar pemutar bergerak pelan."), true)
+        PrefPick(
+            ExtraPrefs.TRACK_ANIM, tr("Track change", "Animasi pindah lagu"),
+            listOf(tr("Smooth", "Halus"), tr("Fast", "Cepat"), tr("Off", "Mati")), 2,
+        )
     }
     GlassGroup(tr("Home and player", "Beranda dan pemutar")) {
+        PrefPick(
+            ExtraPrefs.PLAYER_COLOR, tr("Player color", "Warna pemutar"),
+            listOf(tr("From cover", "Ikut sampul"), tr("Fixed", "Warna tetap"), tr("Dark", "Gelap")), 0,
+        )
+        PrefPick(
+            ExtraPrefs.PLAY_BTN, tr("Play button", "Gaya tombol putar"),
+            listOf(tr("Round", "Bulat"), tr("Square", "Persegi"), tr("Minimal", "Minimal")), 0,
+        )
+        PrefPick(
+            ExtraPrefs.STREAK_STYLE, tr("Streak icon", "Tema streak"),
+            listOf(tr("Flame", "Api"), tr("Star", "Bintang"), tr("Off", "Mati")), 0,
+        )
         PrefToggle(ExtraPrefs.STREAK_HOME, tr("Streak on Home", "Streak di Beranda"), tr("The red flame card at the top of Home.", "Kartu api merah di atas Beranda."), true)
         PrefToggle("highRefresh", tr("High refresh rate", "Refresh rate tinggi"), tr("Scroll lebih halus di layar 90/120 Hz.", "Scroll dan animasi lebih halus di layar 90/120 Hz."), true)
         PrefToggle(ExtraPrefs.STREAK_ANIM, tr("Flame animation", "Animasi api"), "", true)
@@ -131,8 +162,27 @@ fun LookExtras() {
 /** Settings › Lirik: how the lyrics look in the player. */
 @Composable
 fun LyricsExtras() {
+    val ctx = LocalContext.current
     GlassGroup(tr("Lyrics look", "Tampilan lirik")) {
-        PrefSlider("lyricScale", tr("Text size", "Ukuran teks"), 0.7f, 1.3f, 1f) { "${(it * 100).toInt()}%" }
+        // Three sizes for the same "lyricScale" the player already reads.
+        val scales = listOf(1.2f, 1f, 0.85f)
+        var scale by remember { mutableFloatStateOf(ExtraPrefs.float(ctx, "lyricScale", 1f)) }
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Text size", "Ukuran teks"),
+            options = scales,
+            selected = scales.minByOrNull { kotlin.math.abs(it - scale) } ?: 1f,
+            label = { v -> if (v > 1.1f) tr("Large", "Besar") else if (v < 0.9f) tr("Small", "Kecil") else tr("Medium", "Sedang") },
+            onSelect = { scale = it; ExtraPrefs.setFloat(ctx, "lyricScale", it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        PrefPick(
+            ExtraPrefs.LYRIC_LANG, tr("Lyrics language", "Bahasa lirik"),
+            listOf(tr("Original", "Asli"), tr("Translation", "Terjemahan"), tr("Both", "Keduanya")), 2,
+        )
+        PrefPick(
+            ExtraPrefs.LYRIC_CACHE, tr("Lyrics cache size", "Ukuran cache lirik"),
+            listOf(tr("Small", "Kecil"), tr("Medium", "Sedang"), tr("Large", "Besar")), 2,
+        )
         PrefToggle("lyricCenter", tr("Center the lines", "Rata tengah"), tr("Lines sit in the middle instead of the left.", "Baris lirik di tengah, bukan di kiri."), false)
         PrefToggle("lyricBlur", tr("Blur other lines", "Buramkan baris lain"), tr("Only the current line stays sharp.", "Hanya baris yang dinyanyikan yang tajam."), false)
         PrefToggle("lyricKaraoke", tr("Word-by-word fill", "Isi kata per kata"), tr("The current line lights up as it is sung.", "Baris yang dinyanyikan menyala per kata."), true)

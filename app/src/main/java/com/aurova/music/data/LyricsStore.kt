@@ -30,8 +30,26 @@ object LyricsStore {
 
     private var index: MutableMap<String, Entry>? = null
 
+    private var app: Context? = null
+
     fun init(context: Context) {
         dir = File(context.filesDir, "lyrics").apply { mkdirs() }
+        app = context.applicationContext
+    }
+
+    /** Settings › Lirik › Ukuran cache lirik: keep only the newest songs' lyrics (oldest go first). */
+    private fun trimCache() {
+        val d = dir ?: return
+        val ctx = app ?: return
+        val max = when (ExtraPrefs.int(ctx, ExtraPrefs.LYRIC_CACHE, 2)) {
+            0 -> 300
+            1 -> 1000
+            else -> 3000
+        }
+        val files = d.listFiles { f -> f.name.endsWith(".json") }?.sortedBy { it.lastModified() } ?: return
+        if (files.size <= max) return
+        files.take(files.size - max).forEach { runCatching { it.delete() } }
+        synchronized(this) { index = null }
     }
 
     private fun file(id: String) = dir?.let { File(it, "${id.replace('/', '_')}.json") }
@@ -75,6 +93,7 @@ object LyricsStore {
             val synced = lyrics.synced.orEmpty()
             val saved = Saved(song, synced.map { it.timeMs }, synced.map { it.text }, lyrics.plain, lyrics.source)
             f.writeText(json.encodeToString(Saved.serializer(), saved))
+            trimCache()
             synchronized(this) { index?.put(song.id, entry(saved)) }
         }
     }

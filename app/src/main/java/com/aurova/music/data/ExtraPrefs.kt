@@ -14,6 +14,12 @@ object ExtraPrefs {
     const val SHOW_TOTAL = "showTotalTime"
     const val SHOW_QUALITY = "showQuality"
     const val START_EMPTY = "startEmpty"
+    const val PLAY_BTN = "playBtnStyle"
+    const val PLAYER_COLOR = "playerColor"
+    const val TRACK_ANIM = "trackAnim"
+    const val LYRIC_LANG = "lyricLang"
+    const val LYRIC_CACHE = "lyricCache"
+    const val STREAK_STYLE = "streakStyle"
 
     fun skipSilence(c: Context) = p(c).getBoolean(SKIP_SILENCE, false)
     fun keepScreenOn(c: Context) = p(c).getBoolean(KEEP_AWAKE, false)
@@ -21,6 +27,8 @@ object ExtraPrefs {
     fun setFloat(c: Context, key: String, v: Float) { p(c).edit().putFloat(key, v).apply(); Motion.load(c) }
     fun bool(c: Context, key: String, def: Boolean) = p(c).getBoolean(key, def)
     fun float(c: Context, key: String, def: Float) = p(c).getFloat(key, def)
+    fun int(c: Context, key: String, def: Int) = p(c).getInt(key, def)
+    fun setInt(c: Context, key: String, v: Int) { p(c).edit().putInt(key, v).apply() }
 }
 
 /** Touch feel, read by every pressable in the app. */

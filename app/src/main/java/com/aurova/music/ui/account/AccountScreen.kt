@@ -403,6 +403,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
         if (part == 2 && section == "lyrics") LyricsExtras()
         if (part == 2 && section == "sound") SoundExtras(connection)
 
+        if (show("play")) PlaybackExtras(connection)
         if (show("play")) SettingsGroup(tr("MUSIC START & STOP", "MUSIK MULAI & BERHENTI")) { StartStopSettings(connection) }
 
         // Resume automatically (headphones / Bluetooth) lives under Pemutaran too.
