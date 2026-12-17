@@ -61,6 +61,16 @@ class SearchViewModel @Inject constructor(
 
     private val queries = MutableStateFlow("")
 
+    private val coverCache = HashMap<String, String?>()
+
+    /** Cover for a category tile: the top song's picture for that category, kept for the session. */
+    suspend fun categoryCover(query: String): String? {
+        if (coverCache.containsKey(query)) return coverCache[query]
+        val url = repository.searchSongs(query).getOrNull()?.firstOrNull()?.thumbnailUrl
+        coverCache[query] = url
+        return url
+    }
+
     init {
         viewModelScope.launch {
             queries

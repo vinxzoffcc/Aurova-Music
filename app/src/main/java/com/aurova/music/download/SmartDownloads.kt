@@ -71,6 +71,10 @@ class SmartDownloads @Inject constructor(
     fun start() {
         if (started) return
         started = true
+        // Offline Mix is off for good: clear what it left behind, and download nothing new.
+        downloads.pruneAuto(emptySet())
+        setMix(emptyList())
+        if (!MIX_ENABLED) return
         // A song just finished downloading, or a played song is now fully cached: keep
         // its cover and lyrics with it.
         downloads.onSongSaved = { song -> scope.launch { saveExtras(listOf(song)) } }
@@ -91,6 +95,7 @@ class SmartDownloads @Inject constructor(
 
     /** Recompute and sync the mix. Runs at most every 20 minutes unless [force]d. */
     fun refresh(force: Boolean = true) {
+        if (!MIX_ENABLED) return
         scope.launch {
             lock.withLock {
                 if (!settings.smartDownloads.value) return@withLock
@@ -207,5 +212,9 @@ class SmartDownloads @Inject constructor(
         return picked
     }
 
-    private companion object { const val TAG = "Aurova" }
+    private companion object {
+        const val TAG = "Aurova"
+        /** Off: the Offline Mix is removed. Downloads are manual only. */
+        const val MIX_ENABLED = false
+    }
 }

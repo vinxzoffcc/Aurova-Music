@@ -243,57 +243,6 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 )
             }
         }
-        if (show("play")) SettingsGroup(tr("OFFLINE MIX", "ÇEVRİMDIŞI MİKS")) {
-            val smart by connection.settings.smartDownloads.collectAsStateWithLifecycle()
-            val size by connection.settings.smartSize.collectAsStateWithLifecycle()
-            val cellular by connection.settings.smartOnCellular.collectAsStateWithLifecycle()
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(tr("Smart Downloads", "Akıllı İndirmeler"), style = AppTheme.type.body, color = c.label)
-                    Text(
-                        tr("Unduh otomatis lagu favorit dan yang sering diputar.", "Favorilerinizi, beğendiklerinizi ve en çok dinlediklerinizi otomatik indirir; böylece çevrimdışıyken de hep müzik olur."),
-                        style = AppTheme.type.footnote, color = c.secondaryLabel,
-                    )
-                }
-                GlassSwitch(
-                    checked = smart,
-                    onCheckedChange = { on ->
-                        connection.settings.setSmartDownloads(on)
-                        if (on) connection.smart.refresh() else { connection.downloads.pruneAuto(emptySet()); connection.smart.clearMix() }
-                    },
-                    colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
-                )
-            }
-            if (smart) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    com.aurova.music.ui.components.ChoiceRow(
-                        title = tr("Mix Size", "Miks Boyutu"),
-                        options = listOf(25, 50, 100, 200),
-                        selected = size,
-                        label = { tr("$it songs", "$it şarkı") },
-                        onSelect = { connection.settings.setSmartSize(it); connection.smart.refresh() },
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Use Mobile Data", "Mobil Veri Kullan"), style = AppTheme.type.body, color = c.label)
-                        Text(tr("Off: the mix only downloads on Wi-Fi.", "Kapalı: miks yalnızca Wi-Fi'da indirilir."), style = AppTheme.type.footnote, color = c.secondaryLabel)
-                    }
-                    GlassSwitch(
-                        checked = cellular,
-                        onCheckedChange = { connection.settings.setSmartOnCellular(it); if (it) connection.smart.refresh() },
-                        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
-                    )
-                }
-            }
-        }
-
         if (show("play")) SettingsGroup(tr("LISTENING CACHE", "DİNLEME ÖNBELLEĞİ")) {
             val cacheMb by connection.settings.cacheSizeMb.collectAsStateWithLifecycle()
             val used by connection.playCache.bytesUsed.collectAsStateWithLifecycle()

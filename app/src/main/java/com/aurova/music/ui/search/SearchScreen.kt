@@ -248,7 +248,7 @@ fun SearchScreen(viewModel: SearchViewModel = hiltViewModel()) {
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         pair.forEach { cat ->
-                            CategoryTile(cat, Modifier.weight(1f)) {
+                            CategoryTile(cat, Modifier.weight(1f), loadCover = viewModel::categoryCover) {
                                 keyboard?.hide()
                                 viewModel.searchNow(cat.query)
                             }
@@ -422,7 +422,16 @@ private fun SearchFilter.localizedLabel(): String = when (this) {
 }
 
 @Composable
-private fun CategoryTile(category: Category, modifier: Modifier, onClick: () -> Unit) {
+private fun CategoryTile(
+    category: Category,
+    modifier: Modifier,
+    loadCover: suspend (String) -> String?,
+    onClick: () -> Unit,
+) {
+    // The gradient shows until the cover arrives, and stays behind it if there's none.
+    val cover by androidx.compose.runtime.produceState<String?>(null, category.query) {
+        value = runCatching { loadCover(category.query) }.getOrNull()
+    }
     Box(
         modifier
             .aspectRatio(1.6f)
@@ -430,6 +439,20 @@ private fun CategoryTile(category: Category, modifier: Modifier, onClick: () -> 
             .clip(RoundedCornerShape(10.dp))
             .background(Brush.linearGradient(category.colors)),
     ) {
+        cover?.let { url ->
+            coil3.compose.AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            // Dark at the bottom so the name stays readable on any cover.
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))),
+                ),
+            )
+        }
         Text(
             category.name,
             style = AppTheme.type.headline,
