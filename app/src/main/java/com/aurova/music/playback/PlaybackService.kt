@@ -1,657 +1,238 @@
-package com.aurova.music.playback
+package com.aurova.music.ui.account
 
-import android.app.PendingIntent
-import android.content.Intent
-import android.util.Log
-import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaLibraryService.LibraryParams
-import androidx.media3.session.MediaLibraryService.MediaLibrarySession
-import com.aurova.music.MainActivity
-import com.aurova.music.download.DownloadUtil
-import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import com.aurova.music.ui.components.GlassSwitch
 
-/**
- * Media3 playback service. Background play, notification, lockscreen and
- * Bluetooth controls come from MediaSessionService.
- *
- * Data path: CacheDataSource (downloaded songs, keyed by videoId) → on a miss,
- * StreamResolver turns the placeholder URI into a fresh googlevideo URL.
- */
-@OptIn(UnstableApi::class)
-@AndroidEntryPoint
-class PlaybackService : androidx.media3.session.MediaLibraryService() {
+import androidx.compose.foundation.layout.Arrangement
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.aurova.music.data.ExtraPrefs
+import com.aurova.music.ui.theme.AppTheme
+import com.aurova.music.ui.theme.tr
+import com.aurova.music.ui.theme.trd
 
-    @Inject lateinit var resolver: StreamResolver
-    @Inject lateinit var downloads: DownloadUtil
-    @Inject lateinit var settings: com.aurova.music.data.SettingsStore
-    @Inject lateinit var connection: PlayerConnection
-    @Inject lateinit var playCache: com.aurova.music.download.PlaybackCache
-    @Inject lateinit var quality: com.aurova.music.premium.QualityStore
+/** Settings › Lainnya: extra playback comforts and a cache cleaner. */
+@Composable
+fun ExtraSettings() {
+    val c = AppTheme.colors
+    val ctx = LocalContext.current
 
-    private val fx = AudioFx()
-    private val serviceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main + kotlinx.coroutines.SupervisorJob())
-
-    /** EQ preset + Sound Check gain for whatever is playing now. */
-    private fun applyFx(player: Player) {
-        val id = player.currentMediaItem?.mediaId
-        val gain = if (settings.soundCheck.value && id != null) AudioFx.soundCheckGain(quality.loudness(id)) else 0f
-        fx.set(settings.eqPreset.value, gain)
-    }
-
-    private var mediaSession: MediaLibrarySession? = null
-    @Inject lateinit var repository: com.aurova.music.data.MusicRepository
-    @Inject lateinit var libraryStore: com.aurova.music.data.LibraryStore
-    private val car by lazy { CarLibrary(repository, libraryStore, downloads, playCache, serviceScope) }
-    private lateinit var sourceFactory: DefaultMediaSourceFactory
-    private var retryId: String? = null
-    private var retries = 0
-
-    override fun onCreate() {
-        super.onCreate()
-
-        val keyFactory = androidx.media3.datasource.cache.CacheKeyFactory { spec ->
-            spec.uri.getQueryParameter("v") ?: spec.key ?: spec.uri.toString()
-        }
-        // Listening cache: everything you stream is saved as it plays (LRU, size in Settings).
-        val listeningFactory = CacheDataSource.Factory()
-            .setCache(playCache.cache)
-            .setUpstreamDataSourceFactory(resolver.dataSourceFactory)
-            .setCacheKeyFactory(keyFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-        // Downloads first (read-only), then the listening cache, then the network.
-        val dataSourceFactory = CacheDataSource.Factory()
-            .setCache(downloads.cache)
-            .setUpstreamDataSourceFactory(listeningFactory)
-            .setCacheWriteDataSinkFactory(null) // read-only: only downloads write
-            .setCacheKeyFactory(keyFactory)
-            .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
-
-        sourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
-        val player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(sourceFactory)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .setUsage(C.USAGE_MEDIA)
-                    .build(),
-                /* handleAudioFocus = */ true,
-            )
-            // We handle "becoming noisy" ourselves (see noisyReceiver) so a flaky USB/AUX
-            // adapter that blips the audio output for a moment doesn't bounce playback.
-            .setHandleAudioBecomingNoisy(false)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .build()
-
-        player.skipSilenceEnabled = com.aurova.music.data.ExtraPrefs.skipSilence(this)
-        extraListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
-            if (k == com.aurova.music.data.ExtraPrefs.SKIP_SILENCE) player.skipSilenceEnabled = com.aurova.music.data.ExtraPrefs.skipSilence(this)
-        }
-        com.aurova.music.data.ExtraPrefs.prefs(this).registerOnSharedPreferenceChangeListener(extraListener!!)
-        player.addListener(RecoveryListener(player))
-        player.addListener(object : Player.Listener {
-            private val h = android.os.Handler(android.os.Looper.getMainLooper())
-            private val count = Runnable { if (player.isPlaying) com.aurova.music.data.Streak.mark(applicationContext) }
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                h.removeCallbacks(count)
-                if (isPlaying && !com.aurova.music.data.Streak.listenedToday(applicationContext)) h.postDelayed(count, 20_000)
+    @Composable fun Toggle(key: String, title: String, sub: String, initial: Boolean) {
+        var on by remember { mutableStateOf(initial) }
+        Row(
+            Modifier.fillMaxWidth().clickable { on = !on; ExtraPrefs.set(ctx, key, on) }.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = AppTheme.type.body, color = c.label)
+                Text(sub, style = AppTheme.type.footnote, color = c.secondaryLabel)
             }
-        })
-        registerNoisyHandling(player)
-        fx.attach(player.audioSessionId)
-        player.addListener(object : Player.Listener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) { fx.attach(audioSessionId); applyFx(player) }
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = applyFx(player)
-        })
-        serviceScope.launch {
-            kotlinx.coroutines.flow.combine(settings.eqPreset, settings.soundCheck) { _, _ -> }.collect { applyFx(player) }
-        }
-        startCrossfade(player)
-        // Settings › Pemutaran: volume cap, start speed, and what happens when a song ends.
-        player.addListener(object : Player.Listener {
-            override fun onVolumeChanged(volume: Float) {
-                if (volume > capVolume() + 0.001f) player.volume = capVolume()
-            }
-
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                val idx = settings.startSpeedIndex.value
-                if (idx >= 0) player.setPlaybackSpeed(com.aurova.music.data.SettingsStore.START_SPEEDS[idx])
-                applyPauseAtEnd(player)
-            }
-
-            override fun onRepeatModeChanged(repeatMode: Int) = applyPauseAtEnd(player)
-
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && settings.nextDelay.value == 1) {
-                    handler.removeCallbacks(nextSongLater)
-                    handler.postDelayed(nextSongLater, 3_000L)
-                }
-            }
-        })
-        serviceScope.launch { settings.nextDelay.collect { applyPauseAtEnd(player) } }
-        serviceScope.launch { settings.volumeCap.collect { player.volume = capVolume() } }
-        serviceScope.launch { settings.notifDetail.collect { refreshFavoriteButton() } }
-        runCatching {
-            val e = com.aurova.music.data.ExtraPrefs.prefs(this)
-            AudioFx.custom.gains.indices.forEach { i -> AudioFx.custom.gains[i] = e.getFloat("eq$i", 0f) }
-        }
-        AudioFx.onChanged = { applyFx(player) }
-
-        val openApp = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        // The session sees the player through the lock-screen lyrics layer.
-        val sessionPlayer = LyricsMetadataPlayer(player)
-        localPlayer = player
-        localSessionPlayer = sessionPlayer
-        island = com.aurova.music.island.IslandOverlay(application, player).also { it.start() }
-        LockScreenLyrics.player = sessionPlayer
-        mediaSession = MediaLibrarySession.Builder(this, sessionPlayer, SessionCallback())
-            .setSessionActivity(openApp)
-            .build()
-        // Lock screen / notification: a ★ button next to the transport controls.
-        player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                refreshFavoriteButton()
-                playCache.refresh() // the song that just finished is now complete in the cache
-            }
-
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED || state == Player.STATE_READY) playCache.refresh()
-            }
-        })
-        connection.favoriteChanged = { handler.post { refreshFavoriteButton() } }
-        refreshFavoriteButton()
-        runCatching { setUpCast(player, dataSourceFactory) }.onFailure { Log.w(TAG, "Cast setup failed", it) }
-    }
-
-    // ------------------------------------------------------------- cast (beta)
-
-    private var island: com.aurova.music.island.IslandOverlay? = null
-    private lateinit var localPlayer: ExoPlayer
-    private lateinit var localSessionPlayer: LyricsMetadataPlayer
-    private var castPlayer: androidx.media3.cast.CastPlayer? = null
-    private var castSessionPlayer: LyricsMetadataPlayer? = null
-    private var castServer: com.aurova.music.playback.cast.CastServer? = null
-
-    /** What the speaker was playing, kept up to date: the queue comes back to the phone from it. */
-    private var castQueue: List<MediaItem> = emptyList()
-    private var castIndex = 0
-    private var castPosition = 0L
-    private var castPlaying = false
-
-    private fun setUpCast(local: ExoPlayer, dataSources: androidx.media3.datasource.DataSource.Factory) {
-        val castContext = com.aurova.music.playback.cast.Cast.castContext(this) ?: return
-        val server = com.aurova.music.playback.cast.CastServer(dataSources)
-        castServer = server
-        val cp = androidx.media3.cast.CastPlayer(castContext, com.aurova.music.playback.cast.CastItemConverter(server))
-        castPlayer = cp
-        cp.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = refreshFavoriteButton()
-        })
-        cp.setSessionAvailabilityListener(object : androidx.media3.cast.SessionAvailabilityListener {
-            override fun onCastSessionAvailable() = toCast(local, cp, server)
-            override fun onCastSessionUnavailable() = toPhone(local, cp, server)
-        })
-        com.aurova.music.playback.cast.Cast.startDiscovery(this)
-        if (cp.isCastSessionAvailable) toCast(local, cp, server)
-    }
-
-    private fun castDeviceName(): String? =
-        com.aurova.music.playback.cast.Cast.castContext(this)?.sessionManager?.currentCastSession?.castDevice?.friendlyName
-
-    private fun toCast(local: ExoPlayer, cp: androidx.media3.cast.CastPlayer, server: com.aurova.music.playback.cast.CastServer) {
-        server.start()
-        if (com.aurova.music.playback.cast.CastServer.lanAddress() == null) {
-            android.widget.Toast.makeText(this, com.aurova.music.ui.theme.tr("Connect to Wi-Fi to cast", "Yayınlamak için Wi-Fi'a bağlanın"), android.widget.Toast.LENGTH_LONG).show()
-        }
-        releaseTail()
-        val count = local.mediaItemCount
-        if (count > 0) {
-            // A window around the current song: a speaker takes a limited queue in one go.
-            val index = local.currentMediaItemIndex.coerceIn(0, count - 1)
-            val from = (index - 5).coerceAtLeast(0)
-            val to = (index + 80).coerceAtMost(count)
-            val items = (from until to).map { local.getMediaItemAt(it) }
-            cp.repeatMode = local.repeatMode
-            cp.setMediaItems(items, index - from, local.currentPosition.coerceAtLeast(0))
-            cp.playWhenReady = local.playWhenReady
-            cp.prepare()
-        }
-        local.pause()
-        val wrapper = castSessionPlayer ?: LyricsMetadataPlayer(cp).also { castSessionPlayer = it }
-        LockScreenLyrics.player = wrapper
-        mediaSession?.player = wrapper
-        com.aurova.music.playback.cast.Cast.sessionStarted(castDeviceName())
-        Log.i(TAG, "Cast: playing on ${castDeviceName()}")
-        handler.removeCallbacks(castTick)
-        handler.post(castTick)
-    }
-
-    private val castTick = object : Runnable {
-        override fun run() {
-            val cp = castPlayer ?: return
-            if (!cp.isCastSessionAvailable) return
-            if (cp.mediaItemCount > 0) {
-                castQueue = (0 until cp.mediaItemCount).map { cp.getMediaItemAt(it) }
-                castIndex = cp.currentMediaItemIndex
-                castPosition = cp.currentPosition
-                castPlaying = cp.playWhenReady
-            }
-            handler.postDelayed(this, 1000)
-        }
-    }
-
-    private fun toPhone(local: ExoPlayer, cp: androidx.media3.cast.CastPlayer, server: com.aurova.music.playback.cast.CastServer) {
-        handler.removeCallbacks(castTick)
-        val items = if (cp.mediaItemCount > 0) (0 until cp.mediaItemCount).map { cp.getMediaItemAt(it) } else castQueue
-        val index = if (cp.mediaItemCount > 0) cp.currentMediaItemIndex else castIndex
-        val position = if (cp.mediaItemCount > 0) cp.currentPosition else castPosition
-        if (items.isNotEmpty()) {
-            local.setMediaItems(items, index.coerceIn(0, items.size - 1), position.coerceAtLeast(0))
-            local.repeatMode = cp.repeatMode
-            local.prepare()
-        }
-        // Like other music apps: when the speaker goes away, the phone waits paused.
-        local.playWhenReady = false
-        LockScreenLyrics.player = localSessionPlayer
-        mediaSession?.player = localSessionPlayer
-        server.stop()
-        castQueue = emptyList()
-        com.aurova.music.playback.cast.Cast.sessionEnded()
-        Log.i(TAG, "Cast: back on the phone (${items.size} songs)")
-    }
-
-    /** Re-resolves once on failure (e.g. expired URL → 403), then skips the track. */
-    private inner class RecoveryListener(private val player: ExoPlayer) : Player.Listener {
-        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-            retryId = null
-            retries = 0
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-            val id = player.currentMediaItem?.mediaId
-            val http = generateSequence<Throwable>(error) { it.cause }
-                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
-                .firstOrNull()
-            Log.e(TAG, "Playback error on $id: ${error.errorCodeName} http=${http?.responseCode}", error)
-            if (id != null) {
-                resolver.invalidate(id)
-                // A song that only half-streamed (e.g. a connection blip during a Premium
-                // stream) leaves a partial in the listening cache. On the next attempt the
-                // Premium URL may be dead and it falls back to a different format, so the
-                // cached seconds play and then the rest won't decode — it skips every time.
-                // Drop the partial (a finished download or fully-cached song is untouched)
-                // so the retry re-streams it in one consistent format.
-                if (!playCache.isCached(id)) playCache.evict(id)
-
-                // Premium stream died mid-song: don't skip. Fall back to the regular stream
-                // and carry on from the same spot. prepare() keeps the current position, and
-                // demoting Premium for this song makes the re-resolve pick the stable stream.
-                if (quality.isPremium(id)) {
-                    resolver.demotePremium(id)
-                    Log.i(TAG, "Premium failed on $id — continuing on the regular stream")
-                    retryId = id
-                    retries = 0
-                    player.prepare()
-                    player.play()
-                    return
-                }
-            }
-
-            if (retryId != id) {
-                retryId = id
-                retries = 0
-            }
-            if (retries < 1) {
-                retries++
-                player.prepare()
-                player.play()
-            } else if (player.hasNextMediaItem()) {
-                player.seekToNextMediaItem()
-                player.prepare()
-                player.play()
-            }
-        }
-    }
-
-    // ------------------------------------------------------- lock-screen favorite
-
-    private val favoriteCommand = androidx.media3.session.SessionCommand(ACTION_FAVORITE, android.os.Bundle.EMPTY)
-
-    private fun refreshFavoriteButton() {
-        val session = mediaSession ?: return
-        // Settings › Pemutaran › Notifikasi lagu: "Sederhana" leaves the favorite star out.
-        if (settings.notifDetail.value == 1) {
-            session.setCustomLayout(com.google.common.collect.ImmutableList.of<androidx.media3.session.CommandButton>())
-            return
-        }
-        val id = session.player.currentMediaItem?.mediaId
-        val fav = id != null && connection.isFavorite(id)
-        val button = androidx.media3.session.CommandButton.Builder()
-            .setDisplayName(if (fav) "Unfavorite" else "Favorite")
-            .setIconResId(if (fav) com.aurova.music.R.drawable.ic_w_star else com.aurova.music.R.drawable.ic_w_star_outline)
-            .setSessionCommand(favoriteCommand)
-            .build()
-        session.setCustomLayout(com.google.common.collect.ImmutableList.of(button))
-    }
-
-    /** Session callbacks: the lock-screen ★, plus the browsable library for Android Auto. */
-    private inner class SessionCallback : MediaLibrarySession.Callback {
-        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?) =
-            car.root(params)
-
-        override fun onGetChildren(
-            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?,
-        ) = car.children(parentId, params)
-
-        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String) = car.item(mediaId)
-
-        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?) =
-            car.search(session, browser, query, params)
-
-        override fun onGetSearchResult(
-            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?,
-        ) = car.searchResult(query, page, pageSize, params)
-
-        override fun onAddMediaItems(
-            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
-        ): com.google.common.util.concurrent.ListenableFuture<MutableList<MediaItem>> =
-            com.google.common.util.concurrent.Futures.immediateFuture(mediaItems.map(car::complete).toMutableList())
-
-        override fun onSetMediaItems(
-            mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long,
-        ) = car.resolve(mediaItems, startIndex, startPositionMs)
-
-        override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(favoriteCommand).build()
-            return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
-                .setAvailableSessionCommands(commands)
-                .build()
-        }
-
-        override fun onCustomCommand(
-            session: MediaSession,
-            controller: MediaSession.ControllerInfo,
-            customCommand: androidx.media3.session.SessionCommand,
-            args: android.os.Bundle,
-        ): com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.SessionResult> {
-            if (customCommand.customAction == ACTION_FAVORITE) {
-                session.player.currentMediaItem?.let { item ->
-                    with(PlayerConnection) { connection.toggleFavorite(item.toSong()) }
-                }
-                refreshFavoriteButton()
-            }
-            return com.google.common.util.concurrent.Futures.immediateFuture(
-                androidx.media3.session.SessionResult(androidx.media3.session.SessionResult.RESULT_SUCCESS),
+            GlassSwitch(
+                checked = on, onCheckedChange = { on = it; ExtraPrefs.set(ctx, key, it) },
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
             )
         }
     }
 
-    // -------------------------------------------- output changes (becoming noisy)
-
-    private var noisyPlayer: ExoPlayer? = null
-
-    /** Runs a beat after the output blipped: pause only if it's really gone. */
-    private val noisyPauseCheck = Runnable {
-        val p = noisyPlayer ?: return@Runnable
-        if (hasListeningOutput()) return@Runnable      // came right back — a blip, keep playing
-        if (p.playWhenReady) {
-            Log.i(TAG, "Audio output gone — pausing")
-            p.pause()
-        }
-    }
-
-    private val noisyReceiver = object : android.content.BroadcastReceiver() {
-        override fun onReceive(context: android.content.Context?, intent: Intent?) {
-            if (intent?.action != android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
-            // A cheap USB-C/AUX adapter re-announces its output every so often. Pausing on
-            // each blip fought ExoPlayer's resume into a play/pause loop. So don't pause
-            // instantly: wait briefly and pause only if the output is still gone (a real
-            // unplug), not if the adapter reconnects a moment later.
-            handler.removeCallbacks(noisyPauseCheck)
-            // Settings › Pemutaran › Jeda saat lepas headphone: 0 = quick (grace above), 1 = after 5 s, 2 = never.
-            when (settings.noisyPause.value) {
-                2 -> Unit
-                1 -> handler.postDelayed(noisyPauseCheck, 5_000L)
-                else -> handler.postDelayed(noisyPauseCheck, NOISY_GRACE_MS)
-            }
-        }
-    }
-
-    private var extraListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
-
-    private fun registerNoisyHandling(player: ExoPlayer) {
-        noisyPlayer = player
-        androidx.core.content.ContextCompat.registerReceiver(
-            this, noisyReceiver,
-            android.content.IntentFilter(android.media.AudioManager.ACTION_AUDIO_BECOMING_NOISY),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Toggle(
+            ExtraPrefs.SKIP_SILENCE, tr("Skip silence", "Lewati bagian hening"),
+            tr("Cuts quiet gaps inside songs and podcasts.", "Memotong jeda sunyi di dalam lagu dan podcast."),
+            ExtraPrefs.skipSilence(ctx),
         )
-        // One line per automatic play/pause with the cause — a flaky-adapter loop stands out.
-        player.addListener(object : Player.Listener {
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                Log.i(TAG, "playWhenReady=$playWhenReady (${reasonName(reason)}) output=${if (hasListeningOutput()) "device" else "speaker"}")
-            }
-        })
-    }
-
-    /** A real listening output — wired, USB/AUX, Bluetooth or a dock — is connected right now. */
-    private fun hasListeningOutput(): Boolean {
-        val audio = getSystemService(android.media.AudioManager::class.java) ?: return false
-        return runCatching {
-            audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any { it.type in LISTENING_OUTPUTS }
-        }.getOrDefault(false)
-    }
-
-    private fun reasonName(reason: Int): String = when (reason) {
-        Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "USER"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "FOCUS_LOSS"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "BECOMING_NOISY"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "REMOTE"
-        Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "END_OF_ITEM"
-        else -> "reason$reason"
-    }
-
-    // ------------------------------------------------------------- crossfade
-
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
-
-    /** Settings › Lanjut otomatis 3 detik: a song ended and waits; start the next one now. */
-    private val nextSongLater = Runnable {
-        val p = localPlayer
-        if (!p.playWhenReady && p.hasNextMediaItem()) {
-            p.seekToNextMediaItem()
-            p.play()
-        }
-    }
-
-    /**
-     * Settings › Lanjut otomatis: pause at the end of a song only when a next one exists and
-     * repeat-one is off, so the queue end still hands over to autoplay.
-     */
-    private fun applyPauseAtEnd(p: ExoPlayer) {
-        p.setPauseAtEndOfMediaItems(settings.nextDelay.value != 0 && p.repeatMode != Player.REPEAT_MODE_ONE && p.hasNextMediaItem())
-    }
-
-    /** Settings › Pemutaran › Volume maksimal, as a 0..1 player volume. */
-    private fun capVolume(): Float = settings.volumeCap.value / 100f
-
-    /**
-     * Real crossfade (AutoMix-style): near the end of a song a second "tail" player picks
-     * up its last seconds and fades them out, while the session's player has already
-     * moved on to the next song and fades it in, so the two overlap. Off (0) leaves
-     * ExoPlayer's gapless playback untouched.
-     */
-    private var tail: ExoPlayer? = null
-    private var tailStartMs = -1L          // position in the ending song where the overlap starts
-    private var handoffAt = 0L             // uptime when the overlap began; 0 = none
-    private var ourTransition = false
-    private var softStartAt = 0L           // manual skips fade in briefly
-
-    private fun startCrossfade(player: ExoPlayer) {
-        player.addListener(object : Player.Listener {
-            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (ourTransition) { ourTransition = false; return }
-                // Any other change (skip, new queue) cancels an overlap in progress.
-                releaseTail()
-                if (settings.crossfadeSeconds.value > 0 && reason != Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
-                    softStartAt = android.os.SystemClock.uptimeMillis()
-                    player.volume = 0f
-                } else {
-                    player.volume = 1f
+        Toggle(
+            ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"),
+            tr("Screen stays on in the player.", "Layar tetap nyala di pemutar."),
+            ExtraPrefs.keepScreenOn(ctx),
+        )
+        Toggle(
+            ExtraPrefs.SHOW_TOTAL, tr("Show total time", "Tampilkan total durasi"),
+            tr("Shows song length, not time left.", "Panjang lagu, bukan sisa waktu."),
+            ExtraPrefs.bool(ctx, ExtraPrefs.SHOW_TOTAL, false),
+        )
+        // Image cache cleaner
+        var size by remember { mutableStateOf(runCatching { coil3.SingletonImageLoader.get(ctx).diskCache?.size ?: 0L }.getOrDefault(0L)) }
+        Row(
+            Modifier.fillMaxWidth().clickable {
+                runCatching {
+                    val l = coil3.SingletonImageLoader.get(ctx)
+                    l.memoryCache?.clear(); l.diskCache?.clear()
                 }
-            }
-
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                val t = tail ?: return
-                if (handoffAt > 0) { if (isPlaying) t.play() else t.pause() }
-            }
-        })
-
-        val tick = object : Runnable {
-            override fun run() {
-                runCatching { crossfadeTick(player) }.onFailure { Log.w(TAG, "crossfade", it); releaseTail() }
-                handler.postDelayed(this, 40)
-            }
-        }
-        handler.post(tick)
-    }
-
-    private fun crossfadeTick(player: ExoPlayer) {
-        val fade = settings.crossfadeSeconds.value * 1000L
-        val now = android.os.SystemClock.uptimeMillis()
-        val curve = { x: Float -> kotlin.math.sin(x.coerceIn(0f, 1f) * (Math.PI / 2)).toFloat() }
-
-        // 1. An overlap in progress: tail fades out, the new song fades in.
-        if (handoffAt > 0) {
-            val t = (now - handoffAt).toFloat() / fade.coerceAtLeast(1)
-            tail?.volume = curve(1f - t) * capVolume()
-            player.volume = curve(t)
-            if (t >= 1f) { releaseTail(); player.volume = 1f }
-            return
-        }
-        // 2. Soft start after a manual skip.
-        if (softStartAt > 0) {
-            val t = (now - softStartAt) / 450f
-            player.volume = curve(t)
-            if (t >= 1f) softStartAt = 0
-        }
-        if (fade <= 0 || !player.isPlaying) return
-
-        val duration = player.duration
-        if (duration == C.TIME_UNSET || duration < fade * 3) return
-        if (!player.hasNextMediaItem() || player.repeatMode == Player.REPEAT_MODE_ONE) return
-        val pos = player.currentPosition
-        val start = duration - fade
-
-        // 3. Shortly before the overlap, get the tail ready at the overlap point.
-        if (tail == null && pos >= start - 2500 && pos < start) {
-            val item = player.currentMediaItem ?: return
-            tailStartMs = start
-            tail = ExoPlayer.Builder(this)
-                .setMediaSourceFactory(sourceFactory)
-                .setAudioAttributes(
-                    AudioAttributes.Builder().setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).setUsage(C.USAGE_MEDIA).build(),
-                    false,
+                size = 0L
+                android.widget.Toast.makeText(ctx, tr("Image cache cleared", "Cache gambar dibersihkan"), android.widget.Toast.LENGTH_SHORT).show()
+            }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Clear image cache", "Bersihkan cache gambar"), style = AppTheme.type.body, color = c.label)
+                Text(
+                    trd("Covers and photos · ${"%.1f".format(size / 1048576f)} MB", "Cover dan foto · ${"%.1f".format(size / 1048576f)} MB"),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
                 )
-                .build().apply {
-                    setMediaItem(item, start)
-                    volume = capVolume()
-                    playWhenReady = false
-                    prepare()
-                }
-            Log.i(TAG, "Crossfade: preparing tail at ${start}ms of ${item.mediaId}")
-        }
-
-        // 4. Overlap point reached: tail takes over the ending, player moves on.
-        val t = tail
-        if (t != null && pos >= tailStartMs) {
-            if (t.playbackState == Player.STATE_READY) {
-                t.seekTo(pos)
-                t.play()
-                ourTransition = true
-                player.volume = 0f
-                player.seekToNextMediaItem()
-                handoffAt = now
-                Log.i(TAG, "Crossfade: overlap started (${fade}ms)")
-            } else if (pos > tailStartMs + 1500) {
-                // Tail couldn't load in time: fall back to plain fade-out of this song.
-                releaseTail()
             }
-        } else if (t == null && pos >= start) {
-            player.volume = curve((duration - pos).toFloat() / fade)
         }
     }
+}
 
-    private fun releaseTail() {
-        tail?.release()
-        tail = null
-        tailStartMs = -1L
-        handoffAt = 0L
-    }
+/** Settings › Pemutaran: what happens when the app opens and when the queue runs out. */
+@Composable
+fun StartStopSettings(connection: com.aurova.music.playback.PlayerConnection) {
+    val ctx = LocalContext.current
+    val autoplay by connection.settings.autoplay.collectAsStateWithLifecycle()
+    var startEmpty by remember { mutableStateOf(ExtraPrefs.bool(ctx, ExtraPrefs.START_EMPTY, false)) }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
-        mediaSession
-
-    /** Swiping the app away from recents stops the music, hides the island and removes the notification. */
-    override fun onTaskRemoved(rootIntent: Intent?) {
-        mediaSession?.player?.let { p -> p.pause(); p.stop() }
-        island?.stop(); island = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        runCatching { unregisterReceiver(noisyReceiver) }
-        noisyPlayer = null
-        releaseTail()
-        fx.release()
-        LockScreenLyrics.player = null
-        island?.stop(); island = null
-        serviceScope.cancel()
-        castPlayer?.setSessionAvailabilityListener(null)
-        castPlayer?.release()
-        castServer?.stop()
-        if (::localPlayer.isInitialized) localPlayer.release()
-        mediaSession?.release()
-        mediaSession = null
-        super.onDestroy()
-    }
-
-    companion object {
-        const val TAG = "Aurova"
-        const val ACTION_FAVORITE = "com.aurova.music.FAVORITE"
-        private const val NOISY_GRACE_MS = 1200L
-        private val LISTENING_OUTPUTS = intArrayOf(
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            android.media.AudioDeviceInfo.TYPE_AUX_LINE,
-            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
-            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL,
-            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
-            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
-            android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY,
-            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
-            android.media.AudioDeviceInfo.TYPE_DOCK,
+    Column {
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("When app opens", "Saat aplikasi dibuka"),
+            options = listOf(true, false),
+            selected = !startEmpty,
+            label = { keep -> if (keep) tr("Continue queue", "Lanjutkan antrean") else tr("Start empty", "Mulai kosong") },
+            onSelect = { keep -> startEmpty = !keep; ExtraPrefs.set(ctx, ExtraPrefs.START_EMPTY, !keep) },
         )
-        fun placeholderUri(videoId: String) = StreamResolver.placeholderUri(videoId)
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("When queue ends", "Saat antrean habis"),
+            options = listOf(true, false),
+            selected = autoplay,
+            label = { on -> if (on) tr("Similar songs", "Lagu sejenis") else tr("Stop", "Berhenti") },
+            onSelect = { connection.settings.setAutoplay(it) },
+        )
+    }
+}
+
+/** Settings › Pemutaran: how songs end, start and play. Every row changes the player straight away. */
+@Composable
+fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
+    val c = AppTheme.colors
+    val settings = connection.settings
+    val nextDelay by settings.nextDelay.collectAsStateWithLifecycle()
+    val smartOn by settings.smartShuffleOn.collectAsStateWithLifecycle()
+    val startSpeed by settings.startSpeedIndex.collectAsStateWithLifecycle()
+    val volumeCap by settings.volumeCap.collectAsStateWithLifecycle()
+    val noisy by settings.noisyPause.collectAsStateWithLifecycle()
+    val ignoreFocus by settings.ignoreAudioFocus.collectAsStateWithLifecycle()
+    val screenOff by settings.screenOffSaving.collectAsStateWithLifecycle()
+    val notif by settings.notifDetail.collectAsStateWithLifecycle()
+    val repeatNow by connection.repeatMode.collectAsStateWithLifecycle()
+
+    GlassGroup(tr("Playing", "Memutar")) {
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Next song", "Lanjut otomatis"),
+            options = listOf(0, 1, 2),
+            selected = nextDelay,
+            label = { v -> when (v) { 1 -> tr("After 3 s", "Tunggu 3 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
+            onSelect = { settings.setNextDelay(it) },
+            modifier = Modifier.fillMaxWidth(),
+            hint = tr("Pause before the next song starts.", "Lanjut lagu berikutnya setelah jeda."),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Repeat", "Ulangi"),
+            options = listOf(
+                androidx.media3.common.Player.REPEAT_MODE_OFF,
+                androidx.media3.common.Player.REPEAT_MODE_ONE,
+                androidx.media3.common.Player.REPEAT_MODE_ALL,
+            ),
+            selected = repeatNow,
+            label = { v ->
+                when (v) {
+                    androidx.media3.common.Player.REPEAT_MODE_ONE -> tr("One song", "Satu lagu")
+                    androidx.media3.common.Player.REPEAT_MODE_ALL -> tr("All", "Semua")
+                    else -> tr("Off", "Mati")
+                }
+            },
+            onSelect = { connection.setRepeatMode(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Smart shuffle", "Acak pintar"), style = AppTheme.type.body, color = c.label)
+                Text(
+                    tr("No same artist twice in a row.", "Artis yang sama tidak diputar berurutan."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+            }
+            GlassSwitch(
+                checked = smartOn,
+                onCheckedChange = settings::setSmartShuffleOn,
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+            )
+        }
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Start speed", "Kecepatan awal"),
+            options = listOf(0, 1, 2),
+            selected = if (startSpeed < 0) 1 else startSpeed,
+            label = { i -> listOf("0.75×", "1×", "1.25×")[i] },
+            onSelect = { settings.setStartSpeedIndex(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Max volume", "Volume maksimal"),
+            options = listOf(50, 75, 100),
+            selected = volumeCap,
+            label = { "$it%" },
+            onSelect = { settings.setVolumeCap(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Pause when unplugged", "Jeda saat lepas headphone"),
+            options = listOf(0, 1, 2),
+            selected = noisy,
+            label = { v -> when (v) { 1 -> tr("After 5 s", "5 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
+            onSelect = { settings.setNoisyPause(it) },
+            modifier = Modifier.fillMaxWidth(),
+            hint = tr("Pauses music when headphones come off.", "Musik jeda saat headphone dicabut."),
+        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Play while gaming", "Putar sambil main game"), style = AppTheme.type.body, color = c.label)
+                Text(
+                    tr("Keep music on when ML or other apps take audio focus.", "Musik tetap jalan saat main ML / app lain ambil audio."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+            }
+            GlassSwitch(
+                checked = ignoreFocus,
+                onCheckedChange = settings::setIgnoreAudioFocus,
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+            )
+        }
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Battery saver, screen off", "Hemat baterai layar mati"),
+            options = listOf(0, 1, 2),
+            selected = screenOff,
+            label = { v -> when (v) { 1 -> tr("Light", "Ringan"); 2 -> tr("Strong", "Kuat"); else -> tr("Off", "Mati") } },
+            onSelect = { settings.setScreenOffSaving(it) },
+            modifier = Modifier.fillMaxWidth(),
+            hint = tr("Saves battery while the screen is off.", "Hemat baterai saat layar mati."),
+        )
+        com.aurova.music.ui.components.ChoiceRow(
+            title = tr("Song notification", "Notifikasi lagu"),
+            options = listOf(0, 1),
+            selected = notif,
+            label = { v -> if (v == 1) tr("Simple", "Sederhana") else tr("Full", "Lengkap") },
+            onSelect = { settings.setNotifDetail(it) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
