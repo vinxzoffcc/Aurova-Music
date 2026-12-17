@@ -344,11 +344,18 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     val titlePosOpts = listOf("atas" to tr("Top", "Atas"), "tengah" to tr("Middle", "Tengah"), "bawah" to tr("Bottom", "Bawah"))
     val fontOpts = listOf("sistem" to tr("System", "Sistem"), "tebal" to tr("Bold", "Tebal"), "tipis" to tr("Thin", "Tipis"), "mono" to tr("Mono", "Mono"))
 
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    var confirmClose by remember { mutableStateOf(false) }
+    val dirty = over.isNotEmpty() || photo != null || lyric.isNotEmpty() || title != song.title ||
+        layoutKey != "lingkar" || count != 5 || ratio != 0 || bg != "sampul" || glass != "kaca" ||
+        blurLevel != 0 || darkLevel != 0f || font != "sistem" || titlePos != "atas" || !showTitle ||
+        !showStreak || cardSize != "sedang" || quality != 1080
+    fun requestClose() { if (dirty) confirmClose = true else onClose() }
+
+    Dialog(onDismissRequest = { requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(c.background).padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = c.label,
-                    modifier = Modifier.size(24.dp).clickable { onClose() })
+                    modifier = Modifier.size(24.dp).clickable { requestClose() })
                 Spacer(Modifier.width(12.dp))
                 Text(tr("Song poster", "Poster lagu"), style = AppTheme.type.title2, color = c.label, modifier = Modifier.weight(1f))
                 Pill(tr("Shuffle", "Acak")) { shuffleAll() }
@@ -479,6 +486,32 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (confirmClose) {
+        val onAccent = if (c.accent.luminance() > 0.5f) Color.Black else Color.White
+        Dialog(onDismissRequest = { confirmClose = false }) {
+            Column(
+                Modifier.clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(tr("Leave poster?", "Keluar dari poster?"), style = AppTheme.type.headline, color = c.label)
+                Spacer(Modifier.height(4.dp))
+                Text(tr("Changes not saved.", "Perubahan belum disimpan."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                Spacer(Modifier.height(16.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.accent)
+                        .clickable { confirmClose = false; onClose() }.padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tr("Leave", "Keluar"), style = AppTheme.type.body, color = onAccent) }
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill)
+                        .clickable { confirmClose = false }.padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(tr("Stay here", "Tetap di sini"), style = AppTheme.type.body, color = c.label) }
             }
         }
     }
