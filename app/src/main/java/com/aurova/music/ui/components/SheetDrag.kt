@@ -50,8 +50,8 @@ fun rememberSheetDrag(onDismiss: () -> Unit): SheetDrag {
     val offset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val threshold = with(LocalDensity.current) { 110.dp.toPx() }
-    val latest by rememberUpdatedState(onDismiss)
-    return remember(offset, scope) { SheetDrag(offset, scope, threshold) { latest() } }
+    val latest = rememberUpdatedState(onDismiss)
+    return remember(offset, scope) { SheetDrag(offset, scope, threshold) { latest.value() } }
 }
 
 /** Moves the sheet with the finger. Put it on the sheet's outer element. */
