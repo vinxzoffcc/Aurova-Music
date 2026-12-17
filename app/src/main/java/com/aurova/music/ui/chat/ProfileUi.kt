@@ -1,5 +1,13 @@
 package com.aurova.music.ui.chat
 
+import kotlin.math.roundToInt
+
+import androidx.compose.ui.graphics.Brush
+
+import androidx.compose.ui.unit.IntOffset
+
+import androidx.compose.foundation.layout.offset
+
 import com.aurova.music.ui.components.glassCard
 
 import com.aurova.music.ui.components.GlassSwitch
@@ -130,8 +138,16 @@ fun ProfileSheet(profile: UserProfile?, fallbackName: String, loading: Boolean, 
             Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = onDismiss),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            val slide = remember { androidx.compose.animation.core.Animatable(1f) }
+            LaunchedEffect(Unit) {
+                slide.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f))
+            }
             Column(
-                Modifier.fillMaxWidth().fillMaxHeight(0.8f).clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)).background(c.elevated)
+                Modifier
+                    .offset { IntOffset(0, (slide.value * 800.dp.toPx()).roundToInt()) }
+                    .fillMaxWidth().fillMaxHeight(0.8f)
+                    .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.isDark) 0.12f else 0.75f), c.elevated.copy(alpha = 0.94f))))
                     .clickable(enabled = false) {}.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

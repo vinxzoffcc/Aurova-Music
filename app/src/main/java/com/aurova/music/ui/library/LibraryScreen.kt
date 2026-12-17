@@ -509,9 +509,7 @@ private fun ImportCard(p: com.aurova.music.playback.PlayerConnection.ImportProgr
             .padding(horizontal = Gutter)
             .padding(bottom = LocalBottomInset.current + 6.dp)
             .fillMaxWidth()
-            .clip(shape)
-            .background(c.elevated)
-            .border(0.6.dp, Color.White.copy(alpha = 0.16f), shape)
+            .glassCard(28.dp)
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
