@@ -1,5 +1,15 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.tapOutside
+
+import com.aurova.music.ui.components.consumeTaps
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -53,15 +63,17 @@ fun QualitySheet(label: String, premium: Boolean, onClose: () -> Unit, onStudio:
     val codec = label.substringBefore(" • ").ifBlank { label }
     val bitrate = if (label.contains(" • ")) label.substringAfter(" • ") else "—"
     val lossy = codec.equals("Opus", true) || codec.equals("AAC", true)
+    val drag = rememberSheetDrag(onClose)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().sheetDragOffset(drag).tapOutside(onClose).padding(horizontal = 16.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.Bottom,
         ) {
-            Text(tr("Quality of this song", "Kualitas lagu ini"), style = AppTheme.type.title2, color = Color.White, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
+            Text(tr("Quality of this song", "Kualitas lagu ini"), style = AppTheme.type.title2, color = Color.White, modifier = Modifier.sheetDragGesture(drag).padding(start = 8.dp, bottom = 12.dp))
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .consumeTaps()
                     .clip(RoundedCornerShape(28.dp))
                     .background(Color(0xFF111113).copy(alpha = 0.97f))
                     .padding(vertical = 6.dp),

@@ -1,5 +1,17 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.SheetGrabber
+
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.tapOutside
+
+import com.aurova.music.ui.components.consumeTaps
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import com.aurova.music.ui.components.GlassSlider
 
 import androidx.compose.foundation.background
@@ -53,6 +65,7 @@ import kotlin.math.roundToInt
 @Composable
 fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -> Unit) {
     val c = AppTheme.colors
+    val drag = rememberSheetDrag(onClose)
     val ctx = LocalContext.current
     val preset by connection.settings.eqPreset.collectAsStateWithLifecycle()
     val speed by connection.speed.collectAsStateWithLifecycle()
@@ -95,15 +108,18 @@ fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -
 
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().tapOutside(onClose), contentAlignment = Alignment.BottomCenter) {
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .sheetDragOffset(drag)
+                    .consumeTaps()
                     .glassChip(tint = glassCardTint(c.isDark), corner = 32.dp, rim = if (c.isDark) 0.3f else 0.8f)
                     .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 26.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SheetGrabber(c.tertiaryLabel)
+                Row(Modifier.fillMaxWidth().sheetDragGesture(drag), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Sound", "Suara"), style = AppTheme.type.title2, color = c.label, modifier = Modifier.weight(1f))
                     Text(
                         tr("Reset", "Atur ulang"), style = AppTheme.type.subhead, color = c.accent,

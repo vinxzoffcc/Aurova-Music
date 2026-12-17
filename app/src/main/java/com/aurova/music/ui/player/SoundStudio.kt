@@ -1,5 +1,13 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.SheetGrabber
+
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import com.aurova.music.ui.components.GlassSlider
 
 import androidx.compose.foundation.background
@@ -72,16 +80,19 @@ fun SoundStudio(connection: PlayerConnection, onClose: () -> Unit) {
         AudioFx.onChanged?.invoke()
     }
 
+    val drag = rememberSheetDrag(onClose)
     Dialog(onDismissRequest = onClose) {
         Column(
             Modifier
+                .sheetDragOffset(drag)
                 .clip(RoundedCornerShape(32.dp))
                 .background(Color(0xFF111113).copy(alpha = 0.97f))
                 .border(0.8.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(32.dp))
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
         ) {
-            Text(tr("Sound studio", "Studio suara"), style = AppTheme.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White)
+            SheetGrabber(Color.White.copy(alpha = 0.3f))
+            Text(tr("Sound studio", "Studio suara"), style = AppTheme.type.title2.copy(fontWeight = FontWeight.Bold), color = Color.White, modifier = Modifier.sheetDragGesture(drag))
             if (!AudioFx.active) {
                 Text(
                     tr("This phone doesn't support sound effects, so the styles won't change the sound.", "HP ini tidak mendukung efek suara, jadi gaya suara tidak akan mengubah bunyi."),

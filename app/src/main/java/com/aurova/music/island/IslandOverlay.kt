@@ -51,6 +51,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     /** True when the card opened by itself (new song). Controls stay hidden until the island is tapped. */
     private var peeking = false
     private var controlsView: View? = null
+    private var timesView: View? = null
+    /** A cover arrived while the card was open: rebuild once it folds back. */
+    private var pendingRebuild = false
     private var startedActivities = 0
     private var cover: Bitmap? = null
     private var coverUrl: String? = null
@@ -296,7 +299,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     /** New song: the island opens for a moment, like the real thing, then folds back. */
     private val peekRun = Runnable {
         if (frame != null && !expanded && player.isPlaying) {
-            peeking = true; controlsView?.visibility = View.GONE
+            peeking = true; hideForPeek()
             setExpanded(true)
             main.removeCallbacks(collapse); main.postDelayed(collapse, 3500)
         }
@@ -574,6 +577,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             addView(atur, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         }
         controlsView = controls
+        timesView = times
         val c = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
@@ -586,6 +590,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         timeNow = tNow; timeLeft = tLeft; cardEq = cEq; card = c
 
         f.layoutParams = FrameLayout.LayoutParams(w, h)
+        if (peeking) hideForPeek()
         val wrap = FrameLayout(app).apply { addView(f) }
         frame = f
         attachTouch(f)
@@ -613,6 +618,26 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     }
 
     // ------------------------------------------------------------ touch
+    /** Peek shows only the cover, title and artist. */
+    private fun hideForPeek() {
+        controlsView?.visibility = View.GONE
+        timesView?.visibility = View.GONE
+        actRow?.visibility = View.GONE
+    }
+    private fun revealCard() {
+        peeking = false
+        controlsView?.visibility = View.VISIBLE
+        timesView?.visibility = View.VISIBLE
+    }
+    private fun openAppFromIsland() {
+        runCatching {
+            app.packageManager.getLaunchIntentForPackage(app.packageName)?.let { i ->
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                app.startActivity(i)
+            }
+        }
+    }
+
     private fun buzz(v: View) { if (IslandPrefs.haptic(app)) v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK) }
 
     private fun attachTouch(f: View) {
@@ -622,12 +647,13 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 buzz(f)
-                if (expanded && peeking) { peeking = false; controlsView?.visibility = View.VISIBLE; resizeCard(); return true }
-                if (expanded) { setExpanded(false); return true }
+                if (expanded && peeking) { revealCard(); resizeCard(); return true }
+                // Open card: a second tap goes to the app, like Auvalys.
+                if (expanded) { openAppFromIsland(); setExpanded(false); return true }
                 when (IslandPrefs.tap(app)) {
                     1 -> if (player.isPlaying) player.pause() else player.play()
                     2 -> player.seekToNextMediaItem()
-                    else -> { peeking = false; controlsView?.visibility = View.VISIBLE; setExpanded(true) }
+                    else -> { revealCard(); setExpanded(true) }
                 }
                 return true
             }
@@ -698,7 +724,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
                         cover = bmp
                         smallArt?.setImageBitmap(bmp); bigArt?.setImageBitmap(bmp)
                         val s = IslandPrefs.style(app)
-                        if (s == IslandPrefs.COVER || s == IslandPrefs.GRADIENT || IslandPrefs.eqColor(app) == 2) refresh(rebuild = true)
+                        if (s == IslandPrefs.COVER || s == IslandPrefs.GRADIENT || IslandPrefs.eqColor(app) == 2) {
+                            if (expanded) pendingRebuild = true else refresh(rebuild = true)
+                        }
                     }
                 }
             }
@@ -733,7 +761,10 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             start()
         }
         main.removeCallbacks(collapse)
-        if (v) armCollapse() else refresh()
+        if (v) armCollapse() else {
+            peeking = false
+            if (pendingRebuild) { pendingRebuild = false; refresh(rebuild = true) } else refresh()
+        }
     }
 }
 
