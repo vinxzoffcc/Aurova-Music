@@ -547,19 +547,6 @@ fun NowPlayingScreen(
             )
             // Swipe the cover left/right to skip to the next/previous song, like Auvalys.
             Box(Modifier.fillMaxSize().swipeToSkip(onNext = connection::skipNext, onPrev = connection::skipPrevious))
-            // Close control within thumb reach: tap it, or drag down from anywhere.
-            Box(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 4.dp)
-                    .size(width = 72.dp, height = 22.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onCollapse() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.width(44.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.55f)))
-            }
             var studioOpen by remember { mutableStateOf(false) }
             if (studioOpen) SoundStudio(connection) { studioOpen = false }
             var suaraOpen by remember { mutableStateOf(false) }
