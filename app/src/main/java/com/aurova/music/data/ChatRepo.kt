@@ -136,7 +136,7 @@ object ChatRepo {
     }
 
     internal fun request(url: String, method: String, body: String?): String {
-        val c = URL(url).openConnection() as HttpURLConnection
+        val c = URL(FirebaseAuth.authUrl(url)).openConnection() as HttpURLConnection
         try {
             c.requestMethod = method
             c.connectTimeout = 8000

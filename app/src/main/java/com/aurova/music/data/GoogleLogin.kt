@@ -9,10 +9,10 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 
 /** Fill WEB_CLIENT_ID (public, not a secret) to turn on the "Pilih akun" Google sheet. Empty = the step is skipped. */
 object GoogleConfig {
-    const val WEB_CLIENT_ID = "395296643480-6in3fhfrd47c7ea2acsa22hdhhp4a24p.apps.googleusercontent.com"
+    const val WEB_CLIENT_ID = "55502035163-ohs1c2j2nfa3lrd87opto86htc96figq.apps.googleusercontent.com"
 }
 
-data class GoogleUser(val email: String, val name: String, val photo: String?)
+data class GoogleUser(val email: String, val name: String, val photo: String?, val idToken: String = "")
 
 object GoogleLogin {
     fun available() = GoogleConfig.WEB_CLIENT_ID.isNotBlank()
@@ -25,7 +25,7 @@ object GoogleLogin {
         val cred = manager.getCredential(activity, request).credential
         if (cred is CustomCredential && cred.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
             val g = GoogleIdTokenCredential.createFrom(cred.data)
-            GoogleUser(g.id, g.displayName ?: g.id.substringBefore('@'), g.profilePictureUri?.toString())
+            GoogleUser(g.id, g.displayName ?: g.id.substringBefore('@'), g.profilePictureUri?.toString(), g.idToken)
         } else error("Unsupported credential")
     }
 }

@@ -30,7 +30,7 @@ object CloudBackup {
     }
 
     private fun http(url: String, method: String, body: String?): String {
-        val conn = URL(url).openConnection() as HttpURLConnection
+        val conn = URL(FirebaseAuth.authUrl(url)).openConnection() as HttpURLConnection
         try {
             conn.requestMethod = method; conn.connectTimeout = 15_000; conn.readTimeout = 40_000
             if (body != null) { conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json"); conn.outputStream.use { it.write(body.toByteArray()) } }

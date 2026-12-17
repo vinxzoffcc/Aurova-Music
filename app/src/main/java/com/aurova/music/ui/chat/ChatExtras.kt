@@ -201,7 +201,12 @@ fun GoogleGate(onDone: () -> Unit) {
                 val a = activity() ?: return@bounceClick
                 if (!busy) { busy = true; scope.launch {
                     com.aurova.music.data.GoogleLogin.signIn(a)
-                        .onSuccess { ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone() }
+                        .onSuccess {
+                            // Tukar token Google jadi sesi Firebase. Gagal = data tetap disimpan, tapi backup/chat bisa ditolak aturan.
+                            com.aurova.music.data.FirebaseAuth.signInWithGoogle(ctx, it.idToken, it.email)
+                                .onFailure { e -> android.util.Log.w("Aurova", "Firebase sign-in failed", e) }
+                            ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone()
+                        }
                         .onFailure { e ->
                             android.util.Log.w("Aurova", "Google sign-in failed", e)
                             if (e.javaClass.simpleName.contains("Cancellation")) return@onFailure
