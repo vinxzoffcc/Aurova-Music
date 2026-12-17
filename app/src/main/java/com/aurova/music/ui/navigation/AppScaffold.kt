@@ -198,6 +198,8 @@ fun AppScaffold(connection: PlayerConnection) {
     val backdrop = rememberGlassBackdrop()
     val screenBackdrop = rememberGlassBackdrop() // everything, for menus and sheets
     val current by connection.current.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.aurova.music.data.AppConfig.refresh() } }
+    com.aurova.music.ui.account.AnnouncementHost()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     // Follow-the-finger player sheet: pullY = offset from fully open (0) down to closed (playerHeightPx).
     var pullY by remember { mutableFloatStateOf(0f) }
@@ -695,7 +697,7 @@ private fun TabNavHost(tab: Tab, controller: NavHostController) {
             Page { com.aurova.music.ui.chat.ProfileScreen(onBack = { controller.popBackStack() }) }
         }
         composable("chat") {
-            Page { com.aurova.music.ui.chat.ChatScreen(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onOpenProfile = { controller.navigate("profile") { launchSingleTop = true } }) }
+            Page { com.aurova.music.ui.account.ChatOrOff(onBack = { controller.popBackStack() }, onSignIn = { controller.navigate("login") }, onOpenProfile = { controller.navigate("profile") { launchSingleTop = true } }) }
         }
         composable("login") {
             Page { LoginScreen(onDone = { controller.popBackStack() }) }

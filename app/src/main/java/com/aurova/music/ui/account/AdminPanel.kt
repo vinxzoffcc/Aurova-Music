@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.aurova.music.data.AdminRepo
+import com.aurova.music.data.AppConfig
 import com.aurova.music.ui.components.GlassButton
 import com.aurova.music.ui.components.glassCard
 import com.aurova.music.ui.theme.AppTheme
@@ -47,6 +49,11 @@ fun AdminPanel() {
     var newAdmin by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
+    var annTitle by remember { mutableStateOf("") }
+    var annBody by remember { mutableStateOf("") }
+    var badgeUid by remember { mutableStateOf("") }
+    var badgeLabel by remember { mutableStateOf("") }
+    val flags by AppConfig.flags.collectAsState()
 
     LaunchedEffect(reload) {
         val r = withContext(Dispatchers.IO) { runCatching { AdminRepo.role() }.getOrDefault("user") }
@@ -109,6 +116,46 @@ fun AdminPanel() {
                                 GlassButton(tr("Remove", "Hapus"), { act(tr("Remove", "Hapus")) { AdminRepo.setAdmin(uid, false) } })
                             }
                         }
+                    }
+                }
+
+                if (r == "owner") {
+                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(tr("Features", "Fitur"), style = AppTheme.type.headline, color = c.label)
+                        listOf("chat" to tr("Chat and Listen Together", "Chat dan Dengarkan Bersama")).forEach { (key, label) ->
+                            val on = flags[key] ?: true
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+                                GlassButton(if (on) tr("On", "Nyala") else tr("Off", "Mati"), { act(label) { AdminRepo.setFeature(key, !on) } })
+                            }
+                        }
+                    }
+                }
+
+                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Announcement", "Pengumuman"), style = AppTheme.type.headline, color = c.label)
+                    AdminField(tr("Title", "Judul"), annTitle) { annTitle = it }
+                    AdminField(tr("Message", "Isi"), annBody) { annBody = it }
+                    GlassButton(tr("Post", "Kirim pengumuman"), {
+                        val t = annTitle.trim()
+                        val b = annBody.trim()
+                        if (t.isNotEmpty()) act(tr("Announcement", "Pengumuman")) { AdminRepo.postAnnouncement(t, b) }
+                    }, prominent = true)
+                }
+
+                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Titles", "Gelar"), style = AppTheme.type.headline, color = c.label)
+                    AdminField(tr("User UID", "UID user"), badgeUid) { badgeUid = it }
+                    AdminField(tr("Title", "Gelar"), badgeLabel) { badgeLabel = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton(tr("Give", "Beri"), {
+                            val uid = badgeUid.trim(); val label = badgeLabel.trim()
+                            if (uid.isNotEmpty() && label.isNotEmpty()) act(tr("Title", "Gelar")) { AdminRepo.grantBadge(uid, label) }
+                        }, Modifier.weight(1f))
+                        GlassButton(tr("Remove", "Cabut"), {
+                            val uid = badgeUid.trim(); val label = badgeLabel.trim()
+                            if (uid.isNotEmpty() && label.isNotEmpty()) act(tr("Title", "Gelar")) { AdminRepo.revokeBadge(uid, label) }
+                        }, Modifier.weight(1f))
                     }
                 }
 

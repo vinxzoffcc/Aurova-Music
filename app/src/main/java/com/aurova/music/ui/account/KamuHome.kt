@@ -77,6 +77,11 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
                 if (gEmail == null) tr("Tap to sign in with Google", "Ketuk buat masuk dengan Google") else "@" + (user ?: ""),
                 style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1,
             )
+            val myUid = com.aurova.music.data.FirebaseAuth.cachedUid()
+            val ownerUid by com.aurova.music.data.AppConfig.ownerUid.collectAsState()
+            val myBadges by com.aurova.music.data.AppConfig.badges.collectAsState()
+            val tags = buildList { if (ownerUid != null && ownerUid == myUid) add("Owner"); addAll(myBadges) }
+            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), style = AppTheme.type.caption2, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 

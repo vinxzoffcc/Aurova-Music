@@ -87,4 +87,35 @@ object AdminRepo {
         val o = JSONObject(body)
         return o.keys().asSequence().map { o.getJSONObject(it) }.sortedByDescending { it.optLong("ts") }.toList()
     }
+
+    /** Nyalakan atau matikan fitur (owner saja). Kunci: chat, dll. */
+    fun setFeature(key: String, on: Boolean) {
+        ChatRepo.request("$DB/config/features/$key.json", "PUT", if (on) "true" else "false")
+        log(if (on) "nyalakan fitur" else "matikan fitur", key)
+    }
+
+    /** Pengumuman baru. Yang aktif dan paling baru yang dipakai. */
+    fun postAnnouncement(title: String, body: String) {
+        val j = JSONObject()
+            .put("title", title)
+            .put("body", body)
+            .put("active", true)
+            .put("ts", System.currentTimeMillis())
+            .put("by", FirebaseAuth.cachedUid() ?: "")
+        ChatRepo.request("$DB/announcements.json", "POST", j.toString())
+        log("pengumuman", title)
+    }
+
+    /** Gelar untuk satu akun. Kuncinya dibuat dari label supaya aman dipakai sebagai node. */
+    fun grantBadge(uid: String, label: String) {
+        val key = label.lowercase().filter { it.isLetterOrDigit() || it == '_' }.take(30).ifEmpty { "gelar" }
+        ChatRepo.request("$DB/badges/$uid/$key.json", "PUT", JSONObject.quote(label.trim().take(30)))
+        log("beri gelar", "$label → $uid")
+    }
+
+    fun revokeBadge(uid: String, label: String) {
+        val key = label.lowercase().filter { it.isLetterOrDigit() || it == '_' }.take(30).ifEmpty { "gelar" }
+        ChatRepo.request("$DB/badges/$uid/$key.json", "DELETE", null)
+        log("cabut gelar", "$label → $uid")
+    }
 }
