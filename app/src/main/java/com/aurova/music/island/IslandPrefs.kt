@@ -62,7 +62,7 @@ object IslandPrefs {
     @Suppress("UNUSED_PARAMETER")
     fun hasPermission(c: Context) = IslandAccessService.instance != null
     /** Briefly expand the island when a new song starts. */
-    fun peek(c: Context) = b(c, "peek", true)
+    fun peek(c: Context) = b(c, "peek", false)
 
     /** Background and text colours (ARGB) for a style; [avg] is the cover's average colour. */
     fun palette(style: Int, dark: Boolean, avg: Int): Pair<Int, Int> {

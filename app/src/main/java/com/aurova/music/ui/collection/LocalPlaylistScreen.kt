@@ -120,7 +120,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             if (cover != null) Artwork(cover, Modifier.fillMaxSize(), corner = 0.dp)
             else Collage(pl.songs.map { it.thumbnailUrl }, Modifier.fillMaxSize())
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, c.background)))) {}
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(colorStops = arrayOf(0.5f to Color.Transparent, 1f to c.background)))) {}
             Column(Modifier.align(Alignment.BottomStart).padding(start = 20.dp, end = 20.dp, bottom = 14.dp)) {
                 Text(pl.name, style = AppTheme.type.title1, color = c.label, maxLines = 2)
                 Spacer(Modifier.height(4.dp))

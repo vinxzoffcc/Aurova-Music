@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.aurova.music.ui.glass.glassChip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.aurova.music.playback.AudioFx
 import com.aurova.music.playback.PlayerConnection
@@ -72,8 +73,7 @@ fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
-                    .background(c.elevated)
+                    .glassChip(tint = com.aurova.music.ui.components.glassCardTint(c.isDark), corner = 32.dp, rim = if (c.isDark) 0.3f else 0.8f)
                     .padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 28.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
