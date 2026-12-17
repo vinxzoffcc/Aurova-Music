@@ -1,5 +1,7 @@
 package com.aurova.music.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.foundation.lazy.rememberLazyListState
 
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -758,6 +760,7 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
     val close = { controller.playlistSheet = null }
     val fade by animateFloatAsState(if (songs != null) 1f else 0f, tween(260), label = "sheetScrim")
     val listState = rememberLazyListState()
+    val localLists by com.aurova.music.data.LocalPlaylists.all.collectAsStateWithLifecycle()
     var hoverKey by remember { mutableStateOf<Any?>(null) }
     val haptic = LocalHapticFeedback.current
 
@@ -848,6 +851,17 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
                                     highlighted = hoverKey == option.playlistId,
                                 ) { pick(option) }
                             }
+                            // Playlists kept on this phone, with a 2x2 cover of their songs.
+                            items(localLists, key = { "local:" + it.id }) { pl ->
+                                SheetRow(
+                                    mosaic = pl.songs.map { it.thumbnailUrl },
+                                    label = pl.name,
+                                    trailing = if (pl.songs.any { s -> shownSongs.any { it.id == s.id } }) Icons.Rounded.Check else null,
+                                ) {
+                                    com.aurova.music.data.LocalPlaylists.add(pl.id, shownSongs)
+                                    close()
+                                }
+                            }
                         }
                     }
                 }
@@ -861,6 +875,7 @@ private fun SheetRow(
     label: String,
     icon: ImageVector? = null,
     artwork: String? = null,
+    mosaic: List<String?>? = null,
     accent: Boolean = false,
     trailing: ImageVector? = null,
     highlighted: Boolean = false,
@@ -879,6 +894,8 @@ private fun SheetRow(
             Box(Modifier.size(54.dp).clip(RoundedCornerShape(9.dp)).background(c.fill), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = c.accent, modifier = Modifier.size(28.dp))
             }
+        } else if (mosaic != null) {
+            MosaicCover(mosaic, 54.dp)
         } else {
             Artwork(artwork, Modifier.size(54.dp), corner = 9.dp, small = true)
         }
@@ -996,5 +1013,21 @@ private fun PromptButton(label: String, primary: Boolean, enabled: Boolean, dest
                 else -> c.label
             },
         )
+    }
+}
+
+/** 2x2 cover made from the first four songs' artwork. */
+@Composable
+private fun MosaicCover(urls: List<String?>, size: androidx.compose.ui.unit.Dp) {
+    val c = AppTheme.colors
+    Column(Modifier.size(size).clip(RoundedCornerShape(9.dp)).background(c.fill)) {
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Artwork(urls.getOrNull(0), Modifier.weight(1f).fillMaxSize(), corner = 0.dp, small = true)
+            Artwork(urls.getOrNull(1), Modifier.weight(1f).fillMaxSize(), corner = 0.dp, small = true)
+        }
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            Artwork(urls.getOrNull(2), Modifier.weight(1f).fillMaxSize(), corner = 0.dp, small = true)
+            Artwork(urls.getOrNull(3), Modifier.weight(1f).fillMaxSize(), corner = 0.dp, small = true)
+        }
     }
 }

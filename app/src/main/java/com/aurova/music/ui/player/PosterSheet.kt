@@ -1,5 +1,18 @@
 package com.aurova.music.ui.player
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.aurova.music.ui.components.consumeTaps
+import com.aurova.music.ui.components.tapOutside
+import kotlinx.coroutines.delay
+
 import com.aurova.music.ui.components.GlassSlider
 import com.aurova.music.ui.components.GlassCheckbox
 import com.aurova.music.ui.components.glassCard
@@ -239,14 +252,17 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     val over = remember { mutableStateMapOf<String, PCard>() }
     val picked = remember { mutableStateListOf<String>() }
 
+    // Songs chosen from search or a playlist for a card are kept in the pool too.
+    val extra = remember { mutableStateMapOf<String, SongItem>() }
+    val extraSongs = extra.values.toList()
     // Song pool: the song from the menu first, then the chosen source.
-    val pool = remember(history, favs, source, song) {
+    val pool = remember(history, favs, source, song, extraSongs) {
         val rest: List<SongItem> = when (source) {
             "disukai" -> favs
             "acak" -> history.map { it.song }.shuffled()
             else -> history.map { it.song }
         }
-        (listOf(song) + rest).distinctBy { it.id }
+        (listOf(song) + rest + extraSongs).distinctBy { it.id }
     }
     // Until the user touches the song list, it follows the pool (first 5 songs).
     LaunchedEffect(pool) {
@@ -496,9 +512,10 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
 
     if (confirmClose) {
         val onAccent = if (c.accent.luminance() > 0.5f) Color.Black else Color.White
-        Dialog(onDismissRequest = { confirmClose = false }) {
+        Dialog(onDismissRequest = { confirmClose = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            Box(Modifier.fillMaxSize().tapOutside { confirmClose = false }, contentAlignment = Alignment.Center) {
             Column(
-                Modifier.glassCard(22.dp).padding(20.dp),
+                Modifier.consumeTaps().glassCard(22.dp).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Leave poster?", "Keluar dari poster?"), style = AppTheme.type.headline, color = c.label)
@@ -517,6 +534,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                     contentAlignment = Alignment.Center,
                 ) { Text(tr("Stay here", "Tetap di sini"), style = AppTheme.type.body, color = c.label) }
             }
+            }
         }
     }
 
@@ -534,12 +552,17 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         "titlepos" -> PickDialog(tr("Title position", "Posisi judul"), titlePosOpts, titlePos, { v -> titlePos = v }) { picking = null }
         "font" -> PickDialog(tr("Font", "Font"), fontOpts, font, { v -> font = v }) { picking = null }
         "source" -> PickDialog(tr("Source", "Sumber"), sourceOpts, source, { v -> source = v; touched = false; clearOverrides() }) { picking = null }
-        "replace" -> PickDialog(
-            tr("Change song", "Ganti lagu"),
-            pool.filter { s -> !picked.contains(s.id) }.take(40).map { s -> s.id to "${s.title} - ${s.artists}" },
-            "",
-            { v -> replaceSong(selected ?: "", v) },
-        ) { picking = null }
+        "replace" -> ReplaceSongDialog(
+            connection = connection,
+            pool = pool,
+            taken = picked.toList(),
+            onPick = { s ->
+                extra[s.id] = s
+                replaceSong(selected ?: "", s.id)
+                picking = null
+            },
+            onDismiss = { picking = null },
+        )
     }
 }
 
@@ -555,6 +578,15 @@ private fun PosterPreview(
     val moveNow by rememberUpdatedState(onMove)
     val firstCover = items.firstOrNull()?.song?.thumbnailUrl
     val photo = st.photo
+    val motion = rememberInfiniteTransition(label = "poster")
+    val phase by motion.animateFloat(
+        0f, (2 * Math.PI).toFloat(),
+        infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart), label = "phase",
+    )
+    val drift by motion.animateFloat(
+        1.06f, 1.16f,
+        infiniteRepeatable(tween(11000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift",
+    )
     val family = if (st.font == "mono") FontFamily.Monospace else FontFamily.Default
     val weight = when (st.font) {
         "tebal" -> FontWeight.Black
@@ -572,7 +604,7 @@ private fun PosterPreview(
         }
         when {
             st.bg == "foto" && photo != null -> {
-                val img = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.08f; scaleY = 1.08f }
+                val img = Modifier.fillMaxSize().graphicsLayer { scaleX = drift; scaleY = drift }
                 Image(
                     bitmap = photo.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = if (st.blur > 0) img.blur(st.blur.dp) else img,
@@ -604,7 +636,7 @@ private fun PosterPreview(
             )
         }
 
-        items.sortedBy { it.card.z }.forEach { item ->
+        items.sortedBy { it.card.z }.forEachIndexed { i, item ->
             val id = item.song.id
             val p = item.card
             val isSel = selected == id
@@ -612,7 +644,11 @@ private fun PosterPreview(
                 Modifier
                     .offset(x = fw * p.x, y = fh * p.y)
                     .width(fw * p.w)
-                    .graphicsLayer { rotationZ = p.rot }
+                    .graphicsLayer {
+                        val b = sin(phase + i * 1.3f)
+                        rotationZ = p.rot + b * 1.2f
+                        translationY = b * 5f
+                    }
                     .clip(RoundedCornerShape(14.dp))
                     .background(cardColor(st.glass))
                     .border(
@@ -773,9 +809,10 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 @Composable
 private fun <T> PickDialog(title: String, options: List<Pair<T, String>>, selected: T, onPick: (T) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().tapOutside { onDismiss() }, contentAlignment = Alignment.Center) {
         Column(
-            Modifier.glassCard(22.dp).padding(vertical = 8.dp)
+            Modifier.consumeTaps().glassCard(22.dp).padding(vertical = 8.dp)
                 .heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
         ) {
             Text(title, style = AppTheme.type.headline, color = c.label, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))
@@ -788,6 +825,7 @@ private fun <T> PickDialog(title: String, options: List<Pair<T, String>>, select
                     if (v == selected) Icon(Icons.Rounded.Check, null, tint = c.accent)
                 }
             }
+        }
         }
     }
 }
@@ -994,4 +1032,116 @@ private fun savePng(ctx: Context, bmp: Bitmap): Uri? {
     val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
     val ok = ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } ?: false
     return if (ok) uri else null
+}
+
+/** Pick a song for one card: search, your history, or a playlist. Tapping outside closes it. */
+@Composable
+private fun ReplaceSongDialog(
+    connection: PlayerConnection,
+    pool: List<SongItem>,
+    taken: List<String>,
+    onPick: (SongItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = AppTheme.colors
+    var tab by remember { mutableStateOf("cari") }
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+    var openPlaylist by remember { mutableStateOf<com.aurova.music.data.LocalPlaylists.Playlist?>(null) }
+    val playlists by com.aurova.music.data.LocalPlaylists.all.collectAsStateWithLifecycle()
+
+    LaunchedEffect(query) {
+        if (query.isBlank()) { results = emptyList(); return@LaunchedEffect }
+        delay(400)
+        results = connection.searchSongList(query.trim())
+    }
+
+    val shown: List<SongItem> = when (tab) {
+        "cari" -> results
+        "riwayat" -> pool
+        else -> openPlaylist?.songs.orEmpty()
+    }.filter { it.id !in taken }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().tapOutside { onDismiss() }.padding(16.dp), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.consumeTaps().fillMaxWidth().glassCard(26.dp).padding(16.dp),
+            ) {
+                Text(tr("Change song", "Ganti lagu"), style = AppTheme.type.headline, color = c.label)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("cari" to tr("Search", "Cari"), "riwayat" to tr("History", "Riwayat"), "playlist" to tr("Playlist", "Playlist")).forEach { (id, label) ->
+                        val on = tab == id
+                        Box(
+                            Modifier.clip(RoundedCornerShape(50))
+                                .background(if (on) c.label else c.fill)
+                                .clickable { tab = id; openPlaylist = null }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(label, style = AppTheme.type.subhead, color = if (on) c.background else c.label)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (tab == "cari") {
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = AppTheme.type.body.copy(color = c.label),
+                        cursorBrush = SolidColor(c.accent),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.fill).padding(horizontal = 14.dp, vertical = 12.dp),
+                        decorationBox = { inner ->
+                            if (query.isEmpty()) Text(tr("Search a song", "Cari lagu"), style = AppTheme.type.body, color = c.secondaryLabel)
+                            inner()
+                        },
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                if (tab == "playlist" && openPlaylist != null) {
+                    Text(
+                        "\u2039 " + openPlaylist!!.name, style = AppTheme.type.subhead, color = c.accent,
+                        modifier = Modifier.clickable { openPlaylist = null }.padding(vertical = 6.dp),
+                    )
+                }
+                if (tab == "playlist" && openPlaylist == null) {
+                    if (playlists.isEmpty()) {
+                        Text(tr("No playlists yet.", "Belum ada playlist."), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                        items(playlists, key = { it.id }) { pl ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { openPlaylist = pl }.padding(vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Artwork(pl.songs.firstOrNull()?.thumbnailUrl, Modifier.size(44.dp), corner = 8.dp, small = true)
+                                Spacer(Modifier.width(12.dp))
+                                Text(pl.name, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${pl.songs.size}", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                            }
+                        }
+                    }
+                } else {
+                    if (tab == "cari" && query.isNotBlank() && results.isEmpty()) {
+                        Text(tr("No results yet.", "Belum ada hasil."), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(vertical = 12.dp))
+                    }
+                    LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                        items(shown, key = { it.id }) { s ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable { onPick(s) }.padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Artwork(s.thumbnailUrl, Modifier.size(44.dp), corner = 8.dp, small = true)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(s.title, style = AppTheme.type.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(s.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
