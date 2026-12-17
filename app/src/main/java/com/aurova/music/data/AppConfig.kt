@@ -51,6 +51,11 @@ object AppConfig {
         }
         runCatching {
             if (me != null) {
+                _banned.value = ChatRepo.request("${ChatRepo.DB}/banned/$me.json", "GET", null).trim() == "true"
+            }
+        }
+        runCatching {
+            if (me != null) {
                 val body = ChatRepo.request("${ChatRepo.DB}/badges/$me.json", "GET", null).trim()
                 _badges.value = if (body.isEmpty() || body == "null") emptyList() else {
                     val o = JSONObject(body)
@@ -61,4 +66,10 @@ object AppConfig {
     }
 
     fun isOwner(uid: String?): Boolean = uid != null && uid == _ownerUid.value
+
+    private val _banned = MutableStateFlow(false)
+    val banned: StateFlow<Boolean> = _banned.asStateFlow()
+
+    /** Akun ini sedang diblokir dari chat. */
+    fun isBanned(): Boolean = _banned.value
 }

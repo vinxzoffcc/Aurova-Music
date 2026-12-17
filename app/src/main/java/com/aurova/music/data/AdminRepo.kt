@@ -118,4 +118,44 @@ object AdminRepo {
         ChatRepo.request("$DB/badges/$uid/$key.json", "DELETE", null)
         log("cabut gelar", "$label → $uid")
     }
+
+    /** Jumlah akun dan jumlah yang aktif dalam 5 menit terakhir. */
+    fun stats(): Pair<Int, Int> {
+        val users = ChatRepo.request("$DB/users.json?shallow=true", "GET", null).trim()
+        val userCount = if (users.isEmpty() || users == "null") 0 else JSONObject(users).length()
+        val pres = ChatRepo.request("$DB/presence.json", "GET", null).trim()
+        val now = System.currentTimeMillis()
+        val online = if (pres.isEmpty() || pres == "null") 0 else {
+            val o = JSONObject(pres)
+            o.keys().asSequence().count { k -> now - o.optJSONObject(k)?.optLong("ts", 0L).orZero() < 5 * 60_000L }
+        }
+        return userCount to online
+    }
+
+    private fun Long?.orZero(): Long = this ?: 0L
+
+    fun banned(): List<String> {
+        val body = ChatRepo.request("$DB/banned.json", "GET", null).trim()
+        if (body.isEmpty() || body == "null") return emptyList()
+        val o = JSONObject(body)
+        return o.keys().asSequence().toList()
+    }
+
+    /** Blokir atau buka blokir akun dari chat. */
+    fun setBanned(uid: String, on: Boolean) {
+        ChatRepo.request("$DB/banned/$uid.json", "PUT", if (on) "true" else "null")
+        log(if (on) "blokir chat" else "buka blokir", uid)
+    }
+
+    fun announcements(limit: Int = 10): List<Pair<String, JSONObject>> {
+        val body = ChatRepo.request("$DB/announcements.json?orderBy=%22ts%22&limitToLast=$limit", "GET", null).trim()
+        if (body.isEmpty() || body == "null") return emptyList()
+        val o = JSONObject(body)
+        return o.keys().asSequence().map { it to o.getJSONObject(it) }.sortedByDescending { it.second.optLong("ts") }.toList()
+    }
+
+    fun setAnnouncementActive(id: String, on: Boolean) {
+        ChatRepo.request("$DB/announcements/$id/active.json", "PUT", if (on) "true" else "false")
+        log(if (on) "aktifkan pengumuman" else "matikan pengumuman", id)
+    }
 }

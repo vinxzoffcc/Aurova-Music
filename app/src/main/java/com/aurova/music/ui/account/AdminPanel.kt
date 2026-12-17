@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.aurova.music.data.AdminRepo
 import com.aurova.music.data.AppConfig
+import com.aurova.music.data.ReportRepo
 import com.aurova.music.ui.components.GlassButton
 import com.aurova.music.ui.components.glassCard
 import com.aurova.music.ui.theme.AppTheme
@@ -54,13 +55,24 @@ fun AdminPanel() {
     var badgeUid by remember { mutableStateOf("") }
     var badgeLabel by remember { mutableStateOf("") }
     val flags by AppConfig.flags.collectAsState()
+    var stats by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var reports by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var bans by remember { mutableStateOf<List<String>>(emptyList()) }
+    var anns by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
+    var banUid by remember { mutableStateOf("") }
 
     LaunchedEffect(reload) {
         val r = withContext(Dispatchers.IO) { runCatching { AdminRepo.role() }.getOrDefault("user") }
         role = r
         if (r == "user") return@LaunchedEffect
         logs = withContext(Dispatchers.IO) { runCatching { AdminRepo.recentLogs() }.getOrDefault(emptyList()) }
-        if (r == "owner") admins = withContext(Dispatchers.IO) { runCatching { AdminRepo.admins() }.getOrDefault(emptyMap()) }
+        if (r == "owner") {
+            admins = withContext(Dispatchers.IO) { runCatching { AdminRepo.admins() }.getOrDefault(emptyMap()) }
+            reports = withContext(Dispatchers.IO) { runCatching { ReportRepo.recent() }.getOrDefault(emptyList()) }
+            stats = withContext(Dispatchers.IO) { runCatching { AdminRepo.stats() }.getOrNull() }
+        }
+        bans = withContext(Dispatchers.IO) { runCatching { AdminRepo.banned() }.getOrDefault(emptyList()) }
+        anns = withContext(Dispatchers.IO) { runCatching { AdminRepo.announcements() }.getOrDefault(emptyList()) }
     }
 
     fun act(label: String, block: () -> Unit) {
@@ -159,6 +171,70 @@ fun AdminPanel() {
                     }
                 }
 
+                if (r == "owner") {
+                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(tr("Stats", "Statistik"), style = AppTheme.type.headline, color = c.label)
+                        val st = stats
+                        Text(
+                            if (st == null) tr("Loading…", "Memuat…") else tr("Accounts: ${st.first} · Online now: ${st.second}", "Akun: ${st.first} · Online sekarang: ${st.second}"),
+                            style = AppTheme.type.body, color = c.secondaryLabel,
+                        )
+                    }
+
+                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(tr("Reports", "Laporan"), style = AppTheme.type.headline, color = c.label)
+                        if (reports.isEmpty()) Text(tr("No reports.", "Belum ada laporan."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                        reports.forEach { (id, rep) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${rep.optString("cat")} · ${rep.optString("status")} · ${stamp(rep.optLong("ts"))}", style = AppTheme.type.caption2, color = c.secondaryLabel)
+                                Text(rep.optString("text"), style = AppTheme.type.body, color = c.label)
+                                if (rep.optString("info").isNotBlank()) Text(rep.optString("info"), style = AppTheme.type.caption2, color = c.secondaryLabel)
+                                Text("UID: " + rep.optString("by"), style = AppTheme.type.caption2, color = c.secondaryLabel)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassButton(tr("Done", "Selesai"), { act(tr("Report", "Laporan")) { ReportRepo.markDone(id) } }, Modifier.weight(1f))
+                                    GlassButton(tr("Delete", "Hapus"), { act(tr("Report", "Laporan")) { ReportRepo.delete(id) } }, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Chat bans", "Blokir chat"), style = AppTheme.type.headline, color = c.label)
+                    AdminField(tr("User UID", "UID user"), banUid) { banUid = it }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        GlassButton(tr("Block", "Blokir"), {
+                            val uid = banUid.trim()
+                            if (uid.isNotEmpty()) act(tr("Block", "Blokir")) { AdminRepo.setBanned(uid, true) }
+                        }, Modifier.weight(1f))
+                        GlassButton(tr("Unblock", "Buka blokir"), {
+                            val uid = banUid.trim()
+                            if (uid.isNotEmpty()) act(tr("Unblock", "Buka blokir")) { AdminRepo.setBanned(uid, false) }
+                        }, Modifier.weight(1f))
+                    }
+                    bans.forEach { uid ->
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(uid, style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f))
+                            GlassButton(tr("Unblock", "Buka"), { act(tr("Unblock", "Buka blokir")) { AdminRepo.setBanned(uid, false) } })
+                        }
+                    }
+                }
+
+                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr("Past announcements", "Pengumuman sebelumnya"), style = AppTheme.type.headline, color = c.label)
+                    if (anns.isEmpty()) Text(tr("None yet.", "Belum ada."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    anns.forEach { (id, a) ->
+                        val on = a.optBoolean("active", true)
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.optString("title"), style = AppTheme.type.body, color = c.label)
+                                Text(stamp(a.optLong("ts")) + " · " + (if (on) tr("Active", "Aktif") else tr("Off", "Mati")), style = AppTheme.type.caption2, color = c.secondaryLabel)
+                            }
+                            GlassButton(if (on) tr("Turn off", "Matikan") else tr("Turn on", "Aktifkan"), { act(tr("Announcement", "Pengumuman")) { AdminRepo.setAnnouncementActive(id, !on) } })
+                        }
+                    }
+                }
+
                 Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Log", "Log"), style = AppTheme.type.headline, color = c.label)
                     if (logs.isEmpty()) Text(tr("No log yet.", "Belum ada log."), style = AppTheme.type.footnote, color = c.secondaryLabel)
@@ -176,6 +252,8 @@ fun AdminPanel() {
         }
     }
 }
+
+private fun stamp(ts: Long): String = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")).format(Date(ts))
 
 @Composable
 private fun AdminField(label: String, value: String, onChange: (String) -> Unit) {

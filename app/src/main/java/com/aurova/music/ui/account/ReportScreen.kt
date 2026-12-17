@@ -176,7 +176,11 @@ fun ReportForm() {
                             appendLine(text.trim())
                             if (withInfo) { appendLine(); appendLine("—"); appendLine(ProblemReport.deviceInfo(ctx)) }
                         }
-                        val mailed = runCatching { ProblemReport.email(ctx, "Laporan Aurova · " + catLabel(cat), body, files) }.isSuccess
+                        val saved = withContext(Dispatchers.IO) {
+                            runCatching { com.aurova.music.data.ReportRepo.submit(catLabel(cat), text.trim(), if (withInfo) ProblemReport.deviceInfo(ctx) else "") }.isSuccess
+                        }
+                        if (saved) Toast.makeText(ctx, tr("Report sent to the owner.", "Laporan terkirim ke owner."), Toast.LENGTH_LONG).show()
+                        val mailed = saved || runCatching { ProblemReport.email(ctx, "Laporan Aurova · " + catLabel(cat), body, files) }.isSuccess
                         if (!mailed) {
                             ctx.getSystemService(android.content.ClipboardManager::class.java)
                                 ?.setPrimaryClip(android.content.ClipData.newPlainText("Laporan Aurova", body))

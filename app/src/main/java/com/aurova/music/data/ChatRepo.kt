@@ -110,6 +110,7 @@ object ChatRepo {
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             require(!ChatGuard.blocked(text)) { "blocked" }
+            require(!AppConfig.isBanned()) { "banned" }
             val j = JSONObject().put("u", uid).put("n", name.take(32)).put("t", if (text.startsWith("data:image/webp;base64,")) text.take(200_000) else text.take(500))
                 .put("ts", JSONObject().put(".sv", "timestamp"))
             if (!photo.isNullOrBlank()) j.put("p", photo)
