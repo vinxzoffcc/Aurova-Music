@@ -127,7 +127,9 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var quality by remember { mutableStateOf(1080) }
     var glass by remember { mutableStateOf("kaca") }
     var bg by remember { mutableStateOf("sampul") }
-    var watermark by remember { mutableStateOf(true) }
+    var showTitle by remember { mutableStateOf(true) }
+    var showStreak by remember { mutableStateOf(true) }
+    val streak = remember { com.aurova.music.data.Streak.count(ctx) }
     var shuffled by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -151,7 +153,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                 Spacer(Modifier.height(12.dp))
                 Box(Modifier.align(Alignment.CenterHorizontally).width(250.dp).aspectRatio(rw.toFloat() / rh)) {
-                    PosterPreview(shown, layout, glass, bg, watermark, song.title)
+                    PosterPreview(shown, layout, glass, bg, showTitle, showStreak, streak, song.title)
                 }
                 Spacer(Modifier.height(14.dp))
 
@@ -161,7 +163,8 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                 PickRow(tr("Background", "Latar"), BGS.first { it.first == bg }.second) { picking = "bg" }
                 PickRow(tr("Glass effect", "Efek kaca"), GLASSES.first { it.first == glass }.second) { picking = "glass" }
                 PickRow(tr("Save quality", "Kualitas simpan"), QUALITIES.first { it.first == quality }.second) { picking = "quality" }
-                PickRow(tr("Watermark", "Watermark"), if (watermark) tr("Show", "Tampil") else tr("Hide", "Sembunyi")) { picking = "wm" }
+                ToggleRow(tr("Show title", "Tampilkan judul"), showTitle) { showTitle = it }
+                ToggleRow(tr("Show streak", "Tampilkan streak"), showStreak) { showStreak = it }
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -169,7 +172,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                 ActionButton(Icons.Rounded.Download, tr("Save", "Simpan"), accent = true, enabled = !busy, modifier = Modifier.weight(1f)) {
                     busy = true
                     scope.launch {
-                        val bmp = renderPoster(shown, RATIOS[ratio].second, quality, layout, glass, bg, watermark, song.title)
+                        val bmp = renderPoster(shown, RATIOS[ratio].second, quality, layout, glass, bg, showTitle, showStreak, streak, song.title)
                         val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
                         busy = false
                         Toast.makeText(ctx, if (uri != null) tr("Saved to Pictures/Aurova", "Tersimpan di Pictures/Aurova") else tr("Failed to save", "Gagal menyimpan"), Toast.LENGTH_SHORT).show()
@@ -178,7 +181,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                 ActionButton(Icons.Rounded.Share, tr("Share", "Bagikan"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) {
                     busy = true
                     scope.launch {
-                        val bmp = renderPoster(shown, RATIOS[ratio].second, quality, layout, glass, bg, watermark, song.title)
+                        val bmp = renderPoster(shown, RATIOS[ratio].second, quality, layout, glass, bg, showTitle, showStreak, streak, song.title)
                         val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
                         busy = false
                         if (uri != null) {
@@ -200,12 +203,11 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         "bg" -> PickDialog(tr("Background", "Latar"), BGS, bg, { bg = it }) { picking = null }
         "glass" -> PickDialog(tr("Glass effect", "Efek kaca"), GLASSES, glass, { glass = it }) { picking = null }
         "quality" -> PickDialog(tr("Save quality", "Kualitas simpan"), QUALITIES, quality, { quality = it }) { picking = null }
-        "wm" -> PickDialog(tr("Watermark", "Watermark"), listOf(true to tr("Show", "Tampil"), false to tr("Hide", "Sembunyi")), watermark, { watermark = it }) { picking = null }
     }
 }
 
 @Composable
-private fun PosterPreview(songs: List<SongItem>, layout: String, glass: String, bg: String, watermark: Boolean, caption: String) {
+private fun PosterPreview(songs: List<SongItem>, layout: String, glass: String, bg: String, showTitle: Boolean, showStreak: Boolean, streak: Int, caption: String) {
     val c = AppTheme.colors
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
         val w = maxWidth
@@ -221,7 +223,7 @@ private fun PosterPreview(songs: List<SongItem>, layout: String, glass: String, 
                 }
             }
         }
-        Text(
+        if (showTitle) Text(
             caption, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = h * 0.05f).padding(horizontal = 12.dp),
             maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -245,15 +247,13 @@ private fun PosterPreview(songs: List<SongItem>, layout: String, glass: String, 
                 Text(s.artists, color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (watermark) {
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = h * 0.04f).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
-                Spacer(Modifier.width(6.dp))
-                Text("Aurova", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
+        Row(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = h * 0.04f).clip(CircleShape).background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+            Spacer(Modifier.width(6.dp))
+            Text(if (showStreak) "Aurova  ·  streak $streak" else "Aurova", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -269,6 +269,21 @@ private fun PickRow(label: String, value: String, onClick: () -> Unit) {
         Text(value, style = AppTheme.type.body, color = c.secondaryLabel)
         Spacer(Modifier.width(4.dp))
         Icon(Icons.Rounded.UnfoldMore, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = AppTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+        com.aurova.music.ui.components.GlassSwitch(
+            checked = checked, onCheckedChange = onChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+        )
     }
 }
 
@@ -312,7 +327,7 @@ private fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 /** Draws the poster into a bitmap at the chosen size (short side = quality). */
 private suspend fun renderPoster(
     songs: List<SongItem>, ratio: Pair<Int, Int>, quality: Int, layout: String, glass: String,
-    bg: String, watermark: Boolean, caption: String,
+    bg: String, showTitle: Boolean, showStreak: Boolean, streak: Int, caption: String,
 ): Bitmap = withContext(Dispatchers.IO) {
     val (rw, rh) = ratio
     val (w, h) = if (rw >= rh) Pair(Math.round(quality.toFloat() * rw / rh), quality) else Pair(quality, Math.round(quality.toFloat() * rh / rw))
@@ -371,11 +386,11 @@ private suspend fun renderPoster(
     }
 
     val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = w * 0.045f; typeface = Typeface.create(fam, Typeface.BOLD); textAlign = Paint.Align.CENTER }
-    cv.drawText(caption.take(40), w / 2f, h * 0.08f, title)
+    if (showTitle) cv.drawText(caption.take(40), w / 2f, h * 0.08f, title)
 
-    if (watermark) {
+    run {
         val fs = w * 0.03f
-        val label = "Aurova"
+        val label = if (showStreak) "Aurova  \u00B7  streak $streak" else "Aurova"
         val wp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); textSize = fs; typeface = Typeface.create(fam, Typeface.BOLD) }
         val tw = wp.measureText(label)
         val ph = fs * 2.3f
