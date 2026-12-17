@@ -292,6 +292,19 @@ class SettingsStore @Inject constructor(
         prefs.edit().putInt(KEY_NOTIF_DETAIL, v).apply()
     }
 
+    private val _ignoreAudioFocus = MutableStateFlow(prefs.getBoolean(KEY_IGNORE_AUDIO_FOCUS, false))
+    /**
+     * When true, keep playing even if another app (game, call, etc.) takes audio focus.
+     * Useful for listening while playing Mobile Legends / other games.
+     * Default false = normal Android behaviour (pause or duck).
+     */
+    val ignoreAudioFocus: StateFlow<Boolean> = _ignoreAudioFocus.asStateFlow()
+
+    fun setIgnoreAudioFocus(enabled: Boolean) {
+        _ignoreAudioFocus.value = enabled
+        prefs.edit().putBoolean(KEY_IGNORE_AUDIO_FOCUS, enabled).apply()
+    }
+
     companion object {
         /** Speeds for the "Kecepatan awal" setting. */
         val START_SPEEDS = floatArrayOf(0.75f, 1f, 1.25f)
@@ -302,6 +315,7 @@ class SettingsStore @Inject constructor(
         private const val KEY_NOISY_PAUSE = "noisy_pause"
         private const val KEY_SCREEN_OFF_SAVE = "screen_off_save"
         private const val KEY_NOTIF_DETAIL = "notif_detail"
+        private const val KEY_IGNORE_AUDIO_FOCUS = "ignore_audio_focus"
         private const val KEY_ONBOARDING = "onboarding_seen"
         /** Languages the interface is translated into ("" = follow the phone). */
         val SUPPORTED_LANGUAGES = listOf(
