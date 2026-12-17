@@ -48,6 +48,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     private var frame: FrameLayout? = null
     private var lp: WindowManager.LayoutParams? = null
     private var expanded = false
+    /** True when the card opened by itself (new song). Controls stay hidden until the island is tapped. */
+    private var peeking = false
+    private var controlsView: View? = null
     private var startedActivities = 0
     private var cover: Bitmap? = null
     private var coverUrl: String? = null
@@ -293,6 +296,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
     /** New song: the island opens for a moment, like the real thing, then folds back. */
     private val peekRun = Runnable {
         if (frame != null && !expanded && player.isPlaying) {
+            peeking = true; controlsView?.visibility = View.GONE
             setExpanded(true)
             main.removeCallbacks(collapse); main.postDelayed(collapse, 3500)
         }
@@ -569,6 +573,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             addView(lyr, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.END or Gravity.CENTER_VERTICAL))
             addView(atur, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.START or Gravity.CENTER_VERTICAL))
         }
+        controlsView = controls
         val c = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
             addView(top)
@@ -617,11 +622,12 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             override fun onDown(e: MotionEvent) = true
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 buzz(f)
+                if (expanded && peeking) { peeking = false; controlsView?.visibility = View.VISIBLE; resizeCard(); return true }
                 if (expanded) { setExpanded(false); return true }
                 when (IslandPrefs.tap(app)) {
                     1 -> if (player.isPlaying) player.pause() else player.play()
                     2 -> player.seekToNextMediaItem()
-                    else -> setExpanded(true)
+                    else -> { peeking = false; controlsView?.visibility = View.VISIBLE; setExpanded(true) }
                 }
                 return true
             }
