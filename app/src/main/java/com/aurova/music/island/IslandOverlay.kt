@@ -640,6 +640,18 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
     private fun buzz(v: View) { if (IslandPrefs.haptic(app)) v.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK) }
 
+    /** While the card is open, a tap anywhere outside it folds it back to the capsule. */
+    private fun updateOutsideWatch(on: Boolean) {
+        val r = root ?: return
+        val p = lp ?: return
+        val watch = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        val flags = if (on) p.flags or watch else p.flags and watch.inv()
+        if (p.flags != flags) { p.flags = flags; runCatching { wm.updateViewLayout(r, p) } }
+        r.setOnTouchListener(if (on) View.OnTouchListener { _, ev ->
+            if (ev.actionMasked == MotionEvent.ACTION_OUTSIDE) { if (expanded && !peeking) setExpanded(false); true } else false
+        } else null)
+    }
+
     private fun attachTouch(f: View) {
         var moving = false
         var sx = 0f; var sy = 0f; var wx = 0; var wy = 0
@@ -739,6 +751,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val f = frame ?: return
         if (expanded == v) return
         expanded = v
+        updateOutsideWatch(v)
         val fromW = f.layoutParams.width; val fromH = f.layoutParams.height
         val toW = if (v) cardW() else capsuleW()
         val toH = if (v) measureCardH() else capsuleH()
