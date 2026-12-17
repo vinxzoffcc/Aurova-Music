@@ -157,6 +157,8 @@ object AppUpdater {
     }
 
     private fun fetchLatest(): UpdateInfo? {
+        // Kanal dari Firebase dulu (owner: beta, lainnya: publik). Kalau belum diisi, pakai GitHub.
+        runCatching { AdminRepo.updateFromConfig() }.getOrNull()?.let { return it }
         val conn = (URL(LATEST).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000

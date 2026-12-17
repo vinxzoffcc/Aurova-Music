@@ -56,6 +56,9 @@ object FirebaseAuth {
 
     fun uid(c: Context): String? = current(c)?.uid
 
+    /** UID akun yang sedang login, dipakai dari thread mana pun setelah init(). */
+    fun cachedUid(): String? = appCtx?.let { uid(it) }
+
     fun signOut(c: Context) {
         prefs(c).edit().clear().apply()
     }

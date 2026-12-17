@@ -1,0 +1,90 @@
+package com.aurova.music.data
+
+import org.json.JSONObject
+
+/**
+ * Peran akun (owner / admin / user), kanal update (beta untuk owner, publik untuk semua),
+ * dan catatan log admin. Semua panggilan blocking, jalankan dari thread IO.
+ * Keamanan ada di aturan database: app cuma nampilin, server yang nolak kalau nggak berhak.
+ */
+object AdminRepo {
+    private const val DB = ChatRepo.DB
+
+    /** "owner", "admin", atau "user". */
+    fun role(): String {
+        val me = FirebaseAuth.cachedUid() ?: return "user"
+        val owner = ChatRepo.request("$DB/owner.json", "GET", null).trim().trim('"')
+        if (owner == me) return "owner"
+        val admin = ChatRepo.request("$DB/admins/$me.json", "GET", null).trim()
+        return if (admin == "true") "admin" else "user"
+    }
+
+    /** Isi kanal: "beta" atau "public". Null kalau belum pernah diisi. */
+    fun channel(name: String): JSONObject? {
+        val body = ChatRepo.request("$DB/config/$name.json", "GET", null).trim()
+        return if (body.isEmpty() || body == "null") null else JSONObject(body)
+    }
+
+    /** Owner kirim build ke beta (cuma owner yang dapat). */
+    fun setBeta(versionName: String, notes: String, apkUrl: String) {
+        val j = JSONObject()
+            .put("versionName", versionName)
+            .put("notes", notes)
+            .put("apkUrl", apkUrl)
+            .put("sizeBytes", 0)
+            .put("ts", System.currentTimeMillis())
+        ChatRepo.request("$DB/config/beta.json", "PUT", j.toString())
+    }
+
+    /** Salin beta ke publik. Semua user dapat notifikasi update setelah ini. */
+    fun publishBeta() {
+        val beta = channel("beta") ?: error("Beta kosong")
+        beta.put("ts", System.currentTimeMillis())
+        ChatRepo.request("$DB/config/public.json", "PUT", beta.toString())
+    }
+
+    /** Dipakai AppUpdater: kanal yang sesuai peran. Null = pakai GitHub seperti biasa. */
+    fun updateFromConfig(): AppUpdater.UpdateInfo? {
+        val isOwner = role() == "owner"
+        val info = channel(if (isOwner) "beta" else "public") ?: return null
+        val version = info.optString("versionName").takeIf { it.isNotBlank() } ?: return null
+        return AppUpdater.UpdateInfo(
+            versionName = version,
+            notes = info.optString("notes"),
+            apkUrl = info.optString("apkUrl"),
+            sizeBytes = info.optLong("sizeBytes"),
+        )
+    }
+
+    fun admins(): Map<String, Boolean> {
+        val body = ChatRepo.request("$DB/admins.json", "GET", null).trim()
+        if (body.isEmpty() || body == "null") return emptyMap()
+        val o = JSONObject(body)
+        return o.keys().asSequence().associateWith { o.optBoolean(it) }
+    }
+
+    /** Owner saja (dijaga aturan database). */
+    fun setAdmin(uid: String, on: Boolean) {
+        val value = if (on) "true" else "null"
+        ChatRepo.request("$DB/admins/$uid.json", "PUT", value)
+        log(if (on) "tambah admin" else "hapus admin", uid)
+    }
+
+    /** Tambah satu catatan log. Catatan nggak bisa diedit atau dihapus. */
+    fun log(action: String, detail: String) {
+        val me = FirebaseAuth.cachedUid() ?: return
+        val j = JSONObject()
+            .put("by", me)
+            .put("action", action)
+            .put("detail", detail)
+            .put("ts", System.currentTimeMillis())
+        runCatching { ChatRepo.request("$DB/logs.json", "POST", j.toString()) }
+    }
+
+    fun recentLogs(limit: Int = 50): List<JSONObject> {
+        val body = ChatRepo.request("$DB/logs.json?orderBy=%22ts%22&limitToLast=$limit", "GET", null).trim()
+        if (body.isEmpty() || body == "null") return emptyList()
+        val o = JSONObject(body)
+        return o.keys().asSequence().map { o.getJSONObject(it) }.sortedByDescending { it.optLong("ts") }.toList()
+    }
+}
