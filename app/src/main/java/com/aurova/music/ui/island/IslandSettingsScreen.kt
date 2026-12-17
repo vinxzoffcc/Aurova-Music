@@ -220,7 +220,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
     Text(t, style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = Gutter + 16.dp, top = 20.dp, bottom = 8.dp))
 
 @Composable private fun Card(content: @Composable () -> Unit) = Column(
-    Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp),
+    Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp, solid = true),
 ) { content() }
 
 @Composable private fun IconBox(icon: ImageVector) = Box(

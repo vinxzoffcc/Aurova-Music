@@ -96,7 +96,7 @@ fun ReportForm() {
         FilterChips(options = cats, selected = cat, label = { catLabel(it) }, onSelect = { cat = it }, edge = 0.dp)
         Spacer(Modifier.height(14.dp))
         Box(
-            Modifier.fillMaxWidth().heightIn(min = 150.dp).glassCard(22.dp).padding(16.dp),
+            Modifier.fillMaxWidth().heightIn(min = 150.dp).glassCard(22.dp, solid = true).padding(16.dp),
         ) {
             BasicTextField(
                 value = text, onValueChange = { text = it.take(2000) },
@@ -124,7 +124,7 @@ fun ReportForm() {
                 }
             }
             if (shots.size < 5) Box(
-                Modifier.size(78.dp).glassCard(16.dp)
+                Modifier.size(78.dp).glassCard(16.dp, solid = true)
                     .bounceClick(0.92f) { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.AddPhotoAlternate, tr("Add screenshot", "Ekran görüntüsü ekle"), tint = c.label, modifier = Modifier.size(30.dp)) }

@@ -214,7 +214,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Modifier
                 .padding(horizontal = Gutter)
                 .fillMaxWidth()
-                .glassCard(12.dp),
+                .glassCard(12.dp, solid = true),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -476,7 +476,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             AboutHeader(onSupport = { showSupport = true })
             if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
                 Column(
-                    Modifier.glassCard(30.dp).padding(22.dp),
+                    Modifier.glassCard(30.dp, solid = true).padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(tr("Support Aurova", "Dukung Aurova"), style = AppTheme.type.title3, color = c.label)
@@ -514,7 +514,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Spacer(Modifier.height(16.dp))
             var showLicense by remember { mutableStateOf(false) }
             Column(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp).padding(18.dp),
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp, solid = true).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
@@ -531,8 +531,8 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                     runCatching { lctx.assets.open("license/NOTICE.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
                 }
                 Column(
-                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 40.dp)
-                        .glassCard(28.dp).padding(20.dp),
+                    Modifier.fillMaxSize().background(c.background).padding(horizontal = 16.dp, vertical = 40.dp)
+                        .glassCard(28.dp, solid = true).padding(20.dp),
                 ) {
                     Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
                     Spacer(Modifier.height(4.dp))
@@ -839,7 +839,7 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = Gutter)
             .fillMaxWidth()
-            .glassCard(24.dp),
+            .glassCard(24.dp, solid = true),
     ) { content() }
 }
 

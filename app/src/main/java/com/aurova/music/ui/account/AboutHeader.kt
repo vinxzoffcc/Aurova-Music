@@ -54,7 +54,7 @@ fun AboutHeader(onSupport: () -> Unit) {
 
     // Developer card
     Column(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(30.dp)
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(30.dp, solid = true)
             .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp)),
     ) {
         Box(

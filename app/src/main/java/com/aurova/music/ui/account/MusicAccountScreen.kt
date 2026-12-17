@@ -41,7 +41,7 @@ fun MusicAccountScreen(onBack: () -> Unit, onConnect: () -> Unit) {
         LargeTitle(tr("Music account", "Akun musik"), withStatusBar = false)
         Spacer(Modifier.height(16.dp))
         Column(
-            Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(22.dp).padding(18.dp),
+            Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(22.dp, solid = true).padding(18.dp),
         ) {
             Text(
                 if (on) tr("Connected", "Tersambung") else tr("Not connected", "Belum tersambung"),

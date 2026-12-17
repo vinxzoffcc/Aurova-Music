@@ -56,9 +56,12 @@ import kotlin.math.roundToInt
 
 /** Frosted glass card fill for any panel that used to be a flat `elevated` box. */
 @Composable
-fun Modifier.glassCard(corner: Dp = 22.dp): Modifier {
-    val dark = AppTheme.colors.isDark
-    return this.glassChip(tint = glassCardTint(dark), corner = corner, rim = if (dark) 0.3f else 0.8f)
+fun Modifier.glassCard(corner: Dp = 22.dp, solid: Boolean = false): Modifier {
+    val c = AppTheme.colors
+    val dark = c.isDark
+    // solid: a near-opaque base under the glass, for settings and text-heavy cards.
+    val base = if (solid) this.clip(RoundedCornerShape(corner)).background(c.elevated) else this
+    return base.glassChip(tint = glassCardTint(dark), corner = corner, rim = if (dark) 0.3f else 0.8f)
 }
 
 /**

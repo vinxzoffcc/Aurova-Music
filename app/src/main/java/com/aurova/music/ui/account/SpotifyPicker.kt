@@ -50,7 +50,7 @@ fun SpotifyPicker(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
         SpotifyAuth.playlists(ctx).onSuccess { items = it }.onFailure { failed = it.message ?: "error" }
     }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.glassCard(28.dp).padding(20.dp)) {
+        Column(Modifier.glassCard(28.dp, solid = true).padding(20.dp)) {
             Text(tr("Your Spotify playlists", "Playlist Spotify kamu"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(12.dp))
             when {
