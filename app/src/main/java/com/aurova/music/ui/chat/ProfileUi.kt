@@ -1,5 +1,11 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import kotlin.math.roundToInt
 
 import androidx.compose.ui.graphics.Brush
@@ -133,6 +139,7 @@ suspend fun pushMyProfile(ctx: Context, library: com.aurova.music.data.LibrarySt
 @Composable
 fun ProfileSheet(profile: UserProfile?, fallbackName: String, loading: Boolean, onDismiss: () -> Unit) {
     val c = AppTheme.colors
+    val drag = rememberSheetDrag(onDismiss)
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(
             Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, onClick = onDismiss),
@@ -146,12 +153,16 @@ fun ProfileSheet(profile: UserProfile?, fallbackName: String, loading: Boolean, 
                 Modifier
                     .offset { IntOffset(0, (slide.value * 800.dp.toPx()).roundToInt()) }
                     .fillMaxWidth().fillMaxHeight(0.8f)
+                    .sheetDragOffset(drag)
                     .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
                     .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.isDark) 0.12f else 0.75f), c.elevated.copy(alpha = 0.94f))))
                     .clickable(enabled = false) {}.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(c.separator.copy(alpha = 0.6f)))
+                Box(
+                    Modifier.sheetDragGesture(drag).padding(vertical = 6.dp)
+                        .width(44.dp).height(5.dp).clip(CircleShape).background(c.separator.copy(alpha = 0.6f)),
+                )
                 Spacer(Modifier.height(24.dp))
                 val name = profile?.name ?: fallbackName
                 AvatarImage(profile?.photo, name, 112.dp)

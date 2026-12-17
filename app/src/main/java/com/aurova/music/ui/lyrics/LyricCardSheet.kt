@@ -1,5 +1,11 @@
 package com.aurova.music.ui.lyrics
 
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -77,6 +83,7 @@ fun LyricCardSheet(
     var style by remember { mutableStateOf(CardThemeStyle.COVER_BLUR) }
     var isStoryRatio by remember { mutableStateOf(true) }
 
+    val drag = rememberSheetDrag(onDismiss)
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -84,6 +91,8 @@ fun LyricCardSheet(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .sheetDragOffset(drag)
+                .sheetDragGesture(drag)
                 .background(Color(0xFF0E0E10))
                 .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally

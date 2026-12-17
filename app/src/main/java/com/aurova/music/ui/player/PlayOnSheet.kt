@@ -1,5 +1,11 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.sheetDragGesture
+
+import com.aurova.music.ui.components.sheetDragOffset
+
+import com.aurova.music.ui.components.rememberSheetDrag
+
 import com.aurova.music.ui.components.glassCard
 
 import androidx.compose.foundation.background
@@ -58,10 +64,13 @@ internal fun PlayOnSheet(onDismiss: () -> Unit, openPhoneOutputs: () -> Unit) {
         onDispose { Cast.scan(context, false) }
     }
 
+    val drag = rememberSheetDrag(onDismiss)
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
                 .fillMaxWidth()
+                .sheetDragOffset(drag)
+                .sheetDragGesture(drag)
                 .glassCard(22.dp)
                 .padding(vertical = 18.dp),
         ) {

@@ -758,6 +758,7 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
         options = connection.playlistOptions(shownSongs)
     }
     val close = { controller.playlistSheet = null }
+    val drag = rememberSheetDrag(close)
     val fade by animateFloatAsState(if (songs != null) 1f else 0f, tween(260), label = "sheetScrim")
     val listState = rememberLazyListState()
     val localLists by com.aurova.music.data.LocalPlaylists.all.collectAsStateWithLifecycle()
@@ -776,6 +777,7 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .sheetDragOffset(drag)
                     .heightIn(max = 600.dp)
                     .clip(shape)
                     .liquidGlass(backdrop, menuGlass(c.isDark).copy(refraction = 0.dp, rim = 0f, edge = Color.Transparent), corner = 0.dp)
@@ -783,10 +785,10 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
                     .padding(bottom = 12.dp),
             ) {
                 Box(
-                    Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)
+                    Modifier.align(Alignment.CenterHorizontally).sheetDragGesture(drag).padding(top = 8.dp)
                         .size(width = 38.dp, height = 5.dp).clip(RoundedCornerShape(3.dp)).background(c.tertiaryLabel),
                 )
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Box(Modifier.fillMaxWidth().sheetDragGesture(drag).padding(horizontal = 20.dp, vertical = 14.dp)) {
                     Text(
                         tr("Cancel", "İptal"),
                         style = AppTheme.type.body,
