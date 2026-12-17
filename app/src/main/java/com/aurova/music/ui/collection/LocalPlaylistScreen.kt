@@ -1,5 +1,7 @@
 package com.aurova.music.ui.collection
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -222,7 +224,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         songs.forEachIndexed { i, s ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).clickable { conn?.play(songs, startIndex = i) }, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(c.elevated)) {
+                    Box(Modifier.size(52.dp).glassCard(10.dp)) {
                         s.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Spacer(Modifier.width(12.dp))
@@ -264,7 +266,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         }
         val shown = if (query.isBlank()) candidates else results.orEmpty()
         Dialog(onDismissRequest = { adding = false; query = "" }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp)) {
+            Column(Modifier.glassCard(28.dp).padding(20.dp)) {
                 Text(tr("Add songs", "Tambah lagu"), style = AppTheme.type.title3, color = c.label)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -298,7 +300,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                             Modifier.fillMaxWidth().bounceClick(0.97f) { LocalPlaylists.add(pl.id, listOf(s)) }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)).background(c.elevated)) {
+                            Box(Modifier.size(44.dp).glassCard(8.dp)) {
                                 s.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                             }
                             Spacer(Modifier.width(12.dp))

@@ -1,5 +1,7 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.glassCard
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import android.content.ClipData
@@ -285,7 +287,7 @@ fun ProfileScreen(onBack: () -> Unit) {
         ProfileSheet(mine, name, false) { viewing = false }
     }
     if (confirmDelete) Dialog(onDismissRequest = { confirmDelete = false }) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+        Column(Modifier.glassCard(28.dp).padding(22.dp)) {
             Text(tr("Delete account?", "Hapus akun?"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(8.dp))
             Text(
@@ -310,7 +312,7 @@ fun ProfileScreen(onBack: () -> Unit) {
 @Composable
 private fun ProfileGroup(content: @Composable () -> Unit) {
     val c = AppTheme.colors
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.elevated)) { content() }
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(24.dp)) { content() }
 }
 
 @Composable
@@ -342,7 +344,7 @@ fun TextPromptDialog(title: String, initial: String, maxLen: Int, onDismiss: () 
     val c = AppTheme.colors
     var text by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+        Column(Modifier.glassCard(28.dp).padding(22.dp)) {
             Text(title, style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.fill).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -384,7 +386,7 @@ fun RoomQrDialog(code: String, onSendPublic: (() -> Unit)? = null, onDismiss: ()
     val link = RoomLink.link(code)
     val bmp = remember(code) { qrBitmap(link, 720).asImageBitmap() }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.glassCard(30.dp).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr("Invite to room", "Undang ke ruang"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(8.dp))
             Text(code.chunked(3).joinToString(" "), style = AppTheme.type.title1, color = c.label)

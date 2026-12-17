@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +69,7 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
     // --- search
     var query by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.elevated).padding(horizontal = 14.dp, vertical = 12.dp),
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(16.dp).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Search, null, tint = c.secondaryLabel, modifier = Modifier.size(20.dp))
@@ -113,8 +115,7 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
 
     // --- profile card (theme-neutral)
     Row(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(22.dp))
-            .background(c.elevated)
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(22.dp)
             .border(0.8.dp, c.separator.copy(alpha = 0.45f), RoundedCornerShape(22.dp))
             .bounceClick(0.97f) { onOpen("profile") }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -208,7 +209,6 @@ private fun Group(title: String, content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = Gutter)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(c.elevated),
+            .glassCard(18.dp),
     ) { content() }
 }

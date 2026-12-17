@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.glassCard
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import androidx.compose.foundation.layout.imePadding
@@ -212,8 +214,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Modifier
                 .padding(horizontal = Gutter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(c.elevated),
+                .glassCard(12.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
@@ -475,7 +476,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             AboutHeader(onSupport = { showSupport = true })
             if (showSupport) androidx.compose.ui.window.Dialog(onDismissRequest = { showSupport = false }) {
                 Column(
-                    Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(22.dp),
+                    Modifier.glassCard(30.dp).padding(22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(tr("Support Aurova", "Dukung Aurova"), style = AppTheme.type.title3, color = c.label)
@@ -513,7 +514,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             Spacer(Modifier.height(16.dp))
             var showLicense by remember { mutableStateOf(false) }
             Column(
-                Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(18.dp),
+                Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
@@ -531,7 +532,7 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
                 }
                 Column(
                     Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 40.dp)
-                        .clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp),
+                        .glassCard(28.dp).padding(20.dp),
                 ) {
                     Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
                     Spacer(Modifier.height(4.dp))
@@ -838,9 +839,7 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
         Modifier
             .padding(horizontal = Gutter)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color.White.copy(alpha = 0.07f), c.elevated)))
-            .border(0.7.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(24.dp)),
+            .glassCard(24.dp),
     ) { content() }
 }
 

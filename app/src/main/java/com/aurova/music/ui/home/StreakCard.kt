@@ -1,5 +1,7 @@
 package com.aurova.music.ui.home
 
+import com.aurova.music.ui.components.glassCard
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import android.content.Intent
@@ -157,7 +159,7 @@ private fun StreakDialog(now: Int, best: Int, total: Int, week: List<Pair<String
     var home by remember { mutableStateOf(ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_HOME, true)) }
     var anim by remember { mutableStateOf(ExtraPrefs.prefs(ctx).getBoolean(ExtraPrefs.STREAK_ANIM, true)) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onClose) {
-        Column(Modifier.clip(RoundedCornerShape(32.dp)).background(c.elevated).border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp)).padding(22.dp)) {
+        Column(Modifier.glassCard(32.dp).border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(32.dp)).padding(22.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Flame(now > 0, 96.dp, anim, rank = RANKS.indexOf(rankOf(now)))
                 Spacer(Modifier.size(16.dp))

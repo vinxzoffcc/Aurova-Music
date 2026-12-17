@@ -1,5 +1,13 @@
 package com.aurova.music.ui.library
 
+import androidx.compose.ui.layout.onSizeChanged
+
+import androidx.compose.runtime.mutableIntStateOf
+
+import com.aurova.music.ui.components.GlassMenu
+import com.aurova.music.ui.components.GlassMenuItem
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.border
@@ -231,28 +239,22 @@ fun LibraryScreen(onOpenList: (String) -> Unit, onOpenLibrary: (String) -> Unit)
     }
     Box(Modifier.fillMaxSize()) {
     ScreenScaffold(tr("Library", "Pustaka"), trailing = {
-        Box {
+        var plusH by remember { mutableIntStateOf(0) }
+        Box(Modifier.onSizeChanged { plusH = it.height }) {
             Box(
                 Modifier.size(44.dp).bounceClick(0.88f) { plusMenu = true }.glassChip(Color.White.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Add, tr("New", "Baru"), tint = c.label, modifier = Modifier.size(24.dp)) }
-            androidx.compose.material3.DropdownMenu(expanded = plusMenu, onDismissRequest = { plusMenu = false }) {
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(tr("Start a playlist", "Mulai playlist"), style = AppTheme.type.body, color = c.label) },
-                    trailingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = c.label) },
-                    onClick = { plusMenu = false; startPlaylist() },
-                )
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(tr("Import a playlist", "Bawa playlist"), style = AppTheme.type.body, color = c.label) },
-                    trailingIcon = { Icon(Icons.Rounded.FileDownload, null, tint = c.label) },
-                    onClick = { plusMenu = false; importPlaylist() },
-                )
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(tr("Import from Spotify", "Impor dari Spotify"), style = AppTheme.type.body, color = c.label) },
-                    trailingIcon = { Icon(Icons.Rounded.LibraryMusic, null, tint = c.label) },
-                    onClick = { plusMenu = false; importFromSpotify() },
-                )
-            }
+            GlassMenu(
+                expanded = plusMenu,
+                onDismiss = { plusMenu = false },
+                anchorHeight = plusH,
+                items = listOf(
+                    GlassMenuItem(tr("Start a playlist", "Mulai playlist"), Icons.AutoMirrored.Rounded.PlaylistAdd) { startPlaylist() },
+                    GlassMenuItem(tr("Import a playlist", "Bawa playlist"), Icons.Rounded.FileDownload) { importPlaylist() },
+                    GlassMenuItem(tr("Import from Spotify", "Impor dari Spotify"), Icons.Rounded.LibraryMusic) { importFromSpotify() },
+                ),
+            )
         }
     }) {
         // Summary: three glass tiles with your counts.
@@ -443,7 +445,7 @@ private fun StackedCovers(art: List<String>, icon: ImageVector, gradient: List<C
                 AsyncImage(
                     shown[i], null, contentScale = ContentScale.Crop,
                     modifier = Modifier.align(Alignment.CenterStart).offset(x = (i * 10).dp).size(sz)
-                        .clip(RoundedCornerShape(14.dp)).background(c.elevated)
+                        .glassCard(14.dp)
                         .border(1.dp, c.background.copy(alpha = 0.6f), RoundedCornerShape(14.dp)),
                 )
             }

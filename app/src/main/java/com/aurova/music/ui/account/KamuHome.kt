@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -126,7 +128,7 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
     // --- this week
     Spacer(Modifier.height(14.dp))
     val week = Streak.week(ctx)
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape).background(c.elevated).padding(18.dp)) {
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(26.dp).padding(18.dp)) {
         Text(tr("This week", "Pekan ini"), style = AppTheme.type.title3, color = c.label)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -151,7 +153,7 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
     val monthMin = monthData.values.sum() / 60_000
     val topMonth = monthData.entries.sortedByDescending { it.value }.take(3)
         .mapNotNull { (id, ms) -> connection?.library?.songFor(id)?.let { it to ms } }
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape).background(c.elevated).padding(18.dp)) {
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(26.dp).padding(18.dp)) {
         Text(tr("Statistics", "Statistik"), style = AppTheme.type.title3, color = c.label)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -181,7 +183,7 @@ fun KamuHome(account: AccountInfo?, onOpen: (String) -> Unit, onChat: () -> Unit
 private fun Chip(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     val c = AppTheme.colors
     Row(
-        Modifier.clip(CircleShape).background(c.elevated).border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+        Modifier.glassCard(1000.dp).border(0.8.dp, Color.White.copy(alpha = 0.12f), CircleShape)
             .bounceClick(0.95f, onClick).padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

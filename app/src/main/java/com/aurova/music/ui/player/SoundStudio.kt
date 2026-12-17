@@ -1,5 +1,7 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.GlassSlider
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -190,7 +192,7 @@ private fun SliderRow(
             Text(title, style = AppTheme.type.body, color = Color.White, modifier = Modifier.weight(1f))
             Text(value, style = AppTheme.type.footnote, color = Color.White.copy(alpha = 0.6f))
         }
-        Slider(
+        GlassSlider(
             value = current, onValueChange = onChange, valueRange = range, steps = steps,
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Amber, inactiveTrackColor = Color.White.copy(alpha = 0.18f)),
         )

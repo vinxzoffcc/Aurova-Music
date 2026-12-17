@@ -1,5 +1,7 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -268,7 +270,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
         Box(Modifier.fillMaxSize().clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { menu = false }) {
             Column(
                 Modifier.statusBarsPadding().padding(top = 72.dp, end = Gutter, start = 90.dp).align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(24.dp)).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp)),
+                    .glassCard(24.dp).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp)),
             ) {
                 @Composable fun Item(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) = Row(
                     Modifier.fillMaxWidth().clickable { menu = false; onClick() }.padding(horizontal = 22.dp, vertical = 16.dp),
@@ -339,7 +341,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
             showRename = false; if (v.isNotBlank()) scope.launch { com.aurova.music.data.RoomRepo.patchMeta(rc, org.json.JSONObject().put("name", v)) }
         }
         if (confirmEnd) Dialog(onDismissRequest = { confirmEnd = false }) {
-            Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+            Column(Modifier.glassCard(28.dp).padding(22.dp)) {
                 Text(tr("Delete this room?", "Hapus ruang ini?"), style = AppTheme.type.title3, color = c.label)
                 Spacer(Modifier.height(8.dp))
                 Text(tr("The room is deleted for everyone. Leaving the room without deleting keeps it.", "Ruang dihapus untuk semua orang. Kalau cuma keluar, ruangnya tetap ada."), style = AppTheme.type.body, color = c.secondaryLabel)
@@ -355,7 +357,7 @@ fun ChatScreen(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Un
     }
     if (viewUid != null) ProfileSheet(viewProfile, viewName, viewLoading) { viewUid = null; viewProfile = null }
     if (rules) Dialog(onDismissRequest = { rules = false }) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+        Column(Modifier.glassCard(28.dp).padding(22.dp)) {
             Text(tr("Chat rules", "Aturan obrolan"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(10.dp))
             Text(
@@ -537,7 +539,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
     ) {
         Box(
             Modifier.size(40.dp).bounceClick(0.85f) { scope.launch { list.animateScrollToItem((msgs.size - 1).coerceAtLeast(0)) } }
-                .clip(CircleShape).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), CircleShape),
+                .glassCard(1000.dp).border(0.5.dp, c.separator.copy(alpha = 0.4f), CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.KeyboardArrowDown, null, tint = c.label, modifier = Modifier.size(24.dp)) }
     }
@@ -568,7 +570,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ChatRoom(room: String
         }
     }
     if (emojiOpen) Column(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(260.dp).clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(8.dp),
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().height(260.dp).glassCard(22.dp).padding(8.dp),
     ) {
         Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             MiniTab(tr("Emoji", "Emoji"), !stickerTab) { stickerTab = false }
@@ -654,7 +656,7 @@ private fun RoomCard(m: ChatMessage, onJoin: () -> Unit) {
 @Composable
 private fun SongCard(m: ChatMessage, onPlay: () -> Unit) {
     val c = AppTheme.colors
-    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(c.elevated).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp))) {
+    Column(Modifier.glassCard(24.dp).border(0.5.dp, c.separator.copy(alpha = 0.4f), RoundedCornerShape(24.dp))) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(70.dp).clip(RoundedCornerShape(14.dp)).background(c.fill)) {
                 if (m.songCover != null) AsyncImage(m.songCover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

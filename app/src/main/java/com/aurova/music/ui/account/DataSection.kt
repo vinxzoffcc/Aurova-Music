@@ -1,5 +1,8 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSlider
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -78,12 +81,12 @@ fun DataSection(connection: PlayerConnection) {
 
     // --- limit
     Spacer(Modifier.height(14.dp))
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape).background(c.elevated).padding(18.dp)) {
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(26.dp).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Saved-song limit", "Batas simpanan lagu"), style = AppTheme.type.headline, color = c.label, modifier = Modifier.weight(1f))
             Text(if (cacheMb >= 1024) "%.1f GB".format(cacheMb / 1024f) else "$cacheMb MB", style = AppTheme.type.subhead, color = c.secondaryLabel)
         }
-        Slider(
+        GlassSlider(
             value = cacheMb.toFloat().coerceIn(256f, 8192f),
             onValueChange = { connection.settings.setCacheSizeMb(((it / 256f).toInt() * 256).coerceAtLeast(256)) },
             onValueChangeFinished = { connection.playCache.trim() },
@@ -97,7 +100,7 @@ fun DataSection(connection: PlayerConnection) {
 
     // --- clear
     Spacer(Modifier.height(14.dp))
-    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(shape).background(c.elevated).padding(vertical = 6.dp)) {
+    Column(Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(26.dp).padding(vertical = 6.dp)) {
         DataAction(Icons.Rounded.OfflinePin, tr("Delete downloaded songs", "Hapus lagu unduhan")) { dl.keys.toList().forEach { connection.downloads.remove(it) } }
         DataAction(Icons.Rounded.MusicNote, tr("Clear saved songs", "Kosongkan simpanan lagu")) { connection.playCache.clear() }
         DataAction(Icons.Rounded.Image, tr("Clear images", "Kosongkan gambar")) {

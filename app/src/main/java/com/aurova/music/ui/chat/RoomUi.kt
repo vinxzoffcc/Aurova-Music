@@ -1,5 +1,7 @@
 package com.aurova.music.ui.chat
 
+import com.aurova.music.ui.components.glassCard
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import androidx.compose.foundation.background
@@ -136,7 +138,7 @@ fun CreateRoomDialog(defaultName: String, onDismiss: () -> Unit, onCreate: (Stri
     var listed by remember { mutableStateOf(true) }
     var requests by remember { mutableStateOf(true) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(32.dp)).background(c.elevated).padding(22.dp)) {
+        Column(Modifier.glassCard(32.dp).padding(22.dp)) {
             Text(tr("New room", "Ruang baru"), style = AppTheme.type.title2, color = c.label)
             Spacer(Modifier.height(14.dp))
             Text(tr("Room name", "Nama ruang"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(start = 6.dp, bottom = 4.dp))
@@ -308,7 +310,7 @@ fun AddSongDialog(isHost: Boolean, connection: PlayerConnection, onPick: (SongIt
     var busy by remember { mutableStateOf(false) }
     fun search() { if (q.isBlank()) return; busy = true; scope.launch { val r = connection.searchSongList(q.trim()); results.clear(); results.addAll(r.take(12)); busy = false } }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(20.dp).heightIn(max = 520.dp)) {
+        Column(Modifier.glassCard(30.dp).padding(20.dp).heightIn(max = 520.dp)) {
             Text(if (isHost) tr("Add song", "Tambah lagu") else tr("Request a song", "Minta lagu"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.fill).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -342,7 +344,7 @@ fun AddSongDialog(isHost: Boolean, connection: PlayerConnection, onPick: (SongIt
 fun RequestsDialog(requests: List<RoomRequest>, isHost: Boolean, onPlay: (RoomRequest) -> Unit, onRemove: (RoomRequest) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(20.dp).heightIn(max = 520.dp)) {
+        Column(Modifier.glassCard(30.dp).padding(20.dp).heightIn(max = 520.dp)) {
             Text(tr("Requests", "Permintaan"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(10.dp))
             if (requests.isEmpty()) Text(tr("No requests yet.", "Belum ada permintaan."), style = AppTheme.type.body, color = c.secondaryLabel)
@@ -377,7 +379,7 @@ fun RequestsDialog(requests: List<RoomRequest>, isHost: Boolean, onPlay: (RoomRe
 fun KickDialog(members: List<RoomMember>, myUid: String, onKick: (RoomMember) -> Unit, onDismiss: () -> Unit) {
     val c = AppTheme.colors
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(30.dp)).background(c.elevated).padding(20.dp).heightIn(max = 480.dp)) {
+        Column(Modifier.glassCard(30.dp).padding(20.dp).heightIn(max = 480.dp)) {
             Text(tr("Remove member", "Keluarkan anggota"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(10.dp))
             val others = members.filter { it.uid != myUid }

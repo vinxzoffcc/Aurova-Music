@@ -23,8 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import com.aurova.music.ui.components.GlassButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -159,7 +158,8 @@ fun LyricCardSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedButton(
+                GlassButton(
+                    label = "Simpan",
                     onClick = {
                         scope.launch {
                             val bmp = graphicsLayer.toImageBitmap().asAndroidBitmap()
@@ -171,22 +171,20 @@ fun LyricCardSheet(
                             ).show()
                         }
                     },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Simpan", color = Color.White)
-                }
+                    modifier = Modifier.weight(1f),
+                )
 
-                Button(
+                GlassButton(
+                    label = "Share",
                     onClick = {
                         scope.launch {
                             val bmp = graphicsLayer.toImageBitmap().asAndroidBitmap()
                             shareBitmap(context, bmp, "$songTitle - $artistName")
                         }
                     },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Share")
-                }
+                    modifier = Modifier.weight(1f),
+                    prominent = true,
+                )
             }
 
             Spacer(Modifier.height(8.dp))

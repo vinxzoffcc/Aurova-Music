@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +41,7 @@ fun MusicAccountScreen(onBack: () -> Unit, onConnect: () -> Unit) {
         LargeTitle(tr("Music account", "Akun musik"), withStatusBar = false)
         Spacer(Modifier.height(16.dp))
         Column(
-            Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(18.dp),
+            Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(22.dp).padding(18.dp),
         ) {
             Text(
                 if (on) tr("Connected", "Tersambung") else tr("Not connected", "Belum tersambung"),

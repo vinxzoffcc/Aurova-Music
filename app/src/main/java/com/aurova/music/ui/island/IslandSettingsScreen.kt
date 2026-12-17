@@ -1,5 +1,8 @@
 package com.aurova.music.ui.island
 
+import com.aurova.music.ui.components.GlassSlider
+import com.aurova.music.ui.components.glassCard
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import android.content.Intent
@@ -217,7 +220,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
     Text(t, style = AppTheme.type.footnote, color = AppTheme.colors.secondaryLabel, modifier = Modifier.padding(start = Gutter + 16.dp, top = 20.dp, bottom = 8.dp))
 
 @Composable private fun Card(content: @Composable () -> Unit) = Column(
-    Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(AppTheme.colors.elevated),
+    Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(20.dp),
 ) { content() }
 
 @Composable private fun IconBox(icon: ImageVector) = Box(
@@ -276,7 +279,7 @@ private fun Preview(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") 
         IconBox(icon); Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Row { Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f)); Text(valueText, style = AppTheme.type.body, color = c.secondaryLabel) }
-            Slider(
+            GlassSlider(
                 value = value, onValueChange = onChange, valueRange = range,
                 colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Color.White, inactiveTrackColor = Color.White.copy(alpha = 0.18f)),
             )

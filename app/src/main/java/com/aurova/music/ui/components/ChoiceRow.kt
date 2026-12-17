@@ -12,17 +12,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.UnfoldMore
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.aurova.music.ui.theme.AppTheme
 
@@ -39,7 +39,8 @@ fun <T> ChoiceRow(
 ) {
     val c = AppTheme.colors
     var open by remember { mutableStateOf(false) }
-    Box(modifier) {
+    var anchorH by remember { mutableIntStateOf(0) }
+    Box(modifier.onSizeChanged { anchorH = it.height }) {
         Row(
             Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -52,14 +53,11 @@ fun <T> ChoiceRow(
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Rounded.UnfoldMore, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(label(o), style = AppTheme.type.body, color = c.label) },
-                    trailingIcon = { if (o == selected) Icon(Icons.Rounded.Check, null, tint = c.accent) },
-                    onClick = { open = false; onSelect(o) },
-                )
-            }
-        }
+        GlassMenu(
+            expanded = open,
+            onDismiss = { open = false },
+            anchorHeight = anchorH,
+            items = options.map { o -> GlassMenuItem(label(o), checked = o == selected) { onSelect(o) } },
+        )
     }
 }

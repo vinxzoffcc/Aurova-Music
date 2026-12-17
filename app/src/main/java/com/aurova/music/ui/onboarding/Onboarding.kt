@@ -1,5 +1,7 @@
 package com.aurova.music.ui.onboarding
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.InfiniteRepeatableSpec
@@ -186,7 +188,7 @@ private fun HighlightsArt() {
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 row.forEach { (icon, label) ->
                     Column(
-                        Modifier.width(140.dp).height(90.dp).clip(RoundedCornerShape(20.dp)).background(c.elevated)
+                        Modifier.width(140.dp).height(90.dp).glassCard(20.dp)
                             .padding(horizontal = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
@@ -245,7 +247,7 @@ private fun MiniPlayerSwipeDemo() {
                         scaleX = s; scaleY = s
                     }
                     .shadow((12 * press).dp, RoundedCornerShape(16.dp))
-                    .clip(RoundedCornerShape(16.dp)).background(c.elevated).padding(8.dp),
+                    .glassCard(16.dp).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(c.accent.copy(alpha = 0.85f)))

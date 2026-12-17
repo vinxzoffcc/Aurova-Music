@@ -1,5 +1,7 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.glassCard
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -189,7 +191,7 @@ fun SongCardSheet(song: SongItem, onDismiss: () -> Unit) {
     LaunchedEffect(song.id) { cover = SongCard.cover(ctx, song); loaded = true }
     LaunchedEffect(style, loaded) { if (loaded) card = SongCard.render(ctx, song, cover, style) }
     Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.glassCard(28.dp).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr("Story card", "Kartu lagu"), style = AppTheme.type.title3, color = c.label)
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth(0.62f).aspectRatio(9f / 16f).clip(RoundedCornerShape(18.dp)).background(c.fill)) {

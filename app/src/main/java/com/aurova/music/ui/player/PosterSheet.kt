@@ -1,5 +1,9 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.GlassSlider
+import com.aurova.music.ui.components.GlassCheckbox
+import com.aurova.music.ui.components.glassCard
+
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -396,7 +400,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         }
                         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Width", "Lebar"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.width(56.dp))
-                            Slider(
+                            GlassSlider(
                                 value = selItem.card.w.coerceIn(0.2f, 0.6f),
                                 onValueChange = { v -> editCard(id) { p -> p.copy(w = v) } },
                                 valueRange = 0.2f..0.6f,
@@ -406,7 +410,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         }
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Rotate", "Putar"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.width(56.dp))
-                            Slider(
+                            GlassSlider(
                                 value = selItem.card.rot.coerceIn(-30f, 30f),
                                 onValueChange = { v -> editCard(id) { p -> p.copy(rot = v) } },
                                 valueRange = -30f..30f,
@@ -494,7 +498,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         val onAccent = if (c.accent.luminance() > 0.5f) Color.Black else Color.White
         Dialog(onDismissRequest = { confirmClose = false }) {
             Column(
-                Modifier.clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(20.dp),
+                Modifier.glassCard(22.dp).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(tr("Leave poster?", "Keluar dari poster?"), style = AppTheme.type.headline, color = c.label)
@@ -722,7 +726,7 @@ private fun SongRow(song: SongItem, checked: Boolean, onToggle: () -> Unit) {
             Text(song.title, style = AppTheme.type.body, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(song.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Checkbox(checked = checked, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = c.accent))
+        GlassCheckbox(checked = checked, onCheckedChange = { onToggle() }, colors = CheckboxDefaults.colors(checkedColor = c.accent))
     }
 }
 
@@ -771,7 +775,7 @@ private fun <T> PickDialog(title: String, options: List<Pair<T, String>>, select
     val c = AppTheme.colors
     Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.clip(RoundedCornerShape(22.dp)).background(c.elevated).padding(vertical = 8.dp)
+            Modifier.glassCard(22.dp).padding(vertical = 8.dp)
                 .heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
         ) {
             Text(title, style = AppTheme.type.headline, color = c.label, modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp))

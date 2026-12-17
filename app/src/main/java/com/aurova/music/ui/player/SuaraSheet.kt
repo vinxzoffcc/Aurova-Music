@@ -1,5 +1,7 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.GlassSlider
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -154,7 +156,7 @@ fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -
                     Text(tr("Speed", "Kecepatan"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
                     Text("${speedLabels[speedIndex]}", style = AppTheme.type.subhead, color = c.secondaryLabel)
                 }
-                Slider(
+                GlassSlider(
                     value = speedIndex.toFloat(),
                     onValueChange = { v -> connection.setSpeed(speeds[v.roundToInt().coerceIn(0, speeds.size - 1)]) },
                     valueRange = 0f..(speeds.size - 1).toFloat(),
@@ -171,7 +173,7 @@ fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -
                     Text(tr("Pitch", "Nada"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
                     Text(if (semi == 0) tr("Original", "Asli") else (if (semi > 0) "+$semi" else "$semi"), style = AppTheme.type.subhead, color = c.secondaryLabel)
                 }
-                Slider(
+                GlassSlider(
                     value = semi.toFloat(),
                     onValueChange = { v -> semi = v.roundToInt(); applyPitch() },
                     valueRange = -6f..6f,
@@ -207,7 +209,7 @@ fun SuaraSheet(connection: PlayerConnection, onClose: () -> Unit, onStudio: () -
                     Text(tr("Room", "Ruang"), style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
                     Text(roomNames[reverb], style = AppTheme.type.subhead, color = c.secondaryLabel)
                 }
-                Slider(
+                GlassSlider(
                     value = reverb.toFloat(),
                     onValueChange = { v ->
                         reverb = v.roundToInt()

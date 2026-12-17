@@ -58,8 +58,7 @@ fun UpdateSheet() {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(c.elevated)
+                .glassCard(22.dp)
                 .padding(22.dp),
         ) {
             Text(tr("Update Available", "Güncelleme Var"), style = AppTheme.type.title2, color = c.label)
@@ -180,8 +179,7 @@ fun CrashReportSheet() {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(c.elevated)
+                .glassCard(22.dp)
                 .padding(22.dp),
         ) {
             Text(tr("Aurova Crashed", "Aurova Çöktü"), style = AppTheme.type.title2, color = c.label)

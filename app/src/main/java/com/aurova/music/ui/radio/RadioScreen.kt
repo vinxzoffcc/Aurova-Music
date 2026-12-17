@@ -1,5 +1,7 @@
 package com.aurova.music.ui.radio
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -213,8 +215,7 @@ private fun PersonalStationCard(song: SongItem, modifier: Modifier, onClick: () 
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(c.elevated),
+                .glassCard(14.dp),
             contentAlignment = Alignment.Center,
         ) {
             com.aurova.music.ui.components.BlurredImage(song.thumbnailUrl, Modifier.fillMaxSize()) {

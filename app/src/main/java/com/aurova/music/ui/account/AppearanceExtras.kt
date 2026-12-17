@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSlider
+
 import com.aurova.music.ui.components.GlassSwitch
 
 import androidx.compose.foundation.background
@@ -101,7 +103,7 @@ fun PrefSlider(key: String, title: String, min: Float, max: Float, default: Floa
     var v by remember { mutableFloatStateOf(ExtraPrefs.float(ctx, key, default)) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Row { Text(title, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f)); Text(label(v), style = AppTheme.type.body, color = c.secondaryLabel) }
-        Slider(v, { v = it; ExtraPrefs.setFloat(ctx, key, it) }, valueRange = min..max,
+        GlassSlider(v, { v = it; ExtraPrefs.setFloat(ctx, key, it) }, valueRange = min..max,
             colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Amber, inactiveTrackColor = c.fill))
     }
 }

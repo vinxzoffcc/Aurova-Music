@@ -1,5 +1,7 @@
 package com.aurova.music.ui.player
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,8 +62,7 @@ internal fun PlayOnSheet(onDismiss: () -> Unit, openPhoneOutputs: () -> Unit) {
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(c.elevated)
+                .glassCard(22.dp)
                 .padding(vertical = 18.dp),
         ) {
             Text(

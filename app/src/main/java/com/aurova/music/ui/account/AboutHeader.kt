@@ -1,5 +1,7 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.foundation.layout.fillMaxSize
 import android.content.Intent
 import android.net.Uri
@@ -52,7 +54,7 @@ fun AboutHeader(onSupport: () -> Unit) {
 
     // Developer card
     Column(
-        Modifier.padding(horizontal = Gutter).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(c.elevated)
+        Modifier.padding(horizontal = Gutter).fillMaxWidth().glassCard(30.dp)
             .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(30.dp)),
     ) {
         Box(

@@ -1,5 +1,7 @@
 package com.aurova.music.ui.search
 
+import com.aurova.music.ui.components.glassCard
+
 import androidx.compose.ui.unit.sp
 import com.aurova.music.ui.theme.tr
 import androidx.compose.runtime.setValue
@@ -333,8 +335,7 @@ private fun TopCollection(item: CollectionItem, onClick: () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = Gutter)
             .then(Modifier.pressMenu(onClick = onClick, menu = { menus?.collection(item) }, pressedScale = 0.98f))
-            .clip(RoundedCornerShape(12.dp))
-            .background(c.elevated)
+            .glassCard(12.dp)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
