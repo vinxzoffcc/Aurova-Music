@@ -24,9 +24,9 @@ object CloudBackup {
 
     /** Stable cloud key for the signed-in account, or null when not signed in. */
     fun key(c: Context): String? {
-        // Keyed by the Firebase uid, which the database rules check against the signed-in account.
-        val uid = FirebaseAuth.uid() ?: return null
-        return "u_" + uid
+        val mail = ProfileStore.googleEmail(c)?.trim()?.lowercase() ?: return null
+        val h = java.security.MessageDigest.getInstance("SHA-256").digest(("aurova:" + mail).toByteArray())
+        return "g_" + h.joinToString("") { "%02x".format(it) }.take(40)
     }
 
     private fun http(url: String, method: String, body: String?): String {
@@ -48,7 +48,7 @@ object CloudBackup {
             val gz = ByteArrayOutputStream().also { o -> GZIPOutputStream(o).use { it.write(raw) } }.toByteArray()
             val now = System.currentTimeMillis()
             val body = JSONObject().put("ts", now).put("data", Base64.encodeToString(gz, Base64.NO_WRAP)).toString()
-            http(ChatRepo.dbUrl("${ChatRepo.DB}/users/_bk/$user.json"), "PUT", body)
+            http("${ChatRepo.DB}/users/_bk/$user.json", "PUT", body)
             p(c).edit().putLong("last", now).apply()
         }
     }
@@ -57,7 +57,7 @@ object CloudBackup {
     suspend fun restore(c: Context): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val u = key(c) ?: error("no account")
-            val body = http(ChatRepo.dbUrl("${ChatRepo.DB}/users/_bk/$u.json"), "GET", null)
+            val body = http("${ChatRepo.DB}/users/_bk/$u.json", "GET", null)
             if (body == "null" || body.isBlank()) error("not found")
             val o = JSONObject(body)
             val gz = Base64.decode(o.getString("data"), Base64.DEFAULT)

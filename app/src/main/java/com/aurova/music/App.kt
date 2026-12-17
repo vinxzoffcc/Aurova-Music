@@ -12,7 +12,6 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         com.aurova.music.data.ProblemReport.init(this)
-        com.aurova.music.data.FirebaseAuth.attach(this)
         com.enes.innertube.InnerTube.logger = { android.util.Log.i("Aurova", it) }
         com.aurova.music.data.ImagePrefetcher.init(this)
         com.aurova.music.data.LyricsStore.init(this)
