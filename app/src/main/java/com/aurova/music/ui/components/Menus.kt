@@ -1,5 +1,9 @@
 package com.aurova.music.ui.components
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+
 import com.aurova.music.ui.theme.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -753,6 +757,9 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
     }
     val close = { controller.playlistSheet = null }
     val fade by animateFloatAsState(if (songs != null) 1f else 0f, tween(260), label = "sheetScrim")
+    val listState = rememberLazyListState()
+    var hoverKey by remember { mutableStateOf<Any?>(null) }
+    val haptic = LocalHapticFeedback.current
 
     Box(Modifier.fillMaxSize()) {
         OverlayScrim(backdrop, { fade }) { close() }
@@ -800,15 +807,46 @@ private fun PlaylistSheetLayer(controller: OverlayController, connection: Player
                     null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = c.secondaryLabel, strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
                     }
-                    else -> LazyColumn {
-                        items(list, key = { it.playlistId }) { option ->
-                            SheetRow(
-                                artwork = option.thumbnailUrl,
-                                label = option.title,
-                                trailing = if (option.containsSongs) Icons.Rounded.Check else null,
-                            ) {
-                                connection.addToPlaylist(option.playlistId, option.title, shownSongs)
-                                close()
+                    else -> {
+                        // Hold a row, then slide the finger: the row under it lights up, lifting adds the song there.
+                        fun keyAt(y: Float): Any? =
+                            listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.key
+                        fun pick(option: PlaylistOption) {
+                            connection.addToPlaylist(option.playlistId, option.title, shownSongs)
+                            close()
+                        }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.pointerInput(list) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { o ->
+                                        hoverKey = keyAt(o.y)
+                                        if (hoverKey != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    },
+                                    onDrag = { change, _ ->
+                                        change.consume()
+                                        val k = keyAt(change.position.y)
+                                        if (k != hoverKey) {
+                                            hoverKey = k
+                                            if (k != null) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        val k = hoverKey
+                                        hoverKey = null
+                                        list.firstOrNull { it.playlistId == k }?.let { pick(it) }
+                                    },
+                                    onDragCancel = { hoverKey = null },
+                                )
+                            },
+                        ) {
+                            items(list, key = { it.playlistId }) { option ->
+                                SheetRow(
+                                    artwork = option.thumbnailUrl,
+                                    label = option.title,
+                                    trailing = if (option.containsSongs) Icons.Rounded.Check else null,
+                                    highlighted = hoverKey == option.playlistId,
+                                ) { pick(option) }
                             }
                         }
                     }
@@ -825,12 +863,14 @@ private fun SheetRow(
     artwork: String? = null,
     accent: Boolean = false,
     trailing: ImageVector? = null,
+    highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
     val c = AppTheme.colors
     Row(
         Modifier
             .fillMaxWidth()
+            .background(if (highlighted) c.fill else Color.Transparent)
             .pressMenu(onClick = onClick, menu = null, highlight = true)
             .padding(horizontal = 20.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
