@@ -518,20 +518,38 @@ fun AccountScreen(onBack: () -> Unit, onSignIn: () -> Unit, onSettings: () -> Un
             ) {
                 Text(tr("License", "Lisensi"), style = AppTheme.type.subhead, color = c.label, modifier = Modifier.clickable { showLicense = true })
             }
-            if (showLicense) androidx.compose.ui.window.Dialog(onDismissRequest = { showLicense = false }) {
-                Column(Modifier.clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(22.dp)) {
+            if (showLicense) androidx.compose.ui.window.Dialog(
+                onDismissRequest = { showLicense = false },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                val lctx = androidx.compose.ui.platform.LocalContext.current
+                val licenseText = remember {
+                    runCatching { lctx.assets.open("license/GPL-3.0.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
+                }
+                val noticeText = remember {
+                    runCatching { lctx.assets.open("license/NOTICE.txt").bufferedReader().use { it.readText() } }.getOrDefault("")
+                }
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 40.dp)
+                        .clip(RoundedCornerShape(28.dp)).background(c.elevated).padding(20.dp),
+                ) {
                     Text(tr("License", "Lisensi"), style = AppTheme.type.title3, color = c.label)
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        tr("Free software, GPL-3.0. No warranty. \u00A9 2026 Jaky.",
-                            "Perangkat lunak bebas, GPL-3.0. Tanpa garansi. \u00A9 2026 Jaky."),
+                        tr("Free software, GPL-3.0. No warranty. \u00A9 2026 Jaky.", "Perangkat lunak bebas, GPL-3.0. Tanpa garansi. \u00A9 2026 Jaky."),
                         style = AppTheme.type.footnote, color = c.secondaryLabel,
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Column(Modifier.weight(1f).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                        if (noticeText.isNotBlank()) Text(noticeText, style = AppTheme.type.footnote, color = c.secondaryLabel)
+                        Spacer(Modifier.height(14.dp))
+                        Text(licenseText, style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    }
+                    Spacer(Modifier.height(12.dp))
                     Box(
                         Modifier.fillMaxWidth().bounceClick(0.95f) { showLicense = false }.clip(RoundedCornerShape(20.dp)).background(c.fill).padding(vertical = 13.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("OK", style = AppTheme.type.body, color = c.label) }
+                    ) { Text(tr("Close", "Tutup"), style = AppTheme.type.body, color = c.label) }
                 }
             }
         }
