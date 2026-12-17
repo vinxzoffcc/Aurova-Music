@@ -125,6 +125,7 @@ fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
     val startSpeed by settings.startSpeedIndex.collectAsStateWithLifecycle()
     val volumeCap by settings.volumeCap.collectAsStateWithLifecycle()
     val noisy by settings.noisyPause.collectAsStateWithLifecycle()
+    val ignoreFocus by settings.ignoreAudioFocus.collectAsStateWithLifecycle()
     val screenOff by settings.screenOffSaving.collectAsStateWithLifecycle()
     val notif by settings.notifDetail.collectAsStateWithLifecycle()
     val repeatNow by connection.repeatMode.collectAsStateWithLifecycle()
@@ -199,6 +200,23 @@ fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
             modifier = Modifier.fillMaxWidth(),
             hint = tr("Pauses music when headphones come off.", "Musik jeda saat headphone dicabut."),
         )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(tr("Play while gaming", "Putar sambil main game"), style = AppTheme.type.body, color = c.label)
+                Text(
+                    tr("Keep music on when ML or other apps take audio focus.", "Musik tetap jalan saat main ML / app lain ambil audio."),
+                    style = AppTheme.type.footnote, color = c.secondaryLabel,
+                )
+            }
+            GlassSwitch(
+                checked = ignoreFocus,
+                onCheckedChange = settings::setIgnoreAudioFocus,
+                colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White),
+            )
+        }
         com.aurova.music.ui.components.ChoiceRow(
             title = tr("Battery saver, screen off", "Hemat baterai layar mati"),
             options = listOf(0, 1, 2),
