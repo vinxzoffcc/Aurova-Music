@@ -2,6 +2,7 @@ package com.aurova.music.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +35,7 @@ fun <T> ChoiceRow(
     label: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    hint: String? = null,
 ) {
     val c = AppTheme.colors
     var open by remember { mutableStateOf(false) }
@@ -42,7 +44,10 @@ fun <T> ChoiceRow(
             Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = AppTheme.type.body, color = c.label)
+                if (hint != null) Text(hint, style = AppTheme.type.footnote, color = c.secondaryLabel)
+            }
             Text(label(selected), style = AppTheme.type.body, color = c.secondaryLabel)
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Rounded.UnfoldMore, null, tint = c.secondaryLabel, modifier = Modifier.size(18.dp))

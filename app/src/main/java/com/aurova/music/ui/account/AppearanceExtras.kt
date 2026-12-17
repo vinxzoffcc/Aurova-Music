@@ -108,7 +108,7 @@ fun PrefSlider(key: String, title: String, min: Float, max: Float, default: Floa
 
 /** A dropdown row that stores the chosen index in ExtraPrefs. */
 @Composable
-fun PrefPick(key: String, title: String, labels: List<String>, default: Int) {
+fun PrefPick(key: String, title: String, labels: List<String>, default: Int, hint: String? = null) {
     val ctx = LocalContext.current
     var sel by remember { mutableIntStateOf(ExtraPrefs.int(ctx, key, default)) }
     com.aurova.music.ui.components.ChoiceRow(
@@ -118,6 +118,7 @@ fun PrefPick(key: String, title: String, labels: List<String>, default: Int) {
         label = { labels[it] },
         onSelect = { sel = it; ExtraPrefs.setInt(ctx, key, it) },
         modifier = Modifier.fillMaxWidth(),
+        hint = hint,
     )
 }
 
@@ -178,10 +179,12 @@ fun LyricsExtras() {
         PrefPick(
             ExtraPrefs.LYRIC_LANG, tr("Lyrics language", "Bahasa lirik"),
             listOf(tr("Original", "Asli"), tr("Translation", "Terjemahan"), tr("Both", "Keduanya")), 2,
+            hint = tr("Original or translated lyrics.", "Lirik asli atau terjemahan."),
         )
         PrefPick(
             ExtraPrefs.LYRIC_CACHE, tr("Lyrics cache size", "Ukuran cache lirik"),
             listOf(tr("Small", "Kecil"), tr("Medium", "Sedang"), tr("Large", "Besar")), 2,
+            hint = tr("How much lyrics the app keeps on the phone.", "Batas simpan lirik di HP."),
         )
         PrefToggle("lyricCenter", tr("Center the lines", "Rata tengah"), tr("Lines sit in the middle instead of the left.", "Baris lirik di tengah, bukan di kiri."), false)
         PrefToggle("lyricBlur", tr("Blur other lines", "Buramkan baris lain"), tr("Only the current line stays sharp.", "Hanya baris yang dinyanyikan yang tajam."), false)

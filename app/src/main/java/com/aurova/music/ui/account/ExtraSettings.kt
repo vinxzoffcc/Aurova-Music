@@ -58,12 +58,12 @@ fun ExtraSettings() {
         )
         Toggle(
             ExtraPrefs.KEEP_AWAKE, tr("Keep screen on in player", "Layar tetap nyala di pemutar"),
-            tr("Layar nyala selama lagu diputar.", "Layar tidak mati selama pemutar terbuka dan lagu berjalan."),
+            tr("Screen stays on in the player.", "Layar tetap nyala di pemutar."),
             ExtraPrefs.keepScreenOn(ctx),
         )
         Toggle(
             ExtraPrefs.SHOW_TOTAL, tr("Show total time", "Tampilkan total durasi"),
-            tr("Right side of the player shows song length instead of time left.", "Sisi kanan pemutar menampilkan panjang lagu, bukan sisa waktu."),
+            tr("Shows song length, not time left.", "Panjang lagu, bukan sisa waktu."),
             ExtraPrefs.bool(ctx, ExtraPrefs.SHOW_TOTAL, false),
         )
         // Image cache cleaner
@@ -137,6 +137,7 @@ fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
             label = { v -> when (v) { 1 -> tr("After 3 s", "Tunggu 3 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
             onSelect = { settings.setNextDelay(it) },
             modifier = Modifier.fillMaxWidth(),
+            hint = tr("Pause before the next song starts.", "Lanjut lagu berikutnya setelah jeda."),
         )
         com.aurova.music.ui.components.ChoiceRow(
             title = tr("Repeat", "Ulangi"),
@@ -196,6 +197,7 @@ fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
             label = { v -> when (v) { 1 -> tr("After 5 s", "5 detik"); 2 -> tr("Off", "Mati"); else -> tr("Right away", "Langsung") } },
             onSelect = { settings.setNoisyPause(it) },
             modifier = Modifier.fillMaxWidth(),
+            hint = tr("Pauses music when headphones come off.", "Musik jeda saat headphone dicabut."),
         )
         com.aurova.music.ui.components.ChoiceRow(
             title = tr("Battery saver, screen off", "Hemat baterai layar mati"),
@@ -204,6 +206,7 @@ fun PlaybackExtras(connection: com.aurova.music.playback.PlayerConnection) {
             label = { v -> when (v) { 1 -> tr("Light", "Ringan"); 2 -> tr("Strong", "Kuat"); else -> tr("Off", "Mati") } },
             onSelect = { settings.setScreenOffSaving(it) },
             modifier = Modifier.fillMaxWidth(),
+            hint = tr("Saves battery while the screen is off.", "Hemat baterai saat layar mati."),
         )
         com.aurova.music.ui.components.ChoiceRow(
             title = tr("Song notification", "Notifikasi lagu"),
