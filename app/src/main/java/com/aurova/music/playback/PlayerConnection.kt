@@ -764,6 +764,11 @@ class PlayerConnection @Inject constructor(
         _speed.value = speed
     }
 
+    /** Pitch (key) on its own: speed stays as it is. 1f is normal. */
+    fun setPitch(pitch: Float) = withController { c ->
+        c.playbackParameters = androidx.media3.common.PlaybackParameters(c.playbackParameters.speed, pitch)
+    }
+
     /**
      * Station styles (Settings): "familiar" mixes your favorites and most-played songs by the
      * same artists into YouTube's radio, "discovery" drops songs you already play a lot,
