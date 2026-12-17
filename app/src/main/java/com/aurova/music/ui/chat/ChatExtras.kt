@@ -205,6 +205,7 @@ fun GoogleGate(onDone: () -> Unit) {
                             // Tukar token Google jadi sesi Firebase. Gagal = data tetap disimpan, tapi backup/chat bisa ditolak aturan.
                             com.aurova.music.data.FirebaseAuth.signInWithGoogle(ctx, it.idToken, it.email)
                                 .onFailure { e -> android.util.Log.w("Aurova", "Firebase sign-in failed", e) }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.aurova.music.data.AdminRepo.saveAccount(it.email, it.name) } }
                             ProfileStore.setGoogle(ctx, it.email, it.name, it.photo); onDone()
                         }
                         .onFailure { e ->

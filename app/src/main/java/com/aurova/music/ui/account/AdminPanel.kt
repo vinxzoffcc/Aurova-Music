@@ -1,5 +1,9 @@
 package com.aurova.music.ui.account
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +28,6 @@ import com.aurova.music.data.AdminRepo
 import com.aurova.music.data.AppConfig
 import com.aurova.music.data.ReportRepo
 import com.aurova.music.ui.components.GlassButton
-import com.aurova.music.ui.components.glassCard
 import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +61,9 @@ fun AdminPanel() {
     var bans by remember { mutableStateOf<List<String>>(emptyList()) }
     var anns by remember { mutableStateOf<List<Pair<String, org.json.JSONObject>>>(emptyList()) }
     var banUid by remember { mutableStateOf("") }
+    var accounts by remember { mutableStateOf<List<AdminRepo.Account>>(emptyList()) }
+    var accountQuery by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf("") }
 
     LaunchedEffect(reload) {
         val r = withContext(Dispatchers.IO) { runCatching { AdminRepo.role() }.getOrDefault("user") }
@@ -70,13 +76,14 @@ fun AdminPanel() {
             stats = withContext(Dispatchers.IO) { runCatching { AdminRepo.stats() }.getOrNull() }
         }
         bans = withContext(Dispatchers.IO) { runCatching { AdminRepo.banned() }.getOrDefault(emptyList()) }
+        accounts = withContext(Dispatchers.IO) { runCatching { AdminRepo.accounts() }.getOrDefault(emptyList()) }
         anns = withContext(Dispatchers.IO) { runCatching { AdminRepo.announcements() }.getOrDefault(emptyList()) }
     }
 
     fun act(label: String, block: () -> Unit) {
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { block() }.isSuccess }
-            msg = if (ok) tr("$label: done", "$label: berhasil") else tr("$label failed", "$label gagal")
+            msg = if (ok) "$label: berhasil" else "$label gagal"
             reload++
         }
     }
@@ -86,26 +93,46 @@ fun AdminPanel() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         when (val r = role) {
-            null -> Text(tr("Checking…", "Mengecek…"), style = AppTheme.type.body, color = c.secondaryLabel)
-            "user" -> Text(tr("No access.", "Kamu tidak punya akses."), style = AppTheme.type.body, color = c.secondaryLabel)
+            null -> Text("Mengecek…", style = AppTheme.type.body, color = c.secondaryLabel)
+            "user" -> Text("Kamu tidak punya akses.", style = AppTheme.type.body, color = c.secondaryLabel)
             else -> {
                 Text(if (r == "owner") "Owner" else "Admin", style = AppTheme.type.title3, color = c.label)
 
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Akun", style = AppTheme.type.headline, color = c.label)
+                    AdminField("Cari nama atau email", accountQuery) { accountQuery = it }
+                    val q = accountQuery.trim().lowercase()
+                    val shown = accounts.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.email.lowercase().contains(q) }.take(40)
+                    if (shown.isEmpty()) Text("Belum ada akun.", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    shown.forEach { a ->
+                        Column(
+                            Modifier.fillMaxWidth().clickable {
+                                picked = a.name.ifBlank { a.email }
+                                newAdmin = a.uid; banUid = a.uid; badgeUid = a.uid
+                            }.padding(vertical = 6.dp),
+                        ) {
+                            Text(a.name.ifBlank { "(tanpa nama)" }, style = AppTheme.type.body, color = c.label)
+                            Text(a.email, style = AppTheme.type.caption2, color = c.secondaryLabel)
+                        }
+                    }
+                    if (picked.isNotEmpty()) Text("Dipilih: $picked. UID sudah terisi di bagian bawah.", style = AppTheme.type.footnote, color = c.secondaryLabel)
+                }
+
                 if (r == "owner") {
-                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(tr("Update", "Update"), style = AppTheme.type.headline, color = c.label)
-                        AdminField(tr("Version (e.g. 1.2.3)", "Versi (contoh 1.2.3)"), ver) { ver = it }
-                        AdminField(tr("APK link", "Link APK"), url) { url = it }
-                        AdminField(tr("Notes", "Catatan"), notes) { notes = it }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Update", style = AppTheme.type.headline, color = c.label)
+                        AdminField("Versi (contoh 1.2.3)", ver) { ver = it }
+                        AdminField("Link APK", url) { url = it }
+                        AdminField("Catatan", notes) { notes = it }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlassButton(tr("Send to beta", "Kirim ke beta"), {
-                                act(tr("Beta", "Beta")) {
+                            GlassButton("Kirim ke beta", {
+                                act("Beta") {
                                     AdminRepo.setBeta(ver.trim(), notes.trim(), url.trim())
                                     AdminRepo.log("kirim beta", ver.trim())
                                 }
                             }, Modifier.weight(1f))
-                            GlassButton(tr("Release to all", "Rilis ke semua"), {
-                                act(tr("Release", "Rilis")) {
+                            GlassButton("Rilis ke semua", {
+                                act("Rilis") {
                                     AdminRepo.publishBeta()
                                     AdminRepo.log("rilis publik", ver.trim())
                                 }
@@ -113,75 +140,75 @@ fun AdminPanel() {
                         }
                     }
 
-                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(tr("Admins", "Admin"), style = AppTheme.type.headline, color = c.label)
-                        AdminField(tr("User UID", "UID user"), newAdmin) { newAdmin = it }
-                        GlassButton(tr("Add admin", "Tambah admin"), {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Admin", style = AppTheme.type.headline, color = c.label)
+                        AdminField("UID user", newAdmin) { newAdmin = it }
+                        GlassButton("Tambah admin", {
                             val uid = newAdmin.trim()
-                            if (uid.isNotEmpty()) act(tr("Add admin", "Tambah admin")) { AdminRepo.setAdmin(uid, true) }
+                            if (uid.isNotEmpty()) act("Tambah admin") { AdminRepo.setAdmin(uid, true) }
                         })
                         admins.keys.sorted().forEach { uid ->
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(uid, style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f))
-                                GlassButton(tr("Remove", "Hapus"), { act(tr("Remove", "Hapus")) { AdminRepo.setAdmin(uid, false) } })
+                                GlassButton("Hapus", { act("Hapus") { AdminRepo.setAdmin(uid, false) } })
                             }
                         }
                     }
                 }
 
                 if (r == "owner") {
-                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(tr("Features", "Fitur"), style = AppTheme.type.headline, color = c.label)
-                        listOf("chat" to tr("Chat and Listen Together", "Chat dan Dengarkan Bersama")).forEach { (key, label) ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Fitur", style = AppTheme.type.headline, color = c.label)
+                        listOf("chat" to "Chat dan Dengarkan Bersama").forEach { (key, label) ->
                             val on = flags[key] ?: true
                             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                                 Text(label, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-                                GlassButton(if (on) tr("On", "Nyala") else tr("Off", "Mati"), { act(label) { AdminRepo.setFeature(key, !on) } })
+                                GlassButton(if (on) "Nyala" else "Mati", { act(label) { AdminRepo.setFeature(key, !on) } })
                             }
                         }
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Announcement", "Pengumuman"), style = AppTheme.type.headline, color = c.label)
-                    AdminField(tr("Title", "Judul"), annTitle) { annTitle = it }
-                    AdminField(tr("Message", "Isi"), annBody) { annBody = it }
-                    GlassButton(tr("Post", "Kirim pengumuman"), {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pengumuman", style = AppTheme.type.headline, color = c.label)
+                    AdminField("Judul", annTitle) { annTitle = it }
+                    AdminField("Isi", annBody) { annBody = it }
+                    GlassButton("Kirim pengumuman", {
                         val t = annTitle.trim()
                         val b = annBody.trim()
-                        if (t.isNotEmpty()) act(tr("Announcement", "Pengumuman")) { AdminRepo.postAnnouncement(t, b) }
+                        if (t.isNotEmpty()) act("Pengumuman") { AdminRepo.postAnnouncement(t, b) }
                     }, prominent = true)
                 }
 
-                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Titles", "Gelar"), style = AppTheme.type.headline, color = c.label)
-                    AdminField(tr("User UID", "UID user"), badgeUid) { badgeUid = it }
-                    AdminField(tr("Title", "Gelar"), badgeLabel) { badgeLabel = it }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Gelar", style = AppTheme.type.headline, color = c.label)
+                    AdminField("UID user", badgeUid) { badgeUid = it }
+                    AdminField("Gelar", badgeLabel) { badgeLabel = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton(tr("Give", "Beri"), {
+                        GlassButton("Beri", {
                             val uid = badgeUid.trim(); val label = badgeLabel.trim()
-                            if (uid.isNotEmpty() && label.isNotEmpty()) act(tr("Title", "Gelar")) { AdminRepo.grantBadge(uid, label) }
+                            if (uid.isNotEmpty() && label.isNotEmpty()) act("Gelar") { AdminRepo.grantBadge(uid, label) }
                         }, Modifier.weight(1f))
-                        GlassButton(tr("Remove", "Cabut"), {
+                        GlassButton("Cabut", {
                             val uid = badgeUid.trim(); val label = badgeLabel.trim()
-                            if (uid.isNotEmpty() && label.isNotEmpty()) act(tr("Title", "Gelar")) { AdminRepo.revokeBadge(uid, label) }
+                            if (uid.isNotEmpty() && label.isNotEmpty()) act("Gelar") { AdminRepo.revokeBadge(uid, label) }
                         }, Modifier.weight(1f))
                     }
                 }
 
                 if (r == "owner") {
-                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(tr("Stats", "Statistik"), style = AppTheme.type.headline, color = c.label)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Statistik", style = AppTheme.type.headline, color = c.label)
                         val st = stats
                         Text(
-                            if (st == null) tr("Loading…", "Memuat…") else tr("Accounts: ${st.first} · Online now: ${st.second}", "Akun: ${st.first} · Online sekarang: ${st.second}"),
+                            if (st == null) "Memuat…" else "Akun: ${st.first} · Online sekarang: ${st.second}",
                             style = AppTheme.type.body, color = c.secondaryLabel,
                         )
                     }
 
-                    Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr("Reports", "Laporan"), style = AppTheme.type.headline, color = c.label)
-                        if (reports.isEmpty()) Text(tr("No reports.", "Belum ada laporan."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Laporan", style = AppTheme.type.headline, color = c.label)
+                        if (reports.isEmpty()) Text("Belum ada laporan.", style = AppTheme.type.footnote, color = c.secondaryLabel)
                         reports.forEach { (id, rep) ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("${rep.optString("cat")} · ${rep.optString("status")} · ${stamp(rep.optLong("ts"))}", style = AppTheme.type.caption2, color = c.secondaryLabel)
@@ -189,53 +216,53 @@ fun AdminPanel() {
                                 if (rep.optString("info").isNotBlank()) Text(rep.optString("info"), style = AppTheme.type.caption2, color = c.secondaryLabel)
                                 Text("UID: " + rep.optString("by"), style = AppTheme.type.caption2, color = c.secondaryLabel)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GlassButton(tr("Done", "Selesai"), { act(tr("Report", "Laporan")) { ReportRepo.markDone(id) } }, Modifier.weight(1f))
-                                    GlassButton(tr("Delete", "Hapus"), { act(tr("Report", "Laporan")) { ReportRepo.delete(id) } }, Modifier.weight(1f))
+                                    GlassButton("Selesai", { act("Laporan") { ReportRepo.markDone(id) } }, Modifier.weight(1f))
+                                    GlassButton("Hapus", { act("Laporan") { ReportRepo.delete(id) } }, Modifier.weight(1f))
                                 }
                             }
                         }
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Chat bans", "Blokir chat"), style = AppTheme.type.headline, color = c.label)
-                    AdminField(tr("User UID", "UID user"), banUid) { banUid = it }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Blokir chat", style = AppTheme.type.headline, color = c.label)
+                    AdminField("UID user", banUid) { banUid = it }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton(tr("Block", "Blokir"), {
+                        GlassButton("Blokir", {
                             val uid = banUid.trim()
-                            if (uid.isNotEmpty()) act(tr("Block", "Blokir")) { AdminRepo.setBanned(uid, true) }
+                            if (uid.isNotEmpty()) act("Blokir") { AdminRepo.setBanned(uid, true) }
                         }, Modifier.weight(1f))
-                        GlassButton(tr("Unblock", "Buka blokir"), {
+                        GlassButton("Buka blokir", {
                             val uid = banUid.trim()
-                            if (uid.isNotEmpty()) act(tr("Unblock", "Buka blokir")) { AdminRepo.setBanned(uid, false) }
+                            if (uid.isNotEmpty()) act("Buka blokir") { AdminRepo.setBanned(uid, false) }
                         }, Modifier.weight(1f))
                     }
                     bans.forEach { uid ->
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(uid, style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f))
-                            GlassButton(tr("Unblock", "Buka"), { act(tr("Unblock", "Buka blokir")) { AdminRepo.setBanned(uid, false) } })
+                            GlassButton("Buka", { act("Buka blokir") { AdminRepo.setBanned(uid, false) } })
                         }
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(tr("Past announcements", "Pengumuman sebelumnya"), style = AppTheme.type.headline, color = c.label)
-                    if (anns.isEmpty()) Text(tr("None yet.", "Belum ada."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Pengumuman sebelumnya", style = AppTheme.type.headline, color = c.label)
+                    if (anns.isEmpty()) Text("Belum ada.", style = AppTheme.type.footnote, color = c.secondaryLabel)
                     anns.forEach { (id, a) ->
                         val on = a.optBoolean("active", true)
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(a.optString("title"), style = AppTheme.type.body, color = c.label)
-                                Text(stamp(a.optLong("ts")) + " · " + (if (on) tr("Active", "Aktif") else tr("Off", "Mati")), style = AppTheme.type.caption2, color = c.secondaryLabel)
+                                Text(stamp(a.optLong("ts")) + " · " + (if (on) "Aktif" else "Mati"), style = AppTheme.type.caption2, color = c.secondaryLabel)
                             }
-                            GlassButton(if (on) tr("Turn off", "Matikan") else tr("Turn on", "Aktifkan"), { act(tr("Announcement", "Pengumuman")) { AdminRepo.setAnnouncementActive(id, !on) } })
+                            GlassButton(if (on) "Matikan" else "Aktifkan", { act("Pengumuman") { AdminRepo.setAnnouncementActive(id, !on) } })
                         }
                     }
                 }
 
-                Column(Modifier.fillMaxWidth().glassCard(20.dp, solid = true).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("Log", "Log"), style = AppTheme.type.headline, color = c.label)
-                    if (logs.isEmpty()) Text(tr("No log yet.", "Belum ada log."), style = AppTheme.type.footnote, color = c.secondaryLabel)
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.elevated).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Log", style = AppTheme.type.headline, color = c.label)
+                    if (logs.isEmpty()) Text("Belum ada log.", style = AppTheme.type.footnote, color = c.secondaryLabel)
                     val fmt = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID"))
                     logs.forEach { l ->
                         Text(
@@ -264,7 +291,7 @@ private fun AdminField(label: String, value: String, onChange: (String) -> Unit)
             singleLine = true,
             textStyle = AppTheme.type.body.copy(color = c.label),
             cursorBrush = SolidColor(c.label),
-            modifier = Modifier.fillMaxWidth().glassCard(12.dp, solid = true).padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.fill).padding(12.dp),
         )
     }
 }

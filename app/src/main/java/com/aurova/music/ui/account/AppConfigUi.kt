@@ -32,7 +32,7 @@ fun ChatOrOff(onBack: () -> Unit, onSignIn: () -> Unit, onOpenProfile: () -> Uni
     if (flags["chat"] == false) {
         val c = AppTheme.colors
         Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(tr("Chat is off for now.", "Chat sedang dimatikan dulu."), style = AppTheme.type.body, color = c.secondaryLabel)
+            Text("Chat sedang dimatikan dulu.", style = AppTheme.type.body, color = c.secondaryLabel)
         }
     } else {
         ChatScreen(onBack = onBack, onSignIn = onSignIn, onOpenProfile = onOpenProfile)
@@ -59,7 +59,7 @@ fun AnnouncementHost() {
         ) {
             Text(current.title, style = AppTheme.type.title3, color = c.label)
             Text(current.body, style = AppTheme.type.body, color = c.secondaryLabel)
-            GlassButton(tr("Got it", "Oke"), {
+            GlassButton("Oke", {
                 prefs.edit().putString("seen", current.id).apply()
                 dismissed = true
             }, prominent = true)

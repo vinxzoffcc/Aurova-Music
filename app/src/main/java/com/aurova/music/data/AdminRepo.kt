@@ -158,4 +158,24 @@ object AdminRepo {
         ChatRepo.request("$DB/announcements/$id/active.json", "PUT", if (on) "true" else "false")
         log(if (on) "aktifkan pengumuman" else "matikan pengumuman", id)
     }
+
+    data class Account(val uid: String, val email: String, val name: String)
+
+    /** Daftar akun yang pernah login. Owner dan admin saja. */
+    fun accounts(): List<Account> {
+        val body = ChatRepo.request("$DB/accounts.json", "GET", null).trim()
+        if (body.isEmpty() || body == "null") return emptyList()
+        val o = JSONObject(body)
+        return o.keys().asSequence().map { k ->
+            val a = o.optJSONObject(k)
+            Account(k, a?.optString("email").orEmpty(), a?.optString("name").orEmpty())
+        }.sortedBy { it.name.lowercase() }.toList()
+    }
+
+    /** Dipanggil user sendiri setelah login. Menulis ke akunnya sendiri saja. */
+    fun saveAccount(email: String, name: String) {
+        val me = FirebaseAuth.cachedUid() ?: return
+        val j = JSONObject().put("email", email).put("name", name).put("ts", System.currentTimeMillis())
+        ChatRepo.request("$DB/accounts/$me.json", "PUT", j.toString())
+    }
 }
