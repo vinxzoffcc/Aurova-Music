@@ -129,7 +129,11 @@ fun SettingsHome(account: AccountInfo?, onSection: (String) -> Unit, onIsland: (
         Column(Modifier.weight(1f)) {
             Text(name, style = AppTheme.type.title3, color = c.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (user != null) "@$user" else tr("Set up your profile", "Atur profil"),
+                when {
+                    user != null -> "@$user"
+                    ProfileStore.googleEmail(ctx) == null -> tr("Not signed in · Tap to sign in", "Belum masuk · Ketuk untuk masuk")
+                    else -> tr("Set up your profile", "Atur profil")
+                },
                 style = AppTheme.type.subhead, color = c.secondaryLabel, maxLines = 1,
             )
         }
