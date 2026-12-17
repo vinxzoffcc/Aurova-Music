@@ -28,6 +28,7 @@ object AppConfig {
     fun enabled(key: String): Boolean = _flags.value[key] ?: true
 
     fun refresh() {
+        runCatching { AdminRepo.touchAccount() }
         val me = FirebaseAuth.cachedUid()
         runCatching {
             val body = ChatRepo.request("${ChatRepo.DB}/config/features.json", "GET", null).trim()

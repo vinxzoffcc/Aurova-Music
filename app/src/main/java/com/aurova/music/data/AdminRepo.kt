@@ -172,6 +172,14 @@ object AdminRepo {
         }.sortedBy { it.name.lowercase() }.toList()
     }
 
+    /** Catat akun yang sedang login (nama dan email). Aman dipanggil tiap app dibuka. */
+    fun touchAccount() {
+        val ctx = FirebaseAuth.appContext() ?: return
+        val email = FirebaseAuth.current(ctx)?.email?.takeIf { it.isNotBlank() } ?: return
+        val name = ProfileStore.googleName(ctx) ?: email.substringBefore('@')
+        saveAccount(email, name)
+    }
+
     /** Dipanggil user sendiri setelah login. Menulis ke akunnya sendiri saja. */
     fun saveAccount(email: String, name: String) {
         val me = FirebaseAuth.cachedUid() ?: return

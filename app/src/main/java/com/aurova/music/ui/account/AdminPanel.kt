@@ -63,6 +63,7 @@ fun AdminPanel() {
     var reload by remember { mutableStateOf(0) }
 
     LaunchedEffect(reload) {
+        withContext(Dispatchers.IO) { AppConfig.refresh() }
         val r = withContext(Dispatchers.IO) { runCatching { AdminRepo.role() }.getOrDefault("user") }
         role = r
         if (r == "user") return@LaunchedEffect
@@ -138,6 +139,7 @@ fun AdminPanel() {
                 Text("Akun", style = AppTheme.type.headline, color = c.label)
                 Field("Cari", search) { search = it }
                 val q = search.trim().lowercase()
+                if (accounts.isEmpty()) Text("Belum ada akun. Muncul setelah user membuka app.", style = AppTheme.type.caption2, color = c.secondaryLabel)
                 accounts.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.email.lowercase().contains(q) }
                     .take(25)
                     .forEach { a ->

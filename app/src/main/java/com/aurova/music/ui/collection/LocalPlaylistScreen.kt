@@ -82,6 +82,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
     val menus = LocalMenus.current
     val pl = all.firstOrNull { it.id == id }
     var adding by remember { mutableStateOf(false) }
+    var coverSheet by remember { mutableStateOf(false) }
     // Sort is remembered per playlist: 0 = your order, 1 = title, 2 = artist.
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val sortPrefs = remember { ctx.getSharedPreferences("local_playlist_sort", android.content.Context.MODE_PRIVATE) }
@@ -139,7 +140,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = Color.White, modifier = Modifier.size(22.dp)) }
             Box(
                 Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 12.dp).size(42.dp)
-                    .clip(CircleShape).background(Color.White.copy(alpha = 0.95f))
+                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f))
                     .menuButton(Offset(0f, 40f)) {
                         MenuSpec(
                             title = pl.name,
@@ -160,7 +161,13 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                         )
                     },
                 contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Rounded.MoreHoriz, tr("More", "Lainnya"), tint = Color.Black, modifier = Modifier.size(22.dp)) }
+            ) { Icon(Icons.Rounded.MoreHoriz, tr("More", "Lainnya"), tint = Color.White, modifier = Modifier.size(22.dp)) }
+            // Pencil: change or remove the cover.
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(end = 70.dp, top = 12.dp).size(42.dp)
+                    .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).bounceClick(0.88f) { coverSheet = true },
+                contentAlignment = Alignment.Center,
+            ) { Icon(androidx.compose.material.icons.Icons.Rounded.Edit, trd("Cover", "Sampul"), tint = Color.White, modifier = Modifier.size(20.dp)) }
         }
 
         // ---- Play / Shuffle
@@ -251,10 +258,29 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         Spacer(Modifier.height(120.dp))
     }
 
+    // Sampul playlist: pilih foto atau hapus sampul (kembali ke gabungan sampul lagu).
+    if (coverSheet) {
+        Dialog(onDismissRequest = { coverSheet = false }) {
+            Column(Modifier.fillMaxWidth().glassCard(24.dp, solid = true).padding(vertical = 8.dp)) {
+                Text(trd("Playlist cover", "Sampul playlist"), style = AppTheme.type.headline, color = c.label, modifier = Modifier.padding(16.dp))
+                CoverAction(trd("Choose photo", "Pilih foto")) {
+                    coverSheet = false
+                    pickCover.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }
+                CoverAction(trd("Remove cover", "Hapus sampul")) {
+                    coverSheet = false
+                    runCatching { coverPrefs.edit().remove(id).apply() }
+                    cover = null
+                }
+            }
+        }
+    }
+
     if (adding && conn != null) {
         val recents by conn.library.recents.collectAsStateWithLifecycle()
         val favorites by conn.library.favorites.collectAsStateWithLifecycle()
-        val inList = pl.songs.map { it.id }.toSet()
+        val inList = remember { pl.songs.map { it.id }.toSet() }
+        var addedNow by remember { mutableStateOf(setOf<String>()) }
         val candidates: List<SongItem> = (favorites + recents).distinctBy { it.id }.filterNot { it.id in inList }
         // Search runs on YouTube Music (same search as the Search tab), after a short pause while typing.
         var results by remember { mutableStateOf<List<SongItem>?>(null) }
@@ -268,6 +294,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         Dialog(onDismissRequest = { adding = false; query = "" }) {
             Column(Modifier.glassCard(28.dp).padding(20.dp)) {
                 Text(tr("Add songs", "Tambah lagu"), style = AppTheme.type.title3, color = c.label)
+                if (addedNow.isNotEmpty()) Text(trd("${addedNow.size} added", "${addedNow.size} lagu ditambahkan"), style = AppTheme.type.footnote, color = c.secondaryLabel)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     tr("Search YouTube Music, or tap a song you played or liked.", "Cari di YouTube Music, atau tap lagu yang pernah kamu putar atau sukai."),
@@ -297,7 +324,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                 Column(Modifier.height(340.dp).verticalScroll(rememberScrollState())) {
                     shown.take(60).forEach { s ->
                         Row(
-                            Modifier.fillMaxWidth().bounceClick(0.97f) { LocalPlaylists.add(pl.id, listOf(s)) }.padding(vertical = 8.dp),
+                            Modifier.fillMaxWidth().bounceClick(0.97f) { LocalPlaylists.add(pl.id, listOf(s)); addedNow = addedNow + s.id }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(Modifier.size(44.dp).glassCard(8.dp)) {
@@ -308,7 +335,8 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                                 Text(s.title, style = AppTheme.type.headline, color = c.label, maxLines = 1)
                                 Text(s.artists, style = AppTheme.type.footnote, color = c.secondaryLabel, maxLines = 1)
                             }
-                            Icon(Icons.Rounded.Add, tr("Add", "Tambah"), tint = c.label, modifier = Modifier.size(20.dp))
+                            if (s.id in addedNow) Icon(Icons.Rounded.Check, trd("Added", "Sudah ditambahkan"), tint = c.label, modifier = Modifier.size(20.dp))
+                            else Icon(Icons.Rounded.Add, tr("Add", "Tambah"), tint = c.label, modifier = Modifier.size(20.dp))
                         }
                     }
                 }
@@ -351,5 +379,13 @@ private fun Collage(urls: List<String?>, modifier: Modifier) {
 private fun CollageTile(url: String?, modifier: Modifier) {
     Box(modifier.background(AppTheme.colors.elevated)) {
         if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun CoverAction(label: String, onClick: () -> Unit) {
+    val c = AppTheme.colors
+    Box(Modifier.fillMaxWidth().bounceClick(0.97f, onClick).padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Text(label, style = AppTheme.type.body, color = c.label)
     }
 }

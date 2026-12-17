@@ -56,6 +56,9 @@ object FirebaseAuth {
 
     fun uid(c: Context): String? = current(c)?.uid
 
+    /** Context aplikasi, kalau sudah di-init. */
+    fun appContext(): android.content.Context? = appCtx
+
     /** UID akun yang sedang login, dipakai dari thread mana pun setelah init(). */
     fun cachedUid(): String? = appCtx?.let { uid(it) }
 
