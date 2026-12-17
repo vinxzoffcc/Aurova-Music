@@ -2,6 +2,7 @@ package com.aurova.music.ui.player
 
 import com.aurova.music.ui.theme.tr
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Translate
@@ -876,6 +877,8 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
     val speed by connection.speed.collectAsStateWithLifecycle()
     val eq by connection.settings.eqPreset.collectAsStateWithLifecycle()
     val soundCheck by connection.settings.soundCheck.collectAsStateWithLifecycle()
+    val posterSong by PosterHost.song.collectAsStateWithLifecycle()
+    posterSong?.let { s -> PosterSheet(s, connection) { PosterHost.song.value = null } }
     // Tap opens the menu; hold opens it too and lets you steer it like a joystick.
     CircleButton(
         Icons.Rounded.MoreHoriz, tr("More", "Daha Fazla"),
@@ -901,6 +904,7 @@ private fun SongMoreMenu(song: SongItem, connection: PlayerConnection, onCollaps
                         at,
                     )
                 },
+                MenuAction(tr("Song poster", "Poster lagu"), Icons.Rounded.Image) { PosterHost.song.value = song },
                 MenuAction(tr("Ambient mode", "Mode ambient"), Icons.Rounded.Fullscreen) { connection.ambientOpen.value = true },
                 MenuAction(sleepLabel, Icons.Rounded.Bedtime) {
                     overlay.showMenu(
