@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
@@ -167,7 +168,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
                 Modifier.align(Alignment.TopEnd).padding(end = 70.dp, top = 12.dp).size(42.dp)
                     .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).bounceClick(0.88f) { coverSheet = true },
                 contentAlignment = Alignment.Center,
-            ) { Icon(androidx.compose.material.icons.Icons.Rounded.Edit, trd("Cover", "Sampul"), tint = Color.White, modifier = Modifier.size(20.dp)) }
+            ) { Icon(Icons.Rounded.Edit, trd("Cover", "Sampul"), tint = Color.White, modifier = Modifier.size(20.dp)) }
         }
 
         // ---- Play / Shuffle
