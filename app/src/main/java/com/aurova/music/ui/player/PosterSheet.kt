@@ -114,6 +114,13 @@ import com.aurova.music.ui.theme.trd
 import com.enes.innertube.models.SongItem
 import com.aurova.music.poster.enhance.PhotoEnhance
 import com.aurova.music.poster.enhance.enhancePhoto
+import com.aurova.music.poster.motion.PosterMotion
+import com.aurova.music.poster.motion.MotionCard
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -592,15 +599,24 @@ private fun PosterPreview(
     val moveNow by rememberUpdatedState(onMove)
     val firstCover = items.firstOrNull()?.song?.thumbnailUrl
     val photo = st.photo
-    val motion = rememberInfiniteTransition(label = "poster")
-    val phase by motion.animateFloat(
-        0f, (2 * Math.PI).toFloat(),
-        infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart), label = "phase",
-    )
-    val drift by motion.animateFloat(
-        1.06f, 1.16f,
-        infiniteRepeatable(tween(11000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "drift",
-    )
+    // The Auvalys motion engine (poster/motion): the cards bob and tilt, the light sweeps, the photo breathes.
+    val posterHPx = 1080f * (fh / fw)
+    val engine = remember(items.map { it.card.x to it.card.y }, posterHPx) {
+        PosterMotion(
+            lengthMs = 8000L,
+            rest = items.map { MotionCard(it.card.x * 1080f, it.card.y * posterHPx) },
+            posterW = 1080,
+            posterH = posterHPx.roundToInt(),
+        )
+    }
+    var nowMs by remember { mutableDoubleStateOf(0.0) }
+    LaunchedEffect(engine) {
+        val start = withFrameNanos { it }
+        while (true) withFrameNanos { nowMs = (it - start) / 1_000_000.0 }
+    }
+    val pose = engine.pose(nowMs)
+    val perPoster = fw / 1080f
+    val pxPerPoster = wPx / 1080f
     val family = if (st.font == "mono") FontFamily.Monospace else FontFamily.Default
     val weight = when (st.font) {
         "tebal" -> FontWeight.Black
@@ -618,7 +634,10 @@ private fun PosterPreview(
         }
         when {
             st.bg == "foto" && photo != null -> {
-                val img = Modifier.fillMaxSize().graphicsLayer { scaleX = drift; scaleY = drift }
+                val img = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = pose.bgZoom; scaleY = pose.bgZoom
+                    translationX = pose.bgDx * pxPerPoster; translationY = pose.bgDy * pxPerPoster
+                }
                 Image(
                     bitmap = photo.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
                     modifier = if (st.blur > 0) img.blur(st.blur.dp) else img,
@@ -639,7 +658,12 @@ private fun PosterPreview(
         }
         if (st.dark > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = st.dark)))
 
-        Column(capMod.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            capMod.padding(horizontal = 12.dp).graphicsLayer {
+                translationX = pose.frontDx * pxPerPoster; translationY = pose.frontDy * pxPerPoster
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             if (st.showTitle) Text(
                 st.title, color = Color.White, fontFamily = family, fontWeight = weight, fontSize = 15.sp,
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -650,18 +674,22 @@ private fun PosterPreview(
             )
         }
 
-        items.sortedBy { it.card.z }.forEachIndexed { i, item ->
+        items.withIndex().sortedBy { it.value.card.z }.forEach { (i, item) ->
             val id = item.song.id
             val p = item.card
             val isSel = selected == id
+            val mc = pose.cards.getOrNull(i)
             Column(
                 Modifier
-                    .offset(x = fw * p.x, y = fh * p.y)
+                    .offset(
+                        x = fw * p.x + perPoster * pose.cardMoves.getOrElse(i * 2) { 0f },
+                        y = fh * p.y + perPoster * pose.cardMoves.getOrElse(i * 2 + 1) { 0f },
+                    )
                     .width(fw * p.w)
                     .graphicsLayer {
-                        val b = sin(phase + i * 1.3f)
-                        rotationZ = p.rot + b * 1.2f
-                        translationY = b * 5f
+                        rotationZ = p.rot + (mc?.turn ?: 0f)
+                        rotationY = (mc?.tiltSide ?: 0f) * 0.25f
+                        rotationX = (mc?.tiltForward ?: 0f) * 0.25f
                     }
                     .clip(RoundedCornerShape(14.dp))
                     .background(cardColor(st.glass))
@@ -679,6 +707,21 @@ private fun PosterPreview(
                                 moveNow(id, drag.x / wPx, drag.y / hPx)
                             },
                         )
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        // the light sweep: a soft band across the glass, card after card
+                        val sweep = pose.sweeps.getOrElse(i) { -1f }
+                        if (sweep >= 0f) {
+                            val x0 = size.width * (-0.4f + sweep * 1.8f)
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.32f), Color.Transparent),
+                                    start = Offset(x0, 0f),
+                                    end = Offset(x0 + size.width * 0.4f, size.height),
+                                ),
+                            )
+                        }
                     }
                     .padding(7.dp),
             ) {
