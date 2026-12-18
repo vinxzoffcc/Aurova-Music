@@ -114,6 +114,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
             }
         })
         registerNoisyHandling(player)
+        LockScreenWake.register(this, player)
         fx.attach(player.audioSessionId)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) { fx.attach(audioSessionId); applyFx(player) }
@@ -630,6 +631,7 @@ class PlaybackService : androidx.media3.session.MediaLibraryService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(noisyReceiver) }
+        LockScreenWake.unregister(this)
         noisyPlayer = null
         releaseTail()
         fx.release()
