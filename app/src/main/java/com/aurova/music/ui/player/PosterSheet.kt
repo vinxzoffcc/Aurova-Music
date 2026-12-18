@@ -134,6 +134,7 @@ import com.aurova.music.poster.stickers.stickerHit
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
+import com.aurova.music.poster.cutout.PersonCutout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -184,6 +185,8 @@ private data class PosterStyle(
     val glass: String, val font: String, val titlePos: String, val title: String, val lyric: String,
     val showTitle: Boolean, val showStreak: Boolean, val streak: Int,
     val stickers: List<PosterSticker> = emptyList(),
+    /** The person cut out of the photo, drawn in front of the cards. */
+    val person: Bitmap? = null,
 )
 
 /** Card slots from the web mockup (its percent math, turned into fractions). */
@@ -273,6 +276,14 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     val stickers = remember { mutableStateListOf<PosterSticker>() }
     var selSticker by remember { mutableStateOf<String?>(null) }
     var cutSource by remember { mutableStateOf<Bitmap?>(null) }
+    // Orang di depan: the person cut out of the photo, on top of the cards (ML Kit, on the device).
+    var personOn by remember { mutableStateOf("off") }
+    var personImage by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(photo, personOn) {
+        val src = photo
+        personImage = if (src == null || personOn == "off") null
+        else withContext(Dispatchers.IO) { PersonCutout.cut(src) }
+    }
     var photoFxImage by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(photo, photoFx) {
         val src = photo
@@ -319,6 +330,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         glass = glass, font = font, titlePos = titlePos, title = title, lyric = lyric,
         showTitle = showTitle, showStreak = showStreak, streak = streak,
         stickers = stickers.toList(),
+        person = personImage,
     )
 
     fun clearOverrides() { over.clear(); selected = null }
@@ -399,6 +411,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     )
     val colorOpts = BG_COLORS.zip(listOf(tr("Blue", "Biru"), tr("Red", "Merah"), tr("Green", "Hijau"), tr("Black", "Hitam")))
     val glassOpts = listOf("kaca" to tr("iOS glass", "Kaca iOS"), "solid" to tr("Solid", "Solid"), "mati" to tr("Off", "Mati"))
+    val personOpts = listOf("off" to tr("Off", "Mati"), "on" to tr("On", "Nyala"))
     val fxOpts = listOf("off" to tr("Off", "Mati"), "sharp" to tr("Sharp", "Tajam"), "hd" to "HD")
     val blurOpts = BLURS.zip(listOf(tr("No", "Tidak"), tr("Light", "Ringan"), tr("Medium", "Sedang"), tr("Strong", "Kuat")))
     val darkOpts = DARKS.zip(listOf(tr("No", "Tidak"), tr("Medium", "Sedang"), tr("Strong", "Kuat")))
@@ -416,7 +429,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var confirmClose by remember { mutableStateOf(false) }
     val dirty = over.isNotEmpty() || photo != null || lyric.isNotEmpty() || title != song.title ||
         layoutKey != "lingkar" || count != 5 || ratio != 0 || bg != "sampul" || glass != "kaca" ||
-        blurLevel != 0 || darkLevel != 0f || photoFx != "off" || stickers.isNotEmpty() || font != "sistem" || titlePos != "atas" || !showTitle ||
+        blurLevel != 0 || darkLevel != 0f || photoFx != "off" || personOn != "off" || stickers.isNotEmpty() || font != "sistem" || titlePos != "atas" || !showTitle ||
         !showStreak || cardSize != "sedang" || quality != 1080
     fun requestClose() { if (dirty) confirmClose = true else onClose() }
     fun editSticker(uid: String, change: (PosterSticker) -> PosterSticker) {
@@ -557,6 +570,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         PickRow(tr("Glass effect", "Efek kaca"), labelOf(glassOpts, glass)) { picking = "glass" }
                         PickRow(tr("Blur", "Buram"), labelOf(blurOpts, blurLevel)) { picking = "blur" }
                         if (photo != null) PickRow(tr("Photo effect", "Efek foto"), labelOf(fxOpts, photoFx)) { picking = "fx" }
+                        if (photo != null) PickRow(tr("Person in front", "Orang di depan"), labelOf(personOpts, personOn)) { picking = "person" }
                         PickRow(tr("Darken", "Gelapkan"), labelOf(darkOpts, darkLevel)) { picking = "dark" }
                     }
                     "susunan" -> {
@@ -680,6 +694,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
             )
         }
         "fx" -> PickDialog(tr("Photo effect", "Efek foto"), fxOpts, photoFx, { v -> photoFx = v }) { picking = null }
+        "person" -> PickDialog(tr("Person in front", "Orang di depan"), personOpts, personOn, { v -> personOn = v }) { picking = null }
         "dark" -> PickDialog(tr("Darken", "Gelapkan"), darkOpts, darkLevel, { v -> darkLevel = v }) { picking = null }
         "layout" -> PickDialog(tr("Layout", "Susunan"), layoutOpts, layoutKey, { v -> layoutKey = v; clearOverrides() }) { picking = null }
         "count" -> PickDialog(tr("Number of songs", "Jumlah lagu"), countOpts, count, { v -> count = v; clearOverrides() }) { picking = null }
@@ -854,6 +869,17 @@ private fun PosterPreview(
                 Text(item.song.artists, color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+
+        // The person in front of the cards, moved with the background so they stay on the photo.
+        st.person?.let { pi ->
+            Image(
+                bitmap = pi.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = pose.bgZoom; scaleY = pose.bgZoom
+                    translationX = pose.bgDx * pxPerPoster; translationY = pose.bgDy * pxPerPoster
+                },
+            )
         }
 
         // Stickers: drawn with the same code as the saved poster; touch to select, drag to move.
@@ -1221,6 +1247,15 @@ private fun paintPoster(
             fillPaint.shader = null
             cv.restore()
         }
+        cv.restore()
+    }
+
+    // The person in front of the cards, on the same crop and motion as the photo behind them.
+    st.person?.let { person ->
+        cv.save()
+        cv.scale(pose?.bgZoom ?: 1f, pose?.bgZoom ?: 1f, fw / 2, fh / 2)
+        cv.translate((pose?.bgDx ?: 0f) * k, (pose?.bgDy ?: 0f) * k)
+        drawCover(cv, person, w, h, 0f)
         cv.restore()
     }
 
