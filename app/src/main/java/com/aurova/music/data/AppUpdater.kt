@@ -177,7 +177,10 @@ object AppUpdater {
         dir.listFiles()?.forEach { if (it.name != fileName(info)) it.delete() }
         val out = File(dir, fileName(info))
 
-        val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
+        // Each release ships one APK per architecture. The link is the arm64 one; a 32-bit phone takes its sibling.
+        val url = if (Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a") info.apkUrl
+            else info.apkUrl.replace("arm64-v8a", "armeabi-v7a")
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
             connectTimeout = 15_000
             readTimeout = 30_000

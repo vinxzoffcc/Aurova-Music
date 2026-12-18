@@ -44,7 +44,7 @@ jobs:
       - name: Build release APK (debug-signed)
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon
+          ./gradlew :app:assembleRelease -PabiSplit --no-daemon
 
       # Simpan APK supaya bisa didownload dari halaman run di tab Actions (bagian Artifacts).
       - name: Upload APK
@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VER="0.4.${{ github.run_number }}"
-          APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          APK="$(ls app/build/outputs/apk/release/*arm64-v8a*.apk | head -n 1)"
           cp "$APK" "Aurova.apk"
           PREV="$(git tag --list 'v0.4.*' --sort=-version:refname | head -n 1 || true)"
           PREV_SIZE=0
