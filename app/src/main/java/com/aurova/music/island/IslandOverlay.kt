@@ -476,7 +476,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
 
         // ---- expanded card (like the Auvalys card: cover, texts, equalizer, progress, controls)
         val soft = Color.argb(150, Color.red(fg), Color.green(fg), Color.blue(fg))
-        val bArt = ImageView(app).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = GradientDrawable().apply { cornerRadius = dpf(16f); setColor(Color.DKGRAY) } }
+        val bArt = ImageView(app).apply { scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = GradientDrawable().apply { cornerRadius = dpf(14f); setColor(Color.DKGRAY) } }
         val cTitle = TextView(app).apply { setTextColor(fg); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val cArtist = TextView(app).apply { setTextColor(soft); textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val cLyric = TextView(app).apply { setTextColor(fg); textSize = 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; visibility = View.GONE }
@@ -561,7 +561,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         }
         val top = LinearLayout(app).apply {
             gravity = Gravity.TOP
-            addView(bArt, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(12) })
+            addView(bArt, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginEnd = dp(14) })
             addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
             addView(cEq, LinearLayout.LayoutParams(dp(20), dp(18)).apply { marginStart = dp(8); topMargin = dp(2) })
         }
@@ -583,9 +583,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         controlsView = controls
         timesView = times
         val c = LinearLayout(app).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(10)); visibility = View.GONE; alpha = 0f
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(12)); visibility = View.GONE; alpha = 0f
             addView(top)
-            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+            if (IslandPrefs.cardProgress(app)) addView(times, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             if (IslandPrefs.cardControls(app)) addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             addView(actRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
