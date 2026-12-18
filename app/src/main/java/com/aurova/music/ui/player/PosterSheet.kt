@@ -144,6 +144,8 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 
 /** Opened from a song's ⋯ menu. Holds the song the poster is for. */
 object PosterHost {
