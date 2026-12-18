@@ -925,16 +925,18 @@ private fun TabRow(
             // The lens: a round piece of real glass that bends what is behind it, with a bright rim (iOS 26 style).
             Box(
                 Modifier
+                    .align(Alignment.CenterStart)
                     .offset { IntOffset((center - itemPx / 2).roundToInt(), 0) }
-                    .fillMaxHeight()
-                    .aspectRatio(1f)
+                    // Like the reference bar: a capsule as wide as one tab and 7/8 of the bar's height.
+                    .width(itemWidth)
+                    .fillMaxHeight(0.875f)
                     .graphicsLayer {
                         alpha = indicatorAlpha
-                        scaleX = 1f + 0.10f * lift
-                        scaleY = 1f + 0.10f * lift
+                        scaleX = 1f + 0.06f * lift
+                        scaleY = 1f + 0.06f * lift
                     }
-                    .shadow((8 * lift).dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
-                    .liquidGlass(backdrop, LensGlass(c.isDark)),
+                    .shadow((8 * lift).dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .liquidGlass(backdrop, LensGlass(c.isDark), corner = 1000.dp),
             )
 
             Row(Modifier.fillMaxSize()) {
