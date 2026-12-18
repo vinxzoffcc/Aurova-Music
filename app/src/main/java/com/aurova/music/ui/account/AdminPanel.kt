@@ -1,6 +1,5 @@
 package com.aurova.music.ui.account
 
-import com.aurova.music.ui.components.GlassSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.aurova.music.data.AdminRepo
 import com.aurova.music.data.AppConfig
 import com.aurova.music.data.ReportRepo
-import com.aurova.music.ui.components.GlassButton
 import com.aurova.music.ui.theme.AppTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -108,7 +108,7 @@ fun AdminPanel() {
         }
     }
 
-    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(c.elevated).padding(14.dp)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.elevated).padding(16.dp)
     val isOwner = role == "owner"
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -132,22 +132,32 @@ fun AdminPanel() {
 
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Update", style = AppTheme.type.headline, color = c.label)
+                    FlatButton("Ambil dari build terbaru", {
+                        scope.launch {
+                            val b = withContext(Dispatchers.IO) { runCatching { AdminRepo.latestBuild() }.getOrNull() }
+                            if (b == null) msg = "Build terbaru tidak ditemukan"
+                            else {
+                                ver = b.versionName; url = b.apkUrl; notes = b.notes; sha = b.sha256
+                                msg = "Terisi dari build ${b.versionName}"
+                            }
+                        }
+                    }, Modifier.fillMaxWidth())
                     Field("Versi", ver) { ver = it }
                     Field("Link APK", url) { url = it; Regex("""\d+\.\d+\.\d+""").find(it)?.value?.let { v -> ver = v } }
                     Field("Catatan", notes) { notes = it }
                     Field("SHA-256 APK (kosongkan kalau tidak ada)", sha) { sha = it }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Wajib update", style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-                        GlassSwitch(checked = forced, onCheckedChange = { forced = it })
+                        Switch(checked = forced, onCheckedChange = { forced = it }, colors = SwitchDefaults.colors(checkedTrackColor = c.accent))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("Ke beta", {
+                        FlatButton("Ke beta", {
                             act {
                                 AdminRepo.setBeta(ver.trim(), notes.trim(), url.trim(), sha.trim(), forced)
                                 AdminRepo.log("kirim beta", ver.trim() + if (forced) " (wajib)" else "")
                             }
                         }, Modifier.weight(1f))
-                        GlassButton("Rilis", {
+                        FlatButton("Rilis", {
                             act { AdminRepo.publishBeta(); AdminRepo.log("rilis publik", ver.trim()) }
                         }, Modifier.weight(1f), prominent = true)
                     }
@@ -159,7 +169,7 @@ fun AdminPanel() {
                         val on = flags[key] ?: true
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(name, style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
-                            GlassButton(if (on) "Nyala" else "Mati", { act { AdminRepo.setFeature(key, !on) } })
+                            FlatButton(if (on) "Nyala" else "Mati", { act { AdminRepo.setFeature(key, !on) } })
                         }
                     }
                 }
@@ -185,14 +195,14 @@ fun AdminPanel() {
                 Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Admin", style = AppTheme.type.headline, color = c.label)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton("Jadikan admin", {
+                        FlatButton("Jadikan admin", {
                             val id = uid.trim(); if (id.isNotEmpty()) act { AdminRepo.setAdmin(id, true) }
                         }, Modifier.weight(1f))
                     }
                     admins.keys.sorted().forEach { id ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(id, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.weight(1f))
-                            GlassButton("Hapus", { act { AdminRepo.setAdmin(id, false) } })
+                            FlatButton("Hapus", { act { AdminRepo.setAdmin(id, false) } })
                         }
                     }
                 }
@@ -202,11 +212,11 @@ fun AdminPanel() {
                 Text("Gelar", style = AppTheme.type.headline, color = c.label)
                 Field("Nama gelar", label) { label = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Beri", {
+                    FlatButton("Beri", {
                         val id = uid.trim(); val l = label.trim()
                         if (id.isNotEmpty() && l.isNotEmpty()) act { AdminRepo.grantBadge(id, l) }
                     }, Modifier.weight(1f))
-                    GlassButton("Cabut", {
+                    FlatButton("Cabut", {
                         val id = uid.trim(); val l = label.trim()
                         if (id.isNotEmpty() && l.isNotEmpty()) act { AdminRepo.revokeBadge(id, l) }
                     }, Modifier.weight(1f))
@@ -216,17 +226,17 @@ fun AdminPanel() {
             Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Blokir chat", style = AppTheme.type.headline, color = c.label)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassButton("Blokir", {
+                    FlatButton("Blokir", {
                         val id = uid.trim(); if (id.isNotEmpty()) act { AdminRepo.setBanned(id, true) }
                     }, Modifier.weight(1f))
-                    GlassButton("Buka", {
+                    FlatButton("Buka", {
                         val id = uid.trim(); if (id.isNotEmpty()) act { AdminRepo.setBanned(id, false) }
                     }, Modifier.weight(1f))
                 }
                 bans.forEach { id ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(id, style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.weight(1f))
-                        GlassButton("Buka", { act { AdminRepo.setBanned(id, false) } })
+                        FlatButton("Buka", { act { AdminRepo.setBanned(id, false) } })
                     }
                 }
             }
@@ -235,7 +245,7 @@ fun AdminPanel() {
                 Text("Pengumuman", style = AppTheme.type.headline, color = c.label)
                 Field("Judul", annTitle) { annTitle = it }
                 Field("Isi", annBody) { annBody = it }
-                GlassButton("Kirim", {
+                FlatButton("Kirim", {
                     val t = annTitle.trim(); val b = annBody.trim()
                     if (t.isNotEmpty()) act { AdminRepo.postAnnouncement(t, b) }
                 }, prominent = true)
@@ -243,7 +253,7 @@ fun AdminPanel() {
                     val on = a.optBoolean("active", true)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(a.optString("title"), style = AppTheme.type.footnote, color = c.label, modifier = Modifier.weight(1f))
-                        GlassButton(if (on) "Matikan" else "Aktifkan", { act { AdminRepo.setAnnouncementActive(id, !on) } })
+                        FlatButton(if (on) "Matikan" else "Aktifkan", { act { AdminRepo.setAnnouncementActive(id, !on) } })
                     }
                 }
             }
@@ -260,8 +270,8 @@ fun AdminPanel() {
                                 style = AppTheme.type.caption2, color = c.secondaryLabel,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GlassButton("Selesai", { act { ReportRepo.markDone(id) } }, Modifier.weight(1f))
-                                GlassButton("Hapus", { act { ReportRepo.delete(id) } }, Modifier.weight(1f))
+                                FlatButton("Selesai", { act { ReportRepo.markDone(id) } }, Modifier.weight(1f))
+                                FlatButton("Hapus", { act { ReportRepo.delete(id) } }, Modifier.weight(1f))
                             }
                         }
                     }
@@ -284,6 +294,22 @@ fun AdminPanel() {
 }
 
 private fun stamp(ts: Long): String = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")).format(Date(ts))
+
+@Composable
+private fun FlatButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, prominent: Boolean = false) {
+    val c = AppTheme.colors
+    Box(
+        modifier
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (prominent) c.accent else c.fill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = AppTheme.type.footnote.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), color = if (prominent) androidx.compose.ui.graphics.Color.White else c.label)
+    }
+}
 
 @Composable
 private fun Field(hint: String, value: String, onChange: (String) -> Unit) {

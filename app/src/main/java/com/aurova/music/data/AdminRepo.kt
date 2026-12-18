@@ -46,6 +46,39 @@ object AdminRepo {
     }
 
     /** Dipakai AppUpdater: kanal yang sesuai peran. Null = pakai GitHub seperti biasa. */
+    /** The newest CI build (GitHub release), to fill the update form in one tap. Null if there is none. */
+    data class LatestBuild(val versionName: String, val notes: String, val apkUrl: String, val sha256: String)
+
+    fun latestBuild(): LatestBuild? {
+        val conn = (java.net.URL("https://api.github.com/repos/vinxzoffcc/Aurova-Music/releases/latest").openConnection() as java.net.HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 15_000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "Aurova-Admin")
+        }
+        try {
+            if (conn.responseCode != 200) return null
+            val rel = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            val assets = rel.optJSONArray("assets") ?: return null
+            var apk: JSONObject? = null
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                if (a.optString("name").endsWith(".apk", ignoreCase = true)) { apk = a; break }
+            }
+            val file = apk ?: return null
+            val version = rel.optString("tag_name").trimStart('v', 'V').trim()
+            if (version.isEmpty()) return null
+            return LatestBuild(
+                versionName = version,
+                notes = rel.optString("body").trim(),
+                apkUrl = file.optString("browser_download_url"),
+                sha256 = file.optString("digest").removePrefix("sha256:"),
+            )
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     fun updateFromConfig(): AppUpdater.UpdateInfo? {
         val isOwner = role() == "owner"
         val info = channel(if (isOwner) "beta" else "public") ?: return null
