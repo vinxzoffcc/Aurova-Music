@@ -38,6 +38,7 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -140,6 +141,7 @@ import com.aurova.music.ui.components.OverlayHost
 import com.aurova.music.ui.components.bounceClick
 import com.aurova.music.ui.components.isLandscape
 import com.aurova.music.ui.glass.GlassBackdrop
+import com.aurova.music.ui.glass.GlassStyle
 import com.aurova.music.ui.glass.glassSource
 import com.aurova.music.ui.glass.liquidGlass
 import com.aurova.music.ui.glass.rememberGlassBackdrop
@@ -833,7 +835,7 @@ private fun GlassTabBar(
                     )
                 }
             } else {
-                TabRow(pagerState, onSelect, onPreview) { lift = it }
+                TabRow(backdrop, pagerState, onSelect, onPreview) { lift = it }
             }
         }
     }
@@ -845,6 +847,7 @@ private fun GlassTabBar(
  */
 @Composable
 private fun TabRow(
+    backdrop: GlassBackdrop,
     pagerState: PagerState,
     onSelect: (Int) -> Unit,
     onPreview: (Int) -> Unit,
@@ -919,23 +922,19 @@ private fun TabRow(
                 },
         ) {
             // Glass lens / selection pill.
+            // The lens: a round piece of real glass that bends what is behind it, with a bright rim (iOS 26 style).
             Box(
                 Modifier
                     .offset { IntOffset((center - itemPx / 2).roundToInt(), 0) }
-                    .width(itemWidth)
                     .fillMaxHeight()
+                    .aspectRatio(1f)
                     .graphicsLayer {
                         alpha = indicatorAlpha
-                        scaleX = 1f + 0.12f * lift
-                        scaleY = 1f + 0.16f * lift
+                        scaleX = 1f + 0.10f * lift
+                        scaleY = 1f + 0.10f * lift
                     }
-                    .shadow((6 * lift).dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.25f))
-                    .clip(CircleShape)
-                    .background(
-                        if (c.isDark) Color.White.copy(alpha = 0.10f + 0.05f * lift)
-                        else Color.Black.copy(alpha = 0.06f - 0.03f * lift)
-                    )
-                    .border((0.6f * lift).dp, Color.White.copy(alpha = 0.45f * lift), CircleShape),
+                    .shadow((8 * lift).dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.3f), spotColor = Color.Black.copy(alpha = 0.3f))
+                    .liquidGlass(backdrop, LensGlass(c.isDark)),
             )
 
             Row(Modifier.fillMaxSize()) {
@@ -968,6 +967,18 @@ private fun TabRow(
 }
 
 private val TapUp = Any()
+
+/** The glass of the tab lens: strong bend at its rim, a light tint and a bright rim line. */
+private fun LensGlass(dark: Boolean) = GlassStyle(
+    tint = Color.White.copy(alpha = if (dark) 0.07f else 0.14f),
+    blur = 2.dp,
+    refraction = 30.dp,
+    band = 26.dp,
+    chroma = 0.22f,
+    sheen = if (dark) 0.16f else 0.30f,
+    rim = 0.9f,
+    edge = Color.White.copy(alpha = if (dark) 0.22f else 0.45f),
+)
 
 @Composable
 private fun GlassCircleButton(
