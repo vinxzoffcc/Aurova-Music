@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -119,7 +120,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
         else -> pl.songs
     }
 
-    Column(Modifier.fillMaxSize().background(c.background).verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().verticalScroll(rememberScrollState())) {
         // ---- cover collage with the title over it
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             if (cover != null) Artwork(cover, Modifier.fillMaxSize(), corner = 0.dp)
@@ -135,12 +136,12 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             }
             // Back and ⋯ buttons float over the top of the cover.
             Box(
-                Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 12.dp).size(42.dp)
+                Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 14.dp).size(42.dp)
                     .clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)).bounceClick(0.88f, onBack),
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = Color.White, modifier = Modifier.size(22.dp)) }
             Box(
-                Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 12.dp).size(40.dp)
+                Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 14.dp).size(40.dp)
                     .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f))
                     .menuButton(Offset(0f, 40f)) {
                         MenuSpec(
@@ -165,7 +166,7 @@ fun LocalPlaylistScreen(id: String, onBack: () -> Unit) {
             ) { Icon(Icons.Rounded.MoreHoriz, tr("More", "Lainnya"), tint = Color.White, modifier = Modifier.size(22.dp)) }
             // Pencil: change or remove the cover.
             Box(
-                Modifier.align(Alignment.TopEnd).padding(end = 66.dp, top = 12.dp).size(40.dp)
+                Modifier.align(Alignment.TopEnd).padding(end = 66.dp, top = 14.dp).size(40.dp)
                     .clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).bounceClick(0.88f) { coverSheet = true },
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.Edit, trd("Cover", "Sampul"), tint = Color.White, modifier = Modifier.size(20.dp)) }
