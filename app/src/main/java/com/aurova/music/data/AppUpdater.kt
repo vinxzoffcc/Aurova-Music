@@ -30,14 +30,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps Aurova up to date without a store. It looks at the project's GitHub Releases
+ * Keeps Aurova up to date without a store. It reads the update channel set by the admin
  * (twice a day in the background, and once each time the app opens), and when a newer
  * version is out it:
  *   - raises a quiet notification ("Update available"), and
@@ -57,8 +56,6 @@ object AppUpdater {
     private const val NOTIFICATION_ID = 7001
 
     /** The GitHub repository that hosts the releases. */
-    private const val REPO = AppLinks.REPO
-    private const val LATEST = "https://api.github.com/repos/$REPO/releases/latest"
 
     @Serializable
     data class UpdateInfo(
@@ -90,8 +87,6 @@ object AppUpdater {
     private val _promptDismissed = MutableStateFlow(false)
     /** True once the user taps "Later"; reset when a newer version turns up or a tap asks for it. */
     val promptDismissed: StateFlow<Boolean> = _promptDismissed.asStateFlow()
-
-    private val json = Json { ignoreUnknownKeys = true }
 
     private fun prefs(context: Context) = context.getSharedPreferences("app_update", Context.MODE_PRIVATE)
 
@@ -148,50 +143,13 @@ object AppUpdater {
         info
     }
 
-    private val ABI_TAGS = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
-
     /**
-     * Releases carry one APK per architecture (Aurova-<ver>-arm64-v8a.apk, ...-armeabi-v7a.apk).
-     * Take the one that matches this phone, best ABI first. An APK with no architecture in its
-     * name (older releases) is the fallback; if nothing fits, no update is offered rather than
-     * installing a build that can't run here.
+     * Update hanya datang dari kanal yang diatur admin (Firebase: "Ke beta" / "Rilis").
+     * GitHub Release TIDAK dipakai, supaya setiap build otomatis rilis tidak langsung
+     * sampai ke semua user. Tanpa kanal, tidak ada update.
      */
-    private fun pickApk(assets: List<GhAsset>): GhAsset? {
-        val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
-        for (abi in Build.SUPPORTED_ABIS) {
-            apks.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }
-        }
-        return apks.firstOrNull { a -> ABI_TAGS.none { a.name.contains(it, ignoreCase = true) } }
-    }
-
-    private fun fetchLatest(): UpdateInfo? {
-        // Kanal dari Firebase dulu (owner: beta, lainnya: publik). Kalau belum diisi, pakai GitHub.
-        runCatching { AdminRepo.updateFromConfig() }.getOrNull()?.let { return it }
-        val conn = (URL(LATEST).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            // GitHub rejects requests without a User-Agent; keep it generic (no personal data).
-            setRequestProperty("User-Agent", "Aurova-Updater")
-        }
-        try {
-            if (conn.responseCode != 200) return null
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val release = json.decodeFromString(GhRelease.serializer(), body)
-            if (release.draft || release.prerelease) return null
-            val apk = pickApk(release.assets) ?: return null
-            val version = release.tag_name.ifBlank { release.name }
-            return UpdateInfo(
-                versionName = version.trimStart('v', 'V').trim(),
-                notes = release.body.trim(),
-                apkUrl = apk.browser_download_url,
-                sizeBytes = apk.size,
-            )
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private fun fetchLatest(): UpdateInfo? =
+        runCatching { AdminRepo.updateFromConfig() }.getOrNull()
 
     /**
      * Downloads the update's APK and asks Android to install it. The system shows its own
@@ -332,23 +290,6 @@ object AppUpdater {
     const val KEY_AUTO_CHECK = "auto_update_check"
     const val ACTION_INSTALL_RESULT = "com.aurova.music.INSTALL_RESULT"
 }
-
-@Serializable
-private data class GhRelease(
-    val tag_name: String = "",
-    val name: String = "",
-    val body: String = "",
-    val draft: Boolean = false,
-    val prerelease: Boolean = false,
-    val assets: List<GhAsset> = emptyList(),
-)
-
-@Serializable
-private data class GhAsset(
-    val name: String = "",
-    val browser_download_url: String = "",
-    val size: Long = 0,
-)
 
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = runCatching {
