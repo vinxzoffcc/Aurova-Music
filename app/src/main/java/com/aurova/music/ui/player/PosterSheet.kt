@@ -112,6 +112,8 @@ import com.aurova.music.ui.theme.AppTheme
 import com.aurova.music.ui.theme.tr
 import com.aurova.music.ui.theme.trd
 import com.enes.innertube.models.SongItem
+import com.aurova.music.poster.enhance.PhotoEnhance
+import com.aurova.music.poster.enhance.enhancePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -244,6 +246,15 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var showStreak by remember { mutableStateOf(true) }
     var source by remember { mutableStateOf("riwayat") }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
+    // Efek foto: the photo after the Auvalys-style filter (Tajam/HD), made off the main thread when it changes.
+    var photoFx by remember { mutableStateOf("off") }
+    var photoFxImage by remember { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(photo, photoFx) {
+        val src = photo
+        val level = PhotoEnhance.of(photoFx)
+        photoFxImage = if (src == null || level == PhotoEnhance.OFF) null
+        else withContext(Dispatchers.IO) { enhancePhoto(src, level) }
+    }
     var picking by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<String?>(null) }
@@ -279,7 +290,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     val ratioPair = RATIOS[ratio].third
     val ratioF = ratioPair.first.toFloat() / ratioPair.second
     val style = PosterStyle(
-        bg = bg, bgColor = bgColor, photo = photo, blur = blurLevel, dark = darkLevel,
+        bg = bg, bgColor = bgColor, photo = photoFxImage ?: photo, blur = blurLevel, dark = darkLevel,
         glass = glass, font = font, titlePos = titlePos, title = title, lyric = lyric,
         showTitle = showTitle, showStreak = showStreak, streak = streak,
     )
@@ -351,6 +362,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     )
     val colorOpts = BG_COLORS.zip(listOf(tr("Blue", "Biru"), tr("Red", "Merah"), tr("Green", "Hijau"), tr("Black", "Hitam")))
     val glassOpts = listOf("kaca" to tr("iOS glass", "Kaca iOS"), "solid" to tr("Solid", "Solid"), "mati" to tr("Off", "Mati"))
+    val fxOpts = listOf("off" to tr("Off", "Mati"), "sharp" to tr("Sharp", "Tajam"), "hd" to "HD")
     val blurOpts = BLURS.zip(listOf(tr("No", "Tidak"), tr("Light", "Ringan"), tr("Medium", "Sedang"), tr("Strong", "Kuat")))
     val darkOpts = DARKS.zip(listOf(tr("No", "Tidak"), tr("Medium", "Sedang"), tr("Strong", "Kuat")))
     val layoutOpts = listOf(
@@ -367,7 +379,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var confirmClose by remember { mutableStateOf(false) }
     val dirty = over.isNotEmpty() || photo != null || lyric.isNotEmpty() || title != song.title ||
         layoutKey != "lingkar" || count != 5 || ratio != 0 || bg != "sampul" || glass != "kaca" ||
-        blurLevel != 0 || darkLevel != 0f || font != "sistem" || titlePos != "atas" || !showTitle ||
+        blurLevel != 0 || darkLevel != 0f || photoFx != "off" || font != "sistem" || titlePos != "atas" || !showTitle ||
         !showStreak || cardSize != "sedang" || quality != 1080
     fun requestClose() { if (dirty) confirmClose = true else onClose() }
 
@@ -444,6 +456,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         if (photo != null) ActionRow(tr("Change photo", "Ubah foto")) { launchPhoto() }
                         PickRow(tr("Glass effect", "Efek kaca"), labelOf(glassOpts, glass)) { picking = "glass" }
                         PickRow(tr("Blur", "Buram"), labelOf(blurOpts, blurLevel)) { picking = "blur" }
+                        if (photo != null) PickRow(tr("Photo effect", "Efek foto"), labelOf(fxOpts, photoFx)) { picking = "fx" }
                         PickRow(tr("Darken", "Gelapkan"), labelOf(darkOpts, darkLevel)) { picking = "dark" }
                     }
                     "susunan" -> {
@@ -543,6 +556,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         "bgcolor" -> PickDialog(tr("Background color", "Warna latar"), colorOpts, bgColor, { v -> bgColor = v }) { picking = null }
         "glass" -> PickDialog(tr("Glass effect", "Efek kaca"), glassOpts, glass, { v -> glass = v }) { picking = null }
         "blur" -> PickDialog(tr("Blur", "Buram"), blurOpts, blurLevel, { v -> blurLevel = v }) { picking = null }
+        "fx" -> PickDialog(tr("Photo effect", "Efek foto"), fxOpts, photoFx, { v -> photoFx = v }) { picking = null }
         "dark" -> PickDialog(tr("Darken", "Gelapkan"), darkOpts, darkLevel, { v -> darkLevel = v }) { picking = null }
         "layout" -> PickDialog(tr("Layout", "Susunan"), layoutOpts, layoutKey, { v -> layoutKey = v; clearOverrides() }) { picking = null }
         "count" -> PickDialog(tr("Number of songs", "Jumlah lagu"), countOpts, count, { v -> count = v; clearOverrides() }) { picking = null }
