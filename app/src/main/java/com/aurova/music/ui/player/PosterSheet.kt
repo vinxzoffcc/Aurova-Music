@@ -121,6 +121,12 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.roundToInt
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import com.aurova.music.poster.motion.MotionPose
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -510,6 +516,15 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
                         busy = false
                         Toast.makeText(ctx, if (uri != null) tr("Saved to Pictures/Aurova", "Tersimpan di Pictures/Aurova") else tr("Failed to save", "Gagal menyimpan"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+                ActionButton(Icons.Rounded.Download, tr("Video", "Video"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) {
+                    busy = true
+                    Toast.makeText(ctx, tr("Making the video…", "Membuat video…"), Toast.LENGTH_SHORT).show()
+                    scope.launch {
+                        val uri = renderPosterVideo(ctx, visible, ratioPair, quality, style) { }
+                        busy = false
+                        Toast.makeText(ctx, if (uri != null) tr("Saved to Movies/Aurova", "Tersimpan di Movies/Aurova") else tr("Failed to make the video", "Gagal membuat video"), Toast.LENGTH_SHORT).show()
                     }
                 }
                 ActionButton(Icons.Rounded.Share, tr("Share", "Bagikan"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) {
@@ -906,134 +921,340 @@ private fun ActionButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 }
 
 /** Draws the poster into a bitmap at the chosen size (short side = quality). Matches the preview. */
-private suspend fun renderPoster(items: List<PItem>, ratio: Pair<Int, Int>, quality: Int, st: PosterStyle): Bitmap =
+private fun posterSize(ratio: Pair<Int, Int>, quality: Int): Pair<Int, Int> {
+    val (rw, rh) = ratio
+    return if (rw >= rh) Pair(Math.round(quality.toFloat() * rw / rh), quality) else Pair(quality, Math.round(quality.toFloat() * rh / rw))
+}
+
+private suspend fun renderPoster(items: List<PItem>, ratio: Pair<Int, Int>, quality: Int, st: PosterStyle, pose: MotionPose? = null): Bitmap =
     withContext(Dispatchers.IO) {
-        val (rw, rh) = ratio
-        val (w, h) = if (rw >= rh) Pair(Math.round(quality.toFloat() * rw / rh), quality) else Pair(quality, Math.round(quality.toFloat() * rh / rw))
-        val fw = w.toFloat()
-        val fh = h.toFloat()
+        val (w, h) = posterSize(ratio, quality)
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val cv = AndroidCanvas(bmp)
-        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val covers: Map<String, Bitmap?> = items.associate { it.song.id to it.song.thumbnailUrl?.let { u -> loadBitmap(u) } }
-        val photo = st.photo
-        val firstCover = items.firstOrNull()?.let { covers[it.song.id] }
-        val blurPx = st.blur * fw / 250f
-
-        // Background, same order as the preview.
-        if (st.bg == "foto" && photo != null) {
-            drawCover(cv, photo, w, h, blurPx)
-        } else if (st.bg == "warna") {
-            cv.drawColor(st.bgColor)
-        } else if (st.bg == "gradien") {
-            fillPaint.style = Paint.Style.FILL
-            fillPaint.shader = android.graphics.LinearGradient(0f, 0f, fw * 0.4f, fh,
-                intArrayOf(0xFF7A2E3E.toInt(), 0xFF2A1B33.toInt(), 0xFF0C0C0F.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
-            cv.drawRect(0f, 0f, fw, fh, fillPaint)
-            fillPaint.shader = null
-        } else if (firstCover != null) {
-            drawCover(cv, firstCover, w, h, maxOf(blurPx, 24f * fw / 250f))
-        } else {
-            fillPaint.style = Paint.Style.FILL
-            fillPaint.shader = android.graphics.LinearGradient(0f, 0f, fw * 0.4f, fh,
-                intArrayOf(COVER_COLORS[0].first, COVER_COLORS[0].second), null, android.graphics.Shader.TileMode.CLAMP)
-            cv.drawRect(0f, 0f, fw, fh, fillPaint)
-            fillPaint.shader = null
-        }
-        if (st.dark > 0f) {
-            fillPaint.style = Paint.Style.FILL
-            fillPaint.color = android.graphics.Color.argb((st.dark * 255).toInt(), 0, 0, 0)
-            cv.drawRect(0f, 0f, fw, fh, fillPaint)
-        }
-
-        // Title and lyric line (under the cards, as in the preview).
-        val capFrac = when (st.titlePos) { "tengah" -> 0.5f; "bawah" -> 0.87f; else -> 0.07f }
-        val capY = capFrac * fh
-        val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER; typeface = fontFace(st.font, true)
-        }
-        if (st.showTitle) {
-            capPaint.textSize = fw * 0.042f
-            cv.drawText(st.title.take(40), fw / 2f, capY, capPaint)
-        }
-        if (st.lyric.isNotBlank()) {
-            capPaint.textSize = fw * 0.03f
-            capPaint.typeface = fontFace(st.font, false)
-            cv.drawText(st.lyric.take(60), fw / 2f, capY + fw * 0.06f, capPaint)
-        }
-
-        // Cards, lowest z first.
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        items.filter { !it.card.hidden }.sortedBy { it.card.z }.forEach { item ->
-            val p = item.card
-            val cw = p.w * fw
-            val ch = cw * 1.28f
-            val x = p.x * fw
-            val y = p.y * fh
-            val pad = cw * 0.05f
-            cv.save()
-            cv.translate(x + cw / 2, y + ch / 2)
-            cv.rotate(p.rot)
-            fillPaint.style = Paint.Style.FILL
-            fillPaint.shader = null
-            fillPaint.color = when (st.glass) {
-                "solid" -> 0xF0181820.toInt()
-                "mati" -> 0xFF1C1C22.toInt()
-                else -> 0x8C1E1E26.toInt()
-            }
-            cv.drawRoundRect(RectF(-cw / 2, -ch / 2, cw / 2, ch / 2), cw * 0.07f, cw * 0.07f, fillPaint)
-            val cs = cw - pad * 2
-            val rect = RectF(-cs / 2, -ch / 2 + pad, cs / 2, -ch / 2 + pad + cs)
-            val cover = covers[item.song.id]
-            if (cover != null) {
-                val clip = android.graphics.Path().apply {
-                    addRoundRect(rect, cw * 0.05f, cw * 0.05f, android.graphics.Path.Direction.CW)
-                }
-                cv.save()
-                cv.clipPath(clip)
-                cv.drawBitmap(cover, null, rect, imgPaint)
-                cv.restore()
-            } else {
-                val cc = COVER_COLORS[coverIndex(item.song.id)]
-                fillPaint.shader = android.graphics.LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
-                    cc.first, cc.second, android.graphics.Shader.TileMode.CLAMP)
-                cv.drawRoundRect(rect, cw * 0.05f, cw * 0.05f, fillPaint)
-                fillPaint.shader = null
-            }
-            textPaint.color = 0xFFFFFFFF.toInt()
-            textPaint.textSize = cw * 0.09f
-            textPaint.typeface = Typeface.create(Typeface.DEFAULT, 700, false)
-            cv.drawText(item.song.title.take(24), -cs / 2, -ch / 2 + pad + cs + cw * 0.12f, textPaint)
-            textPaint.color = 0xBFFFFFFF.toInt()
-            textPaint.textSize = cw * 0.075f
-            textPaint.typeface = Typeface.DEFAULT
-            cv.drawText(item.song.artists.take(28), -cs / 2, -ch / 2 + pad + cs + cw * 0.22f, textPaint)
-            cv.restore()
-        }
-
-        // Watermark (always on).
-        run {
-            val fs = fw * 0.03f
-            val label = if (st.showStreak) "Aurova  \u00B7  streak ${st.streak}" else "Aurova"
-            val wp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFFFFFF.toInt(); textSize = fs; typeface = Typeface.create(Typeface.DEFAULT, 700, false)
-            }
-            val tw = wp.measureText(label)
-            val ph = fs * 2.3f
-            val pw = tw + ph * 1.1f
-            val px0 = fw / 2f - pw / 2f
-            val py = fh * 0.95f - ph / 2f
-            fillPaint.style = Paint.Style.FILL
-            fillPaint.shader = null
-            fillPaint.color = 0x66000000
-            cv.drawRoundRect(RectF(px0, py, px0 + pw, py + ph), ph / 2, ph / 2, fillPaint)
-            fillPaint.color = 0xFFFFFFFF.toInt()
-            cv.drawCircle(px0 + ph * 0.5f, py + ph / 2, ph * 0.2f, fillPaint)
-            cv.drawText(label, px0 + ph * 0.85f, py + ph / 2 + fs * 0.35f, wp)
-        }
+        paintPoster(AndroidCanvas(bmp), w, h, items, loadCovers(items), st, pose)
         bmp
     }
+
+private fun loadCovers(items: List<PItem>): Map<String, Bitmap?> =
+    items.associate { it.song.id to it.song.thumbnailUrl?.let { u -> loadBitmap(u) } }
+
+/**
+ * Paints the poster on [cv]. With a [pose] of the Auvalys motion engine the background breathes, the title and lyric
+ * move a little, each card bobs, tilts and turns, and the light sweeps across it; without one it is the still poster.
+ */
+private fun paintPoster(
+    cv: AndroidCanvas, w: Int, h: Int, items: List<PItem>, covers: Map<String, Bitmap?>, st: PosterStyle, pose: MotionPose?,
+) {
+    val fw = w.toFloat()
+    val fh = h.toFloat()
+    // poster pixels of the motion engine (1080 px wide) to this size
+    val k = fw / 1080f
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val imgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    val photo = st.photo
+    val firstCover = items.firstOrNull()?.let { covers[it.song.id] }
+    val blurPx = st.blur * fw / 250f
+
+    // Background, same order as the preview.
+    if (pose != null) {
+        cv.save()
+        cv.scale(pose.bgZoom, pose.bgZoom, fw / 2, fh / 2)
+        cv.translate(pose.bgDx * k, pose.bgDy * k)
+    }
+    if (st.bg == "foto" && photo != null) {
+        drawCover(cv, photo, w, h, blurPx)
+    } else if (st.bg == "warna") {
+        cv.drawColor(st.bgColor)
+    } else if (st.bg == "gradien") {
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.shader = android.graphics.LinearGradient(0f, 0f, fw * 0.4f, fh,
+            intArrayOf(0xFF7A2E3E.toInt(), 0xFF2A1B33.toInt(), 0xFF0C0C0F.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, fw, fh, fillPaint)
+        fillPaint.shader = null
+    } else if (firstCover != null) {
+        drawCover(cv, firstCover, w, h, maxOf(blurPx, 24f * fw / 250f))
+    } else {
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.shader = android.graphics.LinearGradient(0f, 0f, fw * 0.4f, fh,
+            intArrayOf(COVER_COLORS[0].first, COVER_COLORS[0].second), null, android.graphics.Shader.TileMode.CLAMP)
+        cv.drawRect(0f, 0f, fw, fh, fillPaint)
+        fillPaint.shader = null
+    }
+    if (pose != null) cv.restore()
+    if (st.dark > 0f) {
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.color = android.graphics.Color.argb((st.dark * 255).toInt(), 0, 0, 0)
+        cv.drawRect(0f, 0f, fw, fh, fillPaint)
+    }
+
+    // Title and lyric line (under the cards, as in the preview).
+    val capFrac = when (st.titlePos) { "tengah" -> 0.5f; "bawah" -> 0.87f; else -> 0.07f }
+    val capY = capFrac * fh
+    val capPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFFFFFF.toInt(); textAlign = Paint.Align.CENTER; typeface = fontFace(st.font, true)
+    }
+    cv.save()
+    if (pose != null) cv.translate(pose.frontDx * k, pose.frontDy * k)
+    if (st.showTitle) {
+        capPaint.textSize = fw * 0.042f
+        cv.drawText(st.title.take(40), fw / 2f, capY, capPaint)
+    }
+    if (st.lyric.isNotBlank()) {
+        capPaint.textSize = fw * 0.03f
+        capPaint.typeface = fontFace(st.font, false)
+        cv.drawText(st.lyric.take(60), fw / 2f, capY + fw * 0.06f, capPaint)
+    }
+    cv.restore()
+
+    // Cards, lowest z first.
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    items.withIndex().filter { !it.value.card.hidden }.sortedBy { it.value.card.z }.forEach { (i, item) ->
+        val p = item.card
+        val cw = p.w * fw
+        val ch = cw * 1.28f
+        val dx = pose?.cardMoves?.getOrElse(i * 2) { 0f }?.times(k) ?: 0f
+        val dy = pose?.cardMoves?.getOrElse(i * 2 + 1) { 0f }?.times(k) ?: 0f
+        val motion = pose?.cards?.getOrNull(i)
+        val x = p.x * fw + dx
+        val y = p.y * fh + dy
+        val pad = cw * 0.05f
+        cv.save()
+        cv.translate(x + cw / 2, y + ch / 2)
+        cv.rotate(p.rot + (motion?.turn ?: 0f))
+        if (motion != null) {
+            // the tilt, drawn as the foreshortening it makes (a close stand-in for the preview's 3-D tilt)
+            cv.scale(
+                kotlin.math.cos(Math.toRadians((motion.tiltSide * 0.25).toDouble())).toFloat(),
+                kotlin.math.cos(Math.toRadians((motion.tiltForward * 0.25).toDouble())).toFloat(),
+            )
+        }
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.shader = null
+        fillPaint.color = when (st.glass) {
+            "solid" -> 0xF0181820.toInt()
+            "mati" -> 0xFF1C1C22.toInt()
+            else -> 0x8C1E1E26.toInt()
+        }
+        cv.drawRoundRect(RectF(-cw / 2, -ch / 2, cw / 2, ch / 2), cw * 0.07f, cw * 0.07f, fillPaint)
+        val cs = cw - pad * 2
+        val rect = RectF(-cs / 2, -ch / 2 + pad, cs / 2, -ch / 2 + pad + cs)
+        val cover = covers[item.song.id]
+        if (cover != null) {
+            val clip = android.graphics.Path().apply {
+                addRoundRect(rect, cw * 0.05f, cw * 0.05f, android.graphics.Path.Direction.CW)
+            }
+            cv.save()
+            cv.clipPath(clip)
+            cv.drawBitmap(cover, null, rect, imgPaint)
+            cv.restore()
+        } else {
+            val cc = COVER_COLORS[coverIndex(item.song.id)]
+            fillPaint.shader = android.graphics.LinearGradient(rect.left, rect.top, rect.right, rect.bottom,
+                cc.first, cc.second, android.graphics.Shader.TileMode.CLAMP)
+            cv.drawRoundRect(rect, cw * 0.05f, cw * 0.05f, fillPaint)
+            fillPaint.shader = null
+        }
+        textPaint.color = 0xFFFFFFFF.toInt()
+        textPaint.textSize = cw * 0.09f
+        textPaint.typeface = Typeface.create(Typeface.DEFAULT, 700, false)
+        cv.drawText(item.song.title.take(24), -cs / 2, -ch / 2 + pad + cs + cw * 0.12f, textPaint)
+        textPaint.color = 0xBFFFFFFF.toInt()
+        textPaint.textSize = cw * 0.075f
+        textPaint.typeface = Typeface.DEFAULT
+        cv.drawText(item.song.artists.take(28), -cs / 2, -ch / 2 + pad + cs + cw * 0.22f, textPaint)
+
+        // the light sweep: a soft band across the glass, card after card
+        val sweep = pose?.sweeps?.getOrElse(i) { -1f } ?: -1f
+        if (sweep >= 0f) {
+            cv.save()
+            cv.clipPath(android.graphics.Path().apply {
+                addRoundRect(RectF(-cw / 2, -ch / 2, cw / 2, ch / 2), cw * 0.07f, cw * 0.07f, android.graphics.Path.Direction.CW)
+            })
+            val x0 = -cw / 2 + cw * (-0.4f + sweep * 1.8f)
+            fillPaint.style = Paint.Style.FILL
+            fillPaint.shader = android.graphics.LinearGradient(x0, 0f, x0 + cw * 0.4f, 0f,
+                intArrayOf(0x00FFFFFF, 0x52FFFFFF, 0x00FFFFFF), null, android.graphics.Shader.TileMode.CLAMP)
+            cv.drawRect(-cw / 2, -ch / 2, cw / 2, ch / 2, fillPaint)
+            fillPaint.shader = null
+            cv.restore()
+        }
+        cv.restore()
+    }
+
+    // Watermark (always on).
+    run {
+        val fs = fw * 0.03f
+        val label = if (st.showStreak) "Aurova  \u00B7  streak ${st.streak}" else "Aurova"
+        val wp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt(); textSize = fs; typeface = Typeface.create(Typeface.DEFAULT, 700, false)
+        }
+        val tw = wp.measureText(label)
+        val ph = fs * 2.3f
+        val pw = tw + ph * 1.1f
+        val px0 = fw / 2f - pw / 2f
+        val py = fh * 0.95f - ph / 2f
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.shader = null
+        fillPaint.color = 0x66000000
+        cv.drawRoundRect(RectF(px0, py, px0 + pw, py + ph), ph / 2, ph / 2, fillPaint)
+        fillPaint.color = 0xFFFFFFFF.toInt()
+        cv.drawCircle(px0 + ph * 0.5f, py + ph / 2, ph * 0.2f, fillPaint)
+        cv.drawText(label, px0 + ph * 0.85f, py + ph / 2 + fs * 0.35f, wp)
+    }
+}
+
+/**
+ * Renders the poster with the Auvalys motion as an MP4 (H.264, 30 fps, [lengthMs] long, one loop). Saved to Movies/Aurova.
+ * [onProgress] gets 0..1. Returns the saved Uri, or null when it failed.
+ */
+private suspend fun renderPosterVideo(
+    ctx: Context, items: List<PItem>, ratio: Pair<Int, Int>, quality: Int, st: PosterStyle,
+    lengthMs: Long = 8000L, onProgress: (Float) -> Unit,
+): Uri? = withContext(Dispatchers.IO) {
+    val (w0, h0) = posterSize(ratio, quality)
+    val w = w0 and 1.inv() // the encoder wants even sizes
+    val h = h0 and 1.inv()
+    val fps = 30
+    val frames = (lengthMs * fps / 1000).toInt()
+    val covers = loadCovers(items)
+    val engine = PosterMotion(
+        lengthMs = lengthMs,
+        rest = items.map { MotionCard(it.card.x * 1080f, it.card.y * 1080f * h / w) },
+        posterW = 1080,
+        posterH = Math.round(1080f * h / w),
+    )
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val file = File(ctx.cacheDir, "poster_${System.currentTimeMillis()}.mp4")
+    try {
+        encodeMp4(file, w, h, fps, frames) { i ->
+            val pose = engine.pose(i * 1000.0 / fps)
+            paintPoster(AndroidCanvas(bmp), w, h, items, covers, st, pose)
+            onProgress((i + 1f) / frames)
+            bmp
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, "aurova_poster_${System.currentTimeMillis()}.mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/Aurova")
+        }
+        val uri = ctx.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
+        val ok = ctx.contentResolver.openOutputStream(uri)?.use { out -> file.inputStream().use { it.copyTo(out) }; true } ?: false
+        if (ok) uri else null
+    } catch (e: Exception) {
+        null
+    } finally {
+        bmp.recycle()
+        file.delete()
+    }
+}
+
+/** H.264 MP4 from [frame]s (each a bitmap of w x h, opaque), using the device's encoder. */
+private fun encodeMp4(file: File, w: Int, h: Int, fps: Int, frames: Int, frame: (Int) -> Bitmap) {
+    val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
+        setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible)
+        setInteger(MediaFormat.KEY_BIT_RATE, (w * h * fps * 0.12f).toInt())
+        setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+        setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+    }
+    val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+    codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+    codec.start()
+    val muxer = MediaMuxer(file.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    var track = -1
+    var started = false
+    var fed = 0
+    var inputDone = false
+    var finished = false
+    val info = MediaCodec.BufferInfo()
+    try {
+        while (!finished) {
+            if (!inputDone) {
+                val idx = codec.dequeueInputBuffer(10_000)
+                if (idx >= 0) {
+                    val pts = fed * 1_000_000L / fps
+                    if (fed >= frames) {
+                        codec.queueInputBuffer(idx, 0, 0, pts, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                    } else {
+                        val image = checkNotNull(codec.getInputImage(idx)) { "no input image" }
+                        try {
+                            writeYuv(frame(fed), image)
+                        } finally {
+                            image.close()
+                        }
+                        codec.queueInputBuffer(idx, 0, w * h * 3 / 2, pts, 0)
+                        fed++
+                    }
+                }
+            }
+            val out = codec.dequeueOutputBuffer(info, 10_000)
+            when {
+                out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    track = muxer.addTrack(codec.outputFormat)
+                    muxer.start()
+                    started = true
+                }
+                out >= 0 -> {
+                    val buf = codec.getOutputBuffer(out)
+                    if (buf != null && started && info.size > 0 && (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                        muxer.writeSampleData(track, buf, info)
+                    }
+                    codec.releaseOutputBuffer(out, false)
+                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) finished = true
+                }
+            }
+        }
+    } finally {
+        runCatching { codec.stop() }
+        codec.release()
+        if (started) runCatching { muxer.stop() }
+        muxer.release()
+    }
+}
+
+/** ARGB pixels to the encoder's YUV 4:2:0 planes (BT.601, limited range). */
+private fun writeYuv(bmp: Bitmap, image: android.media.Image) {
+    val w = bmp.width
+    val h = bmp.height
+    val argb = IntArray(w * h)
+    bmp.getPixels(argb, 0, w, 0, 0, w, h)
+    val yP = image.planes[0]
+    val uP = image.planes[1]
+    val vP = image.planes[2]
+    val yBuf = yP.buffer
+    val uBuf = uP.buffer
+    val vBuf = vP.buffer
+    for (y in 0 until h) {
+        val row = y * yP.rowStride
+        for (x in 0 until w) {
+            val c = argb[y * w + x]
+            val r = (c shr 16) and 0xFF
+            val g = (c shr 8) and 0xFF
+            val b = c and 0xFF
+            val yy = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
+            yBuf.put(row + x * yP.pixelStride, yy.coerceIn(0, 255).toByte())
+        }
+    }
+    for (y in 0 until h / 2) {
+        for (x in 0 until w / 2) {
+            var sr = 0
+            var sg = 0
+            var sb = 0
+            for (dy in 0..1) for (dx in 0..1) {
+                val c = argb[(2 * y + dy) * w + 2 * x + dx]
+                sr += (c shr 16) and 0xFF
+                sg += (c shr 8) and 0xFF
+                sb += c and 0xFF
+            }
+            val r = sr / 4
+            val g = sg / 4
+            val b = sb / 4
+            val u = (((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128).coerceIn(0, 255)
+            val v = (((112 * r - 94 * g - 18 * b + 128) shr 8) + 128).coerceIn(0, 255)
+            uBuf.put(y * uP.rowStride + x * uP.pixelStride, u.toByte())
+            vBuf.put(y * vP.rowStride + x * vP.pixelStride, v.toByte())
+        }
+    }
+}
 
 private fun fontFace(font: String, bold: Boolean): Typeface = when (font) {
     "mono" -> Typeface.create(Typeface.MONOSPACE, if (bold) 700 else 400, false)
