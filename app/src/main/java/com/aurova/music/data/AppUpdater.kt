@@ -66,6 +66,10 @@ object AppUpdater {
         val notes: String,
         val apkUrl: String,
         val sizeBytes: Long,
+        /** SHA-256 of the APK (hex). Empty = not given, so nothing is checked. */
+        val sha256: String = "",
+        /** A required update: the prompt can't be put away until it is installed. */
+        val forced: Boolean = false,
     )
 
     sealed interface Status {
@@ -108,7 +112,11 @@ object AppUpdater {
 
     /** Let the update sheet show again (e.g. after the user tapped the notification). */
     fun requestPrompt() { _promptDismissed.value = false }
-    fun dismissPrompt() { _promptDismissed.value = true }
+    fun dismissPrompt() {
+        // A required update stays on screen until it is installed.
+        if (_available.value?.forced == true) return
+        _promptDismissed.value = true
+    }
 
     /**
      * Looks at the latest release. If it's newer, remembers it (so the app can show the sheet)
@@ -195,7 +203,7 @@ object AppUpdater {
         _status.value = Status.Downloading(0f)
         val apk = runCatching { download(context, info) }.getOrElse {
             Log.i(TAG, "Update download failed: ${it.message}")
-            _status.value = Status.Failed("download")
+            _status.value = Status.Failed(if (it.message == CHECKSUM_FAILED) "checksum" else "download")
             return
         }
         _status.value = Status.Installing
@@ -217,6 +225,7 @@ object AppUpdater {
             readTimeout = 30_000
             setRequestProperty("User-Agent", "Aurova-Updater")
         }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
         try {
             if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
             val total = if (info.sizeBytes > 0) info.sizeBytes else conn.contentLengthLong
@@ -227,10 +236,17 @@ object AppUpdater {
                     var done = 0L
                     while (input.read(buffer).also { read = it } != -1) {
                         file.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
                         done += read
                         if (total > 0) _status.value = Status.Downloading((done.toFloat() / total).coerceIn(0f, 1f))
                     }
                 }
+            }
+            // The file must be exactly the one the release (or the admin) named; otherwise it is never installed.
+            val expected = info.sha256.trim().lowercase()
+            if (expected.isNotEmpty()) {
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (actual != expected) error(CHECKSUM_FAILED)
             }
         } catch (t: Throwable) {
             out.delete()
@@ -240,6 +256,8 @@ object AppUpdater {
         }
         out
     }
+
+    private const val CHECKSUM_FAILED = "checksum"
 
     private fun fileName(info: UpdateInfo) = "aurova-${info.versionName}.apk"
 

@@ -46,7 +46,8 @@ fun UpdateSheet() {
     val update by AppUpdater.available.collectAsStateWithLifecycle()
     val dismissed by AppUpdater.promptDismissed.collectAsStateWithLifecycle()
     val info = update ?: return
-    if (dismissed) return
+    val required = info.forced
+    if (dismissed && !required) return
 
     val status by AppUpdater.status.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -54,7 +55,7 @@ fun UpdateSheet() {
     val c = AppTheme.colors
     val busy = status is AppUpdater.Status.Downloading || status is AppUpdater.Status.Installing
 
-    Dialog(onDismissRequest = { if (!busy) AppUpdater.dismissPrompt() }) {
+    Dialog(onDismissRequest = { if (!busy && !required) AppUpdater.dismissPrompt() }) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -117,14 +118,14 @@ fun UpdateSheet() {
                     Buttons(
                         confirmLabel = tr("Try Again", "Tekrar Dene"),
                         onConfirm = { scope.launch { AppUpdater.downloadAndInstall(context) } },
-                        onLater = { AppUpdater.dismissPrompt() },
+                        onLater = { AppUpdater.dismissPrompt() }, later = !required,
                     )
                 }
                 AppUpdater.Status.Idle -> {
                     Buttons(
                         confirmLabel = tr("Update", "Güncelle"),
                         onConfirm = { scope.launch { AppUpdater.downloadAndInstall(context) } },
-                        onLater = { AppUpdater.dismissPrompt() },
+                        onLater = { AppUpdater.dismissPrompt() }, later = !required,
                     )
                 }
             }
@@ -133,10 +134,10 @@ fun UpdateSheet() {
 }
 
 @Composable
-private fun Buttons(confirmLabel: String, onConfirm: () -> Unit, onLater: () -> Unit) {
+private fun Buttons(confirmLabel: String, onConfirm: () -> Unit, onLater: () -> Unit, later: Boolean = true) {
     val c = AppTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(
+        if (later) Box(
             Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(c.fill)
                 .bounceClick(onClick = onLater),
             contentAlignment = Alignment.Center,
@@ -144,7 +145,7 @@ private fun Buttons(confirmLabel: String, onConfirm: () -> Unit, onLater: () -> 
             Text(tr("Later", "Sonra"), style = AppTheme.type.headline, color = c.label)
         }
         Box(
-            Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(c.accent)
+            Modifier.weight(if (later) 1f else 2f).height(50.dp).clip(RoundedCornerShape(12.dp)).background(c.accent)
                 .bounceClick(onClick = onConfirm),
             contentAlignment = Alignment.Center,
         ) {

@@ -26,11 +26,13 @@ object AdminRepo {
     }
 
     /** Owner kirim build ke beta (cuma owner yang dapat). */
-    fun setBeta(versionName: String, notes: String, apkUrl: String) {
+    fun setBeta(versionName: String, notes: String, apkUrl: String, sha256: String = "", forced: Boolean = false) {
         val j = JSONObject()
             .put("versionName", versionName)
             .put("notes", notes)
             .put("apkUrl", apkUrl)
+            .put("sha256", sha256.trim().lowercase())
+            .put("forced", forced)
             .put("sizeBytes", 0)
             .put("ts", System.currentTimeMillis())
         ChatRepo.request("$DB/config/beta.json", "PUT", j.toString())
@@ -53,6 +55,8 @@ object AdminRepo {
             notes = info.optString("notes"),
             apkUrl = info.optString("apkUrl"),
             sizeBytes = info.optLong("sizeBytes"),
+            sha256 = info.optString("sha256"),
+            forced = info.optBoolean("forced", false),
         )
     }
 

@@ -1,5 +1,6 @@
 package com.aurova.music.ui.account
 
+import com.aurova.music.ui.components.GlassSwitch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,6 +69,8 @@ fun AdminPanel() {
     var ver by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var notes by remember { mutableStateOf("") }
+    var sha by remember { mutableStateOf("") }
+    var forced by remember { mutableStateOf(false) }
     var uid by remember { mutableStateOf("") }
     var annTitle by remember { mutableStateOf("") }
     var annBody by remember { mutableStateOf("") }
@@ -132,9 +135,17 @@ fun AdminPanel() {
                     Field("Versi", ver) { ver = it }
                     Field("Link APK", url) { url = it; Regex("""\d+\.\d+\.\d+""").find(it)?.value?.let { v -> ver = v } }
                     Field("Catatan", notes) { notes = it }
+                    Field("SHA-256 APK (kosongkan kalau tidak ada)", sha) { sha = it }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Wajib update", style = AppTheme.type.body, color = c.label, modifier = Modifier.weight(1f))
+                        GlassSwitch(checked = forced, onCheckedChange = { forced = it })
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GlassButton("Ke beta", {
-                            act { AdminRepo.setBeta(ver.trim(), notes.trim(), url.trim()); AdminRepo.log("kirim beta", ver.trim()) }
+                            act {
+                                AdminRepo.setBeta(ver.trim(), notes.trim(), url.trim(), sha.trim(), forced)
+                                AdminRepo.log("kirim beta", ver.trim() + if (forced) " (wajib)" else "")
+                            }
                         }, Modifier.weight(1f))
                         GlassButton("Rilis", {
                             act { AdminRepo.publishBeta(); AdminRepo.log("rilis publik", ver.trim()) }
