@@ -127,6 +127,13 @@ import android.media.MediaFormat
 import android.media.MediaMuxer
 import com.aurova.music.poster.motion.MotionPose
 import java.io.File
+import com.aurova.music.poster.stickers.PosterSticker
+import com.aurova.music.poster.stickers.StickerKind
+import com.aurova.music.poster.stickers.drawPosterSticker
+import com.aurova.music.poster.stickers.stickerHit
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -176,6 +183,7 @@ private data class PosterStyle(
     val bg: String, val bgColor: Int, val photo: Bitmap?, val blur: Int, val dark: Float,
     val glass: String, val font: String, val titlePos: String, val title: String, val lyric: String,
     val showTitle: Boolean, val showStreak: Boolean, val streak: Int,
+    val stickers: List<PosterSticker> = emptyList(),
 )
 
 /** Card slots from the web mockup (its percent math, turned into fractions). */
@@ -261,6 +269,10 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     // Efek foto: the photo after the Auvalys-style filter (Tajam/HD), made off the main thread when it changes.
     var photoFx by remember { mutableStateOf("off") }
+    // Stickers: sparkles and cut-outs, placed on the poster and edited in the Stiker tab.
+    val stickers = remember { mutableStateListOf<PosterSticker>() }
+    var selSticker by remember { mutableStateOf<String?>(null) }
+    var cutSource by remember { mutableStateOf<Bitmap?>(null) }
     var photoFxImage by remember { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(photo, photoFx) {
         val src = photo
@@ -306,6 +318,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         bg = bg, bgColor = bgColor, photo = photoFxImage ?: photo, blur = blurLevel, dark = darkLevel,
         glass = glass, font = font, titlePos = titlePos, title = title, lyric = lyric,
         showTitle = showTitle, showStreak = showStreak, streak = streak,
+        stickers = stickers.toList(),
     )
 
     fun clearOverrides() { over.clear(); selected = null }
@@ -351,6 +364,17 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         }
     }
 
+    val pickSticker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bmp = withContext(Dispatchers.IO) { loadPhoto(ctx, uri) }
+                if (bmp != null) {
+                    cutSource = bmp
+                    picking = "cut"
+                }
+            }
+        }
+    }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -392,9 +416,13 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var confirmClose by remember { mutableStateOf(false) }
     val dirty = over.isNotEmpty() || photo != null || lyric.isNotEmpty() || title != song.title ||
         layoutKey != "lingkar" || count != 5 || ratio != 0 || bg != "sampul" || glass != "kaca" ||
-        blurLevel != 0 || darkLevel != 0f || photoFx != "off" || font != "sistem" || titlePos != "atas" || !showTitle ||
+        blurLevel != 0 || darkLevel != 0f || photoFx != "off" || stickers.isNotEmpty() || font != "sistem" || titlePos != "atas" || !showTitle ||
         !showStreak || cardSize != "sedang" || quality != 1080
     fun requestClose() { if (dirty) confirmClose = true else onClose() }
+    fun editSticker(uid: String, change: (PosterSticker) -> PosterSticker) {
+        val i = stickers.indexOfFirst { it.uid == uid }
+        if (i >= 0) stickers[i] = change(stickers[i])
+    }
 
     Dialog(onDismissRequest = { requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(c.background).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -411,6 +439,12 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                 PosterPreview(
                     fw = fw, fh = fw / ratioF, items = visible, st = style, selected = selected,
                     onSelect = { id -> selected = id },
+                    stickers = stickers.toList(),
+                    selSticker = selSticker,
+                    onStickerDrag = { id, dx, dy ->
+                        editSticker(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.1f, 1.1f), y = (p.y + dy).coerceIn(-0.1f, 1.1f)) }
+                    },
+                    onStickerSelect = { id -> selSticker = id },
                     onMove = { id, dx, dy ->
                         editCard(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.2f, 0.95f), y = (p.y + dy).coerceIn(-0.1f, 0.95f)) }
                     },
@@ -463,6 +497,59 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                 }
 
                 when (sheetTab) {
+                    "stiker" -> {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill(tr("Add sparkle", "Tambah kilau")) {
+                                val uid = "st${System.nanoTime()}"
+                                stickers.add(PosterSticker(uid, StickerKind.SPARKLE, size = 0.14f))
+                                selSticker = uid
+                            }
+                            Pill(tr("Cut from photo", "Potong dari foto")) {
+                                pickSticker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }
+                        }
+                        val sel = stickers.firstOrNull { it.uid == selSticker }
+                        if (sel != null) {
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr("Size", "Ukuran"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.width(56.dp))
+                                GlassSlider(
+                                    value = sel.size.coerceIn(0.05f, 0.8f),
+                                    onValueChange = { v -> editSticker(sel.uid) { it.copy(size = v) } },
+                                    valueRange = 0.05f..0.8f,
+                                    modifier = Modifier.weight(1f),
+                                    colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr("Rotate", "Putar"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.width(56.dp))
+                                GlassSlider(
+                                    value = sel.turn.coerceIn(-180f, 180f),
+                                    onValueChange = { v -> editSticker(sel.uid) { it.copy(turn = v) } },
+                                    valueRange = -180f..180f,
+                                    modifier = Modifier.weight(1f),
+                                    colors = SliderDefaults.colors(thumbColor = c.accent, activeTrackColor = c.accent),
+                                )
+                            }
+                            Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill(tr("Mirror", "Balik")) { editSticker(sel.uid) { it.copy(mirror = !it.mirror) } }
+                                Pill(tr("Front", "Ke depan")) {
+                                    val top = stickers.indexOfFirst { it.uid == sel.uid }
+                                    if (top >= 0) { stickers.add(stickers.removeAt(top)) }
+                                }
+                                Pill(tr("Remove", "Hapus")) {
+                                    stickers.removeAll { it.uid == sel.uid }
+                                    selSticker = null
+                                }
+                            }
+                        } else {
+                            Text(
+                                tr("Tap a sticker on the poster to edit it. Drag it to move.", "Ketuk stiker di poster untuk mengedit. Seret untuk memindah."),
+                                style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
                     "latar" -> {
                         PickRow(tr("Background", "Latar"), labelOf(bgOpts, bg)) { picking = "bg" }
                         if (bg == "warna") PickRow(tr("Background color", "Warna latar"), labelOf(colorOpts, bgColor)) { picking = "bgcolor" }
@@ -578,6 +665,20 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         "bgcolor" -> PickDialog(tr("Background color", "Warna latar"), colorOpts, bgColor, { v -> bgColor = v }) { picking = null }
         "glass" -> PickDialog(tr("Glass effect", "Efek kaca"), glassOpts, glass, { v -> glass = v }) { picking = null }
         "blur" -> PickDialog(tr("Blur", "Buram"), blurOpts, blurLevel, { v -> blurLevel = v }) { picking = null }
+        "cut" -> cutSource?.let { src ->
+            StickerCutDialog(
+                source = src,
+                onUse = { bmp ->
+                    val uid = "st${System.nanoTime()}"
+                    stickers.add(PosterSticker(uid, StickerKind.USER, bmp, size = 0.32f))
+                    selSticker = uid
+                    cutSource = null
+                    picking = null
+                    sheetTab = "stiker"
+                },
+                onDismiss = { cutSource = null; picking = null },
+            )
+        }
         "fx" -> PickDialog(tr("Photo effect", "Efek foto"), fxOpts, photoFx, { v -> photoFx = v }) { picking = null }
         "dark" -> PickDialog(tr("Darken", "Gelapkan"), darkOpts, darkLevel, { v -> darkLevel = v }) { picking = null }
         "layout" -> PickDialog(tr("Layout", "Susunan"), layoutOpts, layoutKey, { v -> layoutKey = v; clearOverrides() }) { picking = null }
@@ -606,12 +707,18 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
 private fun PosterPreview(
     fw: Dp, fh: Dp, items: List<PItem>, st: PosterStyle, selected: String?,
     onSelect: (String?) -> Unit, onMove: (String, Float, Float) -> Unit,
+    stickers: List<PosterSticker>, selSticker: String?,
+    onStickerDrag: (String, Float, Float) -> Unit, onStickerSelect: (String?) -> Unit,
 ) {
     val c = AppTheme.colors
     val density = LocalDensity.current
     val wPx = with(density) { fw.toPx() }
     val hPx = with(density) { fh.toPx() }
     val moveNow by rememberUpdatedState(onMove)
+    val stickersNow by rememberUpdatedState(stickers)
+    val stickerMove by rememberUpdatedState(onStickerDrag)
+    val stickerSelect by rememberUpdatedState(onStickerSelect)
+    val dragId = remember { mutableStateOf<String?>(null) }
     val firstCover = items.firstOrNull()?.song?.thumbnailUrl
     val photo = st.photo
     // The Auvalys motion engine (poster/motion): the cards bob and tilt, the light sweeps, the photo breathes.
@@ -749,6 +856,43 @@ private fun PosterPreview(
             }
         }
 
+        // Stickers: drawn with the same code as the saved poster; touch to select, drag to move.
+        if (stickers.isNotEmpty()) {
+            Canvas(
+                Modifier.fillMaxSize().pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragStart = { off ->
+                            val hit = stickersNow.lastOrNull { stickerHit(it, off.x, off.y, size.width.toFloat(), size.height.toFloat()) }
+                            dragId.value = hit?.uid
+                            stickerSelect(hit?.uid)
+                        },
+                        onDragEnd = { dragId.value = null },
+                        onDragCancel = { dragId.value = null },
+                        onDrag = { change, drag ->
+                            val id = dragId.value
+                            if (id != null) {
+                                change.consume()
+                                stickerMove(id, drag.x / size.width, drag.y / size.height)
+                            }
+                        },
+                    )
+                },
+            ) {
+                val nc = drawContext.canvas.nativeCanvas
+                val k = size.width / 1080f
+                stickers.forEach { drawPosterSticker(nc, it, size.width, size.height, pose.frontDx * k, pose.frontDy * k) }
+                // a thin frame around the selected sticker
+                stickers.firstOrNull { it.uid == selSticker }?.let { s ->
+                    val r = s.size * size.width / 2f
+                    drawCircle(
+                        color = c.accent,
+                        radius = r,
+                        center = Offset(s.x * size.width + pose.frontDx * k, s.y * size.height + pose.frontDy * k),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+            }
+        }
         Row(
             Modifier.align(Alignment.BottomCenter).padding(bottom = fh * 0.04f).clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -784,7 +928,7 @@ private fun Pill(label: String, onClick: () -> Unit) {
 private fun PosterTabs(current: String, onPick: (String) -> Unit) {
     val c = AppTheme.colors
     val tabs = listOf("latar" to tr("Background", "Latar"), "susunan" to tr("Layout", "Susunan"),
-        "teks" to tr("Text", "Teks"), "lagu" to tr("Songs", "Lagu"))
+        "teks" to tr("Text", "Teks"), "stiker" to tr("Stickers", "Stiker"), "lagu" to tr("Songs", "Lagu"))
     Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tabs.forEach { (key, label) ->
             val on = current == key
@@ -1079,6 +1223,9 @@ private fun paintPoster(
         }
         cv.restore()
     }
+
+    // Stickers, above the cards (the motion's depth shift applies to them too).
+    st.stickers.forEach { drawPosterSticker(cv, it, fw, fh, (pose?.frontDx ?: 0f) * k, (pose?.frontDy ?: 0f) * k) }
 
     // Watermark (always on).
     run {
