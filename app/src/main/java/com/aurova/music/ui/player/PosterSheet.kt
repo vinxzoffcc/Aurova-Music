@@ -518,12 +518,12 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         Icon(Icons.Rounded.Share, tr("Share", "Bagikan"), tint = c.label, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (busy) c.fill else c.accent)
+                        Box(
+                        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(c.fill)
                             .clickable(enabled = !busy) { doSavePng() }.padding(horizontal = 18.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(tr("Save", "Simpan"), style = AppTheme.type.footnote.copy(fontWeight = FontWeight.Bold), color = if (busy) c.secondaryLabel else Color.White)
+                        Text(tr("Save", "Simpan"), style = AppTheme.type.footnote.copy(fontWeight = FontWeight.SemiBold), color = if (busy) c.secondaryLabel else c.label)
                     }
                 }
 

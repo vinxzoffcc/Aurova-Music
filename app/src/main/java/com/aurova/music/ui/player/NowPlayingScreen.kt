@@ -201,6 +201,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.runtime.derivedStateOf
 
 /** Light tint pulled from the artwork; artist name, sliders and icons use it (iOS 26). */
 private val LocalTint = compositionLocalOf { Color.White }
@@ -1929,6 +1930,10 @@ private fun LyricsPanel(
 @Composable
 private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long) -> Unit, source: String, onShare: (List<String>, Long?) -> Unit, translations: List<String>? = null, chords: com.aurova.music.chord.ChordAnalysis? = null) {
     var fingeringFor by remember { mutableStateOf<com.aurova.music.chord.Chord?>(null) }
+    val lyCtx = androidx.compose.ui.platform.LocalContext.current
+    // Chords are off until the user turns them on (the Chord pill above the lyrics).
+    var chordsOn by remember { mutableStateOf(com.aurova.music.data.ExtraPrefs.bool(lyCtx, "lyricChords", false)) }
+    val lyScope = rememberCoroutineScope()
     fingeringFor?.let { chord ->
         chords?.let { a ->
             ChordFingeringSheet(a, chord, a.keyAt(positionMs)) { fingeringFor = null }
@@ -1965,6 +1970,8 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
         }
     }
 
+    val activeVisible by remember { derivedStateOf { active < 0 || listState.layoutInfo.visibleItemsInfo.any { it.index == active } } }
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().fadingEdges(),
@@ -2007,7 +2014,7 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                     .padding(vertical = 10.dp),
             ) {
             val translationOnly = lyLang == 1 && translated != null
-            val lineChords = if (chords != null && !translationOnly) chordLabelsFor(line.text, line.timeMs, end, chords) else emptyMap()
+            val lineChords = if (chords != null && chordsOn && !translationOnly) chordLabelsFor(line.text, line.timeMs, end, chords) else emptyMap()
             if (lineChords.isNotEmpty()) {
                 ChordWordLine(
                     text = line.text,
@@ -2038,6 +2045,34 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
             }
         }
         item { LyricsSource(source) }
+    }
+    if (chords != null) {
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 4.dp)
+                .clip(RoundedCornerShape(50))
+                .background(if (chordsOn) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f))
+                .clickable {
+                    chordsOn = !chordsOn
+                    com.aurova.music.data.ExtraPrefs.set(lyCtx, "lyricChords", chordsOn)
+                }
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) { Text(tr("Chord", "Chord"), style = AppTheme.type.footnote, color = Color.White.copy(alpha = if (chordsOn) 0.95f else 0.6f)) }
+    }
+    if (!activeVisible && active >= 0) {
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 150.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.14f))
+                .clickable {
+                    lyScope.launch {
+                        lastUserScroll = 0L
+                        val viewport = listState.layoutInfo.viewportSize.height
+                        listState.animateScrollToItem(active, scrollOffset = -(viewport * 0.22f).toInt())
+                    }
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        ) { Text(tr("Back to current line", "Ke lirik yang sedang jalan"), style = AppTheme.type.footnote, color = Color.White) }
+    }
     }
 }
 
