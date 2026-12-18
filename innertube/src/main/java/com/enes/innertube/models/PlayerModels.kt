@@ -13,3 +13,6 @@ data class StreamInfo(
     /** YouTube's loudness of this track relative to its reference (dB); used by Sound Check. */
     val loudnessDb: Float? = null,
 )
+
+/** One audio stream YouTube offers for a song (metadata only): codec, bitrate in kbps, itag. */
+data class AudioFormatInfo(val codec: String, val kbps: Int, val itag: String)

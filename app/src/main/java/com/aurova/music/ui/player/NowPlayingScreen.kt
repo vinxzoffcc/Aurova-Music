@@ -558,6 +558,7 @@ fun NowPlayingScreen(
                 QualitySheet(
                     label = formatsNow[current.id].orEmpty(),
                     premium = current.id in premiumNow,
+                    videoId = current.id,
                     onClose = { qualityOpen = false },
                     onStudio = { qualityOpen = false; studioOpen = true },
                 )

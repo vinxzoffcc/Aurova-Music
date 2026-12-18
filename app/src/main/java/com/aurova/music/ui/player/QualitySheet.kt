@@ -59,9 +59,14 @@ import androidx.compose.ui.window.DialogProperties
 
 /** Auvalys-style "Kualitas lagu ini" card, opened by tapping the quality badge. */
 @Composable
-fun QualitySheet(label: String, premium: Boolean, onClose: () -> Unit, onStudio: () -> Unit) {
+fun QualitySheet(label: String, premium: Boolean, videoId: String, onClose: () -> Unit, onStudio: () -> Unit) {
     val codec = label.substringBefore(" • ").ifBlank { label }
     val bitrate = if (label.contains(" • ")) label.substringAfter(" • ") else "—"
+    val playingKbps = bitrate.filter { it.isDigit() }.toIntOrNull() ?: -1
+    // Every audio stream YouTube offers for this song, loaded once when the sheet opens.
+    val allFormats by androidx.compose.runtime.produceState<List<com.enes.innertube.models.AudioFormatInfo>?>(null, videoId) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.enes.innertube.InnerTube.audioFormats(videoId) }
+    }
     val lossy = codec.equals("Opus", true) || codec.equals("AAC", true)
     val drag = rememberSheetDrag(onClose)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -82,6 +87,23 @@ fun QualitySheet(label: String, premium: Boolean, onClose: () -> Unit, onStudio:
                 QualityRow(tr("Data per second", "Data per detik"), tr("Average from file size", "Rata-rata dari ukuran file"), bitrate)
                 QualityRow(tr("Compression", "Kompresi"), null, if (lossy) tr("Lossy", "Lossy") else "—")
                 QualityRow(tr("Source", "Sumber"), null, if (premium) "YouTube Premium" else "YouTube")
+                Text(
+                    tr("All qualities for this song", "Semua kualitas untuk lagu ini"),
+                    style = AppTheme.type.footnote, color = Color.White.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(start = 18.dp, top = 12.dp, bottom = 2.dp),
+                )
+                val list = allFormats
+                when {
+                    list == null -> QualityRow(tr("Loading", "Memuat"), null, "…")
+                    list.isEmpty() -> QualityRow(tr("Not available", "Tidak tersedia"), null, "—")
+                    else -> list.forEach { f ->
+                        val playing = f.codec.equals(codec, true) && kotlin.math.abs(f.kbps - playingKbps) <= 4
+                        QualityRow(
+                            f.codec, null,
+                            "${f.kbps} kbps" + if (playing) " · " + tr("playing", "diputar") else "",
+                        )
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth().clickable(onClick = onStudio).padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,

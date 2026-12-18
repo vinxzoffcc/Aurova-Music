@@ -546,6 +546,29 @@ object InnerTube {
     // ---- hooks for the app's premium module (app/.../premium) ----
 
     /** Signed-in WEB_REMIX player response (formats are signature-ciphered). */
+    /** Every audio stream YouTube offers for [videoId] (codec and bitrate only, nothing is played). */
+    suspend fun audioFormats(videoId: String): List<com.enes.innertube.models.AudioFormatInfo> {
+        val res = runCatching { webMusicPlayer(videoId, null) }.getOrNull() ?: return emptyList()
+        return (res.obj("streamingData")?.get("adaptiveFormats") as? JsonArray).orEmpty()
+            .mapNotNull { it as? JsonObject }
+            .filter { it.str("mimeType")?.startsWith("audio/") == true }
+            .map { f ->
+                val mime = f.str("mimeType").orEmpty()
+                com.enes.innertube.models.AudioFormatInfo(
+                    codec = when {
+                        "opus" in mime -> "Opus"
+                        "mp4a" in mime -> "AAC"
+                        else -> "Audio"
+                    },
+                    kbps = (f.str("bitrate")?.toIntOrNull() ?: 0) / 1000,
+                    itag = f.str("itag").orEmpty(),
+                )
+            }
+            .filter { it.kbps > 0 }
+            .distinctBy { it.codec to it.kbps }
+            .sortedWith(compareBy<com.enes.innertube.models.AudioFormatInfo> { it.codec }.thenByDescending { it.kbps })
+    }
+
     suspend fun webMusicPlayer(videoId: String, signatureTimestamp: Int?): JsonObject =
         post("$MUSIC_API/player", YouTubeClient.WEB_REMIX, buildJsonObject {
             put("videoId", videoId)
