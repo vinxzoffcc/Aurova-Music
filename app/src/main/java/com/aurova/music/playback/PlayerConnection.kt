@@ -55,6 +55,7 @@ class PlayerConnection @Inject constructor(
     val playCache: com.aurova.music.download.PlaybackCache,
     val quality: com.aurova.music.premium.QualityStore,
     val upgrader: com.aurova.music.premium.QualityUpgrader,
+    val chords: com.aurova.music.chord.ChordPipeline,
 ) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var controller: MediaController? = null

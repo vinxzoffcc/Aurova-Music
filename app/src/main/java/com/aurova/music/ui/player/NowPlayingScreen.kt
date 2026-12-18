@@ -588,6 +588,12 @@ fun NowPlayingScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 30.dp, end = 30.dp, top = 2.dp),
                 )
+                // The chord under the playhead (analysed once per song, see ChordPipeline).
+                ChordNowLine(
+                    connection = connection,
+                    songId = current.id,
+                    modifier = Modifier.padding(start = 30.dp, end = 30.dp, top = 2.dp),
+                )
 
                 AnimatedContent(
                     targetState = mode,
