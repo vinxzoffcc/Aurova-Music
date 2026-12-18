@@ -1149,6 +1149,10 @@ class PlayerConnection @Inject constructor(
     private var widgetLyrics: com.enes.innertube.models.Lyrics? = null
     private var widgetLyricsJob: Job? = null
 
+    private val _lyricLines = MutableStateFlow(Triple("", "", ""))
+    /** Previous, current and next lyric line, for the lock screen page. Empty when lock-screen lyrics are off. */
+    val lyricLines: StateFlow<Triple<String, String, String>> = _lyricLines.asStateFlow()
+
     /** Keeps the home screen lyrics widget on the line being sung (only if one is placed). */
     private fun lyricsWidgetTick(c: MediaController) {
         val widget = com.aurova.music.widget.LyricsWidgetState
@@ -1156,10 +1160,12 @@ class PlayerConnection @Inject constructor(
         val onLockScreen = settings.lockScreenLyrics.value
         if (!onWidget && !onLockScreen) {
             LockScreenLyrics.publish(null)
+            _lyricLines.value = Triple("", "", "")
             return
         }
         val song = _current.value
         if (song == null) {
+            _lyricLines.value = Triple("", "", "")
             if (onWidget) widget.update(context, null, null, null, null, "", tr("Play a song to see its lyrics here", "Sözlerini burada görmek için bir şarkı çalın"), "", null, false)
             LockScreenLyrics.publish(null)
             return
@@ -1202,6 +1208,7 @@ class PlayerConnection @Inject constructor(
             else -> Triple("", tr("No lyrics for this song", "Bu şarkının sözleri yok"), "")
         }
         if (onWidget) widget.update(context, song.title, song.artists, song.thumbnailUrl, key, prev, line, next, progress, c.isPlaying)
+        _lyricLines.value = if (onLockScreen && synced != null) Triple(prev, line, next) else Triple("", "", "")
         // Lock screen: only real sung lines (intros and gaps show the artist as usual).
         LockScreenLyrics.publish(
             if (onLockScreen && synced != null && line.isNotBlank() && line != "♪" && pos >= (synced.firstOrNull()?.timeMs ?: 0L)) "♪ $line" else null,
