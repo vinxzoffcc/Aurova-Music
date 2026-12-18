@@ -140,6 +140,8 @@ dependencies {
 
     implementation(libs.coil.compose)
     implementation(libs.kotlinx.serialization.json)
+    // Pure-Java Opus decoder for the chord analysis (BSD-3-Clause, lostromb/concentus).
+    implementation("io.github.jaredmdobson:concentus:1.0.2")
     implementation(libs.coil.network.okhttp)
 
     implementation(libs.room.runtime)
