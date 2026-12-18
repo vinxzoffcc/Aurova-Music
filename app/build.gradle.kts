@@ -142,6 +142,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     // Pure-Java Opus decoder for the chord analysis (BSD-3-Clause, lostromb/concentus).
     implementation("io.github.jaredmdobson:concentus:1.0.2")
+    // Person cut-out for the poster (Google ML Kit, Apache-2.0; the model ships inside the library)
+    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation(libs.coil.network.okhttp)
 
     implementation(libs.room.runtime)
