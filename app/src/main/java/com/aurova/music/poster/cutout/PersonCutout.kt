@@ -3,7 +3,7 @@ package com.aurova.music.poster.cutout
 import android.graphics.Bitmap
 import com.google.android.gms.tasks.Task
 import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.selfie.SelfieSegmentation
+import com.google.mlkit.vision.segmentation.Segmentation
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import java.nio.ByteOrder
 import kotlin.coroutines.resume
@@ -18,7 +18,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  */
 object PersonCutout {
     suspend fun cut(photo: Bitmap): Bitmap? {
-        val segmenter = SelfieSegmentation.getClient(
+        val segmenter = Segmentation.getClient(
             SelfieSegmenterOptions.Builder()
                 .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
                 .enableRawSizeMask()
