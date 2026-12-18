@@ -296,6 +296,8 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
     var selected by remember { mutableStateOf<String?>(null) }
     var touched by remember { mutableStateOf(false) }
     var sheetTab by remember { mutableStateOf("latar") }
+    // Two steps like the reference poster: pick the songs, then edit the poster.
+    var stage by remember { mutableStateOf("pick") }
     val over = remember { mutableStateMapOf<String, PCard>() }
     val picked = remember { mutableStateListOf<String>() }
 
@@ -437,34 +439,115 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
         if (i >= 0) stickers[i] = change(stickers[i])
     }
 
-    Dialog(onDismissRequest = { requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(c.background).padding(horizontal = 16.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = c.label,
-                    modifier = Modifier.size(24.dp).clickable { requestClose() })
-                Spacer(Modifier.width(12.dp))
-                Text(tr("Song poster", "Poster lagu"), style = AppTheme.type.title2, color = c.label, modifier = Modifier.weight(1f))
-                Pill(tr("Shuffle", "Acak")) { shuffleAll() }
+    Dialog(onDismissRequest = { if (stage == "edit") stage = "pick" else requestClose() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val screenH = LocalConfiguration.current.screenHeightDp
+        val panelH = (screenH * 0.36f).coerceIn(220f, 340f).dp
+        fun doSavePng() {
+            busy = true
+            scope.launch {
+                val bmp = renderPoster(visible, ratioPair, quality, style)
+                val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
+                busy = false
+                Toast.makeText(ctx, if (uri != null) tr("Saved to Pictures/Aurova", "Tersimpan di Pictures/Aurova") else tr("Failed to save", "Gagal menyimpan"), Toast.LENGTH_SHORT).show()
             }
-
-            BoxWithConstraints(Modifier.fillMaxWidth().height(320.dp).padding(top = 8.dp), contentAlignment = Alignment.Center) {
-                val fw = minOf(maxWidth, maxHeight * ratioF)
-                PosterPreview(
-                    fw = fw, fh = fw / ratioF, items = visible, st = style, selected = selected,
-                    onSelect = { id -> selected = id },
-                    stickers = stickers.toList(),
-                    selSticker = selSticker,
-                    onStickerDrag = { id, dx, dy ->
-                        editSticker(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.1f, 1.1f), y = (p.y + dy).coerceIn(-0.1f, 1.1f)) }
-                    },
-                    onStickerSelect = { id -> selSticker = id },
-                    onMove = { id, dx, dy ->
-                        editCard(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.2f, 0.95f), y = (p.y + dy).coerceIn(-0.1f, 0.95f)) }
-                    },
-                )
+        }
+        fun doSaveVideo() {
+            busy = true
+            Toast.makeText(ctx, tr("Making the video…", "Membuat video…"), Toast.LENGTH_SHORT).show()
+            scope.launch {
+                val uri = renderPosterVideo(ctx, visible, ratioPair, quality, style) { }
+                busy = false
+                Toast.makeText(ctx, if (uri != null) tr("Saved to Movies/Aurova", "Tersimpan di Movies/Aurova") else tr("Failed to make the video", "Gagal membuat video"), Toast.LENGTH_SHORT).show()
             }
+        }
+        fun doSharePng() {
+            busy = true
+            scope.launch {
+                val bmp = renderPoster(visible, ratioPair, quality, style)
+                val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
+                busy = false
+                if (uri != null) {
+                    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                    send.clipData = ClipData.newRawUri("", uri)
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
 
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        if (stage == "pick") {
+            // Step 1: choose the songs (up to 10; the first five start picked), then Next.
+            Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable { requestClose() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = c.label, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(tr("Pick songs", "Pilih lagu"), style = AppTheme.type.title2, color = c.label, modifier = Modifier.weight(1f))
+                    Pill(tr("First 5", "5 pertama")) {
+                        picked.clear(); picked.addAll(pool.take(5).map { it.id }); touched = true
+                    }
+                }
+                Text(trd("Selected ${picked.size} of 10", "Dipilih ${picked.size} dari 10"), style = AppTheme.type.footnote, color = c.secondaryLabel, modifier = Modifier.padding(bottom = 6.dp))
+                LazyColumn(Modifier.weight(1f)) {
+                    items(pool.take(10), key = { it.id }) { s -> SongRow(s, picked.contains(s.id)) { toggleSong(s.id) } }
+                }
+                val ready = picked.isNotEmpty()
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp).height(46.dp).clip(RoundedCornerShape(50))
+                        .background(if (ready) c.label else c.fill)
+                        .clickable(enabled = ready) { stage = "edit" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(tr("Next", "Berikutnya"), style = AppTheme.type.headline, color = if (ready) c.background else c.secondaryLabel)
+                }
+            }
+        } else {
+            // Step 2: the poster on top, tabs, and a panel that always shows its controls.
+            Column(Modifier.fillMaxSize().background(c.background).statusBarsPadding().navigationBarsPadding()) {
+                Row(Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable { stage = "pick" }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back", "Kembali"), tint = c.label, modifier = Modifier.size(22.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text(tr("Editor", "Editor"), style = AppTheme.type.title2, color = c.label, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(c.fill).clickable(enabled = !busy) { doSharePng() }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Share, tr("Share", "Bagikan"), tint = c.label, modifier = Modifier.size(20.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (busy) c.fill else c.accent)
+                            .clickable(enabled = !busy) { doSavePng() }.padding(horizontal = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(tr("Save", "Simpan"), style = AppTheme.type.footnote.copy(fontWeight = FontWeight.Bold), color = if (busy) c.secondaryLabel else Color.White)
+                    }
+                }
+
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    val fw = minOf(maxWidth, maxHeight * ratioF)
+                    PosterPreview(
+                        fw = fw, fh = fw / ratioF, items = visible, st = style, selected = selected,
+                        onSelect = { id -> selected = id },
+                        stickers = stickers.toList(),
+                        selSticker = selSticker,
+                        onStickerDrag = { id, dx, dy ->
+                            editSticker(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.1f, 1.1f), y = (p.y + dy).coerceIn(-0.1f, 1.1f)) }
+                        },
+                        onStickerSelect = { id -> selSticker = id },
+                        onMove = { id, dx, dy ->
+                            editCard(id) { p -> p.copy(x = (p.x + dx).coerceIn(-0.2f, 0.95f), y = (p.y + dy).coerceIn(-0.1f, 0.95f)) }
+                        },
+                    )
+                }
+
+                PosterTabs(sheetTab) { sheetTab = it }
+
+                Box(
+                    Modifier.fillMaxWidth().height(panelH).background(c.elevated)
+                        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Column {
                 // Card editor, shown when a card is selected.
                 val selItem = items.firstOrNull { it.song.id == selected }
                 if (selItem != null) {
@@ -574,6 +657,7 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                         PickRow(tr("Darken", "Gelapkan"), labelOf(darkOpts, darkLevel)) { picking = "dark" }
                     }
                     "susunan" -> {
+                        ActionRow(tr("Shuffle", "Acak")) { shuffleAll() }
                         PickRow(tr("Layout", "Susunan"), labelOf(layoutOpts, layoutKey)) { picking = "layout" }
                         PickRow(tr("Number of songs", "Jumlah lagu"), labelOf(countOpts, count)) { picking = "count" }
                         PickRow(tr("Card size", "Ukuran kartu"), labelOf(sizeOpts, cardSize)) { picking = "size" }
@@ -602,44 +686,16 @@ fun PosterSheet(song: SongItem, connection: PlayerConnection, onClose: () -> Uni
                             SongRow(s, picked.contains(s.id)) { toggleSong(s.id) }
                         }
                     }
+                    "ekspor" -> {
+                        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ActionButton(Icons.Rounded.Download, tr("Save", "Simpan"), accent = true, enabled = !busy, modifier = Modifier.weight(1f)) { doSavePng() }
+                            ActionButton(Icons.Rounded.Download, tr("Video", "Video"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) { doSaveVideo() }
+                            ActionButton(Icons.Rounded.Share, tr("Share", "Bagikan"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) { doSharePng() }
+                        }
+                    }
                     else -> {}
                 }
                 Spacer(Modifier.height(12.dp))
-            }
-
-            PosterTabs(sheetTab) { sheetTab = it }
-
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(Icons.Rounded.Download, tr("Save", "Simpan"), accent = true, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    busy = true
-                    scope.launch {
-                        val bmp = renderPoster(visible, ratioPair, quality, style)
-                        val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
-                        busy = false
-                        Toast.makeText(ctx, if (uri != null) tr("Saved to Pictures/Aurova", "Tersimpan di Pictures/Aurova") else tr("Failed to save", "Gagal menyimpan"), Toast.LENGTH_SHORT).show()
-                    }
-                }
-                ActionButton(Icons.Rounded.Download, tr("Video", "Video"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    busy = true
-                    Toast.makeText(ctx, tr("Making the video…", "Membuat video…"), Toast.LENGTH_SHORT).show()
-                    scope.launch {
-                        val uri = renderPosterVideo(ctx, visible, ratioPair, quality, style) { }
-                        busy = false
-                        Toast.makeText(ctx, if (uri != null) tr("Saved to Movies/Aurova", "Tersimpan di Movies/Aurova") else tr("Failed to make the video", "Gagal membuat video"), Toast.LENGTH_SHORT).show()
-                    }
-                }
-                ActionButton(Icons.Rounded.Share, tr("Share", "Bagikan"), accent = false, enabled = !busy, modifier = Modifier.weight(1f)) {
-                    busy = true
-                    scope.launch {
-                        val bmp = renderPoster(visible, ratioPair, quality, style)
-                        val uri = withContext(Dispatchers.IO) { savePng(ctx, bmp) }
-                        busy = false
-                        if (uri != null) {
-                            val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-                            send.clipData = ClipData.newRawUri("", uri)
-                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }
                     }
                 }
             }
@@ -953,20 +1009,25 @@ private fun Pill(label: String, onClick: () -> Unit) {
 @Composable
 private fun PosterTabs(current: String, onPick: (String) -> Unit) {
     val c = AppTheme.colors
-    val tabs = listOf("latar" to tr("Background", "Latar"), "susunan" to tr("Layout", "Susunan"),
-        "teks" to tr("Text", "Teks"), "stiker" to tr("Stickers", "Stiker"), "lagu" to tr("Songs", "Lagu"))
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val tabs = listOf(
+        "latar" to tr("Background", "Latar"), "susunan" to tr("Layout", "Susunan"),
+        "teks" to tr("Text", "Teks"), "stiker" to tr("Stickers", "Stiker"),
+        "lagu" to tr("Songs", "Lagu"), "ekspor" to tr("Export", "Ekspor"),
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
         tabs.forEach { (key, label) ->
             val on = current == key
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                    .background(if (on) c.elevated else c.fill)
+                Modifier.clip(RoundedCornerShape(50))
+                    .background(if (on) c.label else c.fill)
                     .clickable { onPick(key) }
-                    .padding(vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, style = AppTheme.type.footnote, color = if (on) c.label else c.secondaryLabel,
-                    fontWeight = FontWeight.SemiBold)
+                Text(label, style = AppTheme.type.footnote, color = if (on) c.background else c.label, fontWeight = FontWeight.SemiBold)
             }
         }
     }
