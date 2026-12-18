@@ -440,6 +440,9 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         val (bg, fg) = IslandPrefs.palette(style, isDark(), avgColor())
         val w = capsuleW(); val h = capsuleH()
 
+        // Flares: only when hugging the top edge, and not with the gradient look.
+        val flareOn = IslandPrefs.hugTop(app) && IslandPrefs.flare(app) && style != IslandPrefs.GRADIENT
+        val fl = if (flareOn) minOf(dp(16), h / 2) else 0
         val f = FrameLayout(app)
         f.background = GradientDrawable().apply {
             cornerRadius = radiusFor(h)
@@ -454,6 +457,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             // glass sheen: a soft light across the top half, drawn over the content edge
             f.foreground = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.argb(120, 255, 255, 255), Color.argb(0, 255, 255, 255))).apply { cornerRadius = radiusFor(h) }
         }
+        if (flareOn) f.background = FlareCapsuleDrawable(bg, Color.argb(100, 255, 255, 255), radiusFor(h), fl.toFloat(), dp(1).toFloat())
 
         // ---- collapsed row: cover, (title), equalizer
         val artSize = h - dp(8)
@@ -467,7 +471,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
             addView(spacer, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
             if (IslandPrefs.eq(app)) addView(e, LinearLayout.LayoutParams((h * 0.62f).toInt(), (h * 0.5f).toInt()))
         }
-        f.addView(row, FrameLayout.LayoutParams(-1, -1))
+        f.addView(row, FrameLayout.LayoutParams(-1, -1).apply { leftMargin = fl; rightMargin = fl })
         smallArt = sArt; smallTitle = sTitle; eq = e; capsuleRow = row
 
         // ---- expanded card (like the Auvalys card: cover, texts, equalizer, progress, controls)
@@ -589,7 +593,7 @@ class IslandOverlay(private val app: Application, private val player: Player) {
         bigArt = bArt; cardTitle = cTitle; cardArtist = cArtist; cardLyric = cLyric; progress = bar
         timeNow = tNow; timeLeft = tLeft; cardEq = cEq; card = c
 
-        f.layoutParams = FrameLayout.LayoutParams(w, h)
+        f.layoutParams = FrameLayout.LayoutParams(w + 2 * fl, h)
         if (peeking) hideForPeek()
         val wrap = FrameLayout(app).apply { addView(f) }
         frame = f

@@ -33,6 +33,8 @@ object IslandPrefs {
     /** dp below the vertical centre of the status bar (can be negative). */
     fun offsetY(c: Context) = i(c, "oy", 0)
     fun hugTop(c: Context) = b(c, "hug", false)
+    /** When hugging the top edge, the top corners curve out into the screen edge (Auvalys look). */
+    fun flare(c: Context) = b(c, "flare", false)
     fun showCover(c: Context) = b(c, "cover", true)
     fun coverRound(c: Context) = i(c, "coverShape", 0) == 1   // 0 = square-ish, 1 = round
     fun text(c: Context) = i(c, "text", 0)                  // 0 none, 1 title

@@ -476,7 +476,10 @@ private fun MainPage(ctx: android.content.Context, granted: Boolean, @Suppress("
         SliderRow(Icons.Rounded.CropFree, tr("Corners", "Sudut"), if (IslandPrefs.corner(ctx) >= 100) tr("Capsule", "Kapsul") else "${IslandPrefs.corner(ctx)}%", IslandPrefs.corner(ctx).toFloat(), 0f..100f) { IslandPrefs.putInt(ctx, "corner", it.toInt()) }
     }
     Header(tr("Front camera", "Kamera depan"))
-    Card { SwitchRow(Icons.Rounded.CropFree, tr("Hug the top edge", "Menyatu dengan tepi atas"), tr("Wraps around the front camera", "Melingkari kamera depan"), IslandPrefs.hugTop(ctx)) { IslandPrefs.putBool(ctx, "hug", it) } }
+    Card {
+        SwitchRow(Icons.Rounded.CropFree, tr("Hug the top edge", "Menyatu dengan tepi atas"), tr("Wraps around the front camera", "Melingkari kamera depan"), IslandPrefs.hugTop(ctx)) { IslandPrefs.putBool(ctx, "hug", it) }
+        if (IslandPrefs.hugTop(ctx)) SwitchRow(Icons.Rounded.CropFree, tr("Curved edges", "Sudut melengkung"), tr("Top corners curve into the screen edge", "Sudut atas melengkung ke tepi layar"), IslandPrefs.flare(ctx)) { IslandPrefs.putBool(ctx, "flare", it) }
+    }
 }
 
 @Composable private fun CardPage(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") tick: Int) {
