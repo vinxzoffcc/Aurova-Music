@@ -252,6 +252,10 @@ fun NowPlayingScreen(
 
     var mode by rememberSaveable { mutableStateOf(PanelMode.Artwork) }
     var lyricsFull by rememberSaveable { mutableStateOf(false) }
+    // The song's chords, placed over the lyric words (see ChordLyrics.kt).
+    val chordAnalysis by androidx.compose.runtime.produceState<com.aurova.music.chord.ChordAnalysis?>(null, current.id) {
+        value = connection.chords.analysisFor(current.id)
+    }
     val shareScope = rememberCoroutineScope()
     val shareContext = androidx.compose.ui.platform.LocalContext.current
     val shareLyrics: (List<String>, Long?) -> Unit = { lines, startMs ->
@@ -413,7 +417,7 @@ fun NowPlayingScreen(
                                     LyricsPanel(
                                         lyrics, lyricsLoading, positionMs, connection::seekTo,
                                         full = false, onToggleFull = {}, onShare = shareLyrics,
-                                        translations = translations,
+                                        translations = translations, chords = chordAnalysis,
                                     )
                                 }
                                 PanelMode.Queue -> Box(Modifier.fillMaxSize().padding(top = 14.dp)) {
@@ -588,12 +592,6 @@ fun NowPlayingScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 30.dp, end = 30.dp, top = 2.dp),
                 )
-                // The chord under the playhead (analysed once per song, see ChordPipeline).
-                ChordNowLine(
-                    connection = connection,
-                    songId = current.id,
-                    modifier = Modifier.padding(start = 30.dp, end = 30.dp, top = 2.dp),
-                )
 
                 AnimatedContent(
                     targetState = mode,
@@ -628,7 +626,7 @@ fun NowPlayingScreen(
                             LyricsPanel(
                                 lyrics, lyricsLoading, positionMs, connection::seekTo,
                                 full = lyricsFull, onToggleFull = { lyricsFull = !lyricsFull }, onShare = shareLyrics,
-                                translations = translations,
+                                translations = translations, chords = chordAnalysis,
                             )
                         }
                         PanelMode.Queue -> Column(Modifier.fillMaxSize().padding(horizontal = 30.dp)) {
@@ -1888,6 +1886,7 @@ private fun LyricsPanel(
     onToggleFull: () -> Unit,
     onShare: (List<String>, Long?) -> Unit,
     translations: List<String>? = null,
+    chords: com.aurova.music.chord.ChordAnalysis? = null,
 ) {
     val synced = lyrics?.synced
     Box(Modifier.fillMaxSize()) {
@@ -1898,7 +1897,7 @@ private fun LyricsPanel(
         lyrics == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(tr("Lyrics aren’t available for this song.", "Bu şarkının sözleri yok."), style = AppTheme.type.body, color = Dim)
         }
-        synced != null -> SyncedLyrics(synced, positionMs, onSeek, lyrics.source, onShare, translations)
+        synced != null -> SyncedLyrics(synced, positionMs, onSeek, lyrics.source, onShare, translations, chords)
         else -> LazyColumn(Modifier.fillMaxSize().fadingEdges()) {
             item {
                 val plainLines = lyrics.plain.orEmpty().lines()
@@ -1928,7 +1927,13 @@ private fun LyricsPanel(
 }
 
 @Composable
-private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long) -> Unit, source: String, onShare: (List<String>, Long?) -> Unit, translations: List<String>? = null) {
+private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long) -> Unit, source: String, onShare: (List<String>, Long?) -> Unit, translations: List<String>? = null, chords: com.aurova.music.chord.ChordAnalysis? = null) {
+    var fingeringFor by remember { mutableStateOf<com.aurova.music.chord.Chord?>(null) }
+    fingeringFor?.let { chord ->
+        chords?.let { a ->
+            ChordFingeringSheet(a, chord, a.keyAt(positionMs)) { fingeringFor = null }
+        }
+    }
     val active = lines.indexOfLast { it.timeMs <= positionMs + 300 }
     // Positions arrive every 250ms; advance smoothly between them for word-by-word fill.
     var smoothPos by remember { mutableLongStateOf(positionMs) }
@@ -2002,7 +2007,17 @@ private fun SyncedLyrics(lines: List<LyricLine>, positionMs: Long, onSeek: (Long
                     .padding(vertical = 10.dp),
             ) {
             val translationOnly = lyLang == 1 && translated != null
-            Text(
+            val lineChords = if (chords != null && !translationOnly) chordLabelsFor(line.text, line.timeMs, end, chords) else emptyMap()
+            if (lineChords.isNotEmpty()) {
+                ChordWordLine(
+                    text = line.text,
+                    labels = lineChords,
+                    key = chords?.keyAt(line.timeMs),
+                    style = lyStyle,
+                    color = Color.White.copy(alpha = alpha),
+                    onChordTap = { fingeringFor = it },
+                )
+            } else Text(
                 if (translationOnly) androidx.compose.ui.text.AnnotatedString(translated.orEmpty())
                 else if (isActive && lyKaraoke && line.text.isNotBlank()) karaoke(line.text, line.timeMs, end, smoothPos)
                 else androidx.compose.ui.text.AnnotatedString(line.text.ifBlank { "• • •" }),

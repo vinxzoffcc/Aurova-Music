@@ -248,3 +248,26 @@ private fun ChordDiagram(shape: GuitarShape, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** The fingering of [chord] in its own sheet (opened by tapping a chord over the lyrics). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChordFingeringSheet(analysis: ChordAnalysis, chord: Chord, key: com.aurova.music.chord.Key?, onDismiss: () -> Unit) {
+    var transpose by rememberSaveable(chord) { mutableIntStateOf(0) }
+    var capo by rememberSaveable(chord) { mutableIntStateOf(0) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(),
+        containerColor = AppTheme.colors.elevated,
+    ) {
+        ChordFingering(
+            analysis = analysis,
+            chord = chord,
+            key = key,
+            transpose = transpose,
+            capo = capo,
+            onTranspose = { transpose = it },
+            onCapo = { capo = it },
+        )
+    }
+}
